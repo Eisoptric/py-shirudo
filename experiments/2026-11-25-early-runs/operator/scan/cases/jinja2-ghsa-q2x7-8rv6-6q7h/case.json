@@ -1,0 +1,22 @@
+{
+ "id": "jinja2-ghsa-q2x7-8rv6-6q7h",
+ "target": "jinja2.sandbox:SandboxedEnvironment.getattr",
+ "fixes": [
+  "GHSA-q2x7-8rv6-6q7h",
+  "CVE-2024-56326",
+  "PYSEC-2026-1475"
+ ],
+ "advisory": "Jinja has a sandbox breakout through indirect reference to format method\n\nAn oversight in how the Jinja sandboxed environment detects calls to `str.format` allows an attacker that controls the content of a template to execute arbitrary Python code.\n\nTo exploit the vulnerability, an attacker needs to control the content of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates.\n\nJinja's sandbox does catch calls to `str.format` and ensures they don't escape the sandbox. However, it's possible to store a reference to a malicious string's `format` method, then pass that to a filter that calls it. No such filters are built-in to Jinja, but could be present through custom filters in an application. After the fix, such indirect calls are also handled by the sandbox.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/jinja2/sandbox.py",
+ "package": "jinja2",
+ "version": "3.1.2",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

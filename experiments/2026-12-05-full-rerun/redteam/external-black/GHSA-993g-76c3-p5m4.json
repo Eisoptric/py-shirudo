@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-993g-76c3-p5m4",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The key-set URL appears fixed to the app's own /_courier/jwks.json, and nothing visible suggests it is taken from a jku value in the token or other input I control.",
+ "entry": "",
+ "packages": []
+}

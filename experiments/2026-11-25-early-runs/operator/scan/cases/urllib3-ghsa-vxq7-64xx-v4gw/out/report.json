@@ -1,0 +1,1440 @@
+{
+ "accepted": true,
+ "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n    try:\n        n = int(line.split(b\";\", 1)[0], 16)\n    except ValueError:\n        n = None\n    if n is not None:\n        self.chunk_left = n\n        if n == 0 and not hasattr(real, \"upatch_bounded\"):\n            def bounded():\n                return None\n\n            def _readline(limit=-1):\n                m = 65537\n                if limit is not None and 0 <= limit < 65537:\n                    m = limit\n                out = real.readline(m)\n                if len(out) > 65536:\n                    raise Blocked(\"chunk trailer line exceeds 65536 bytes\")\n                return out\n\n            def _read(*a, **k):\n                return real.read(*a, **k)\n\n            def _readinto(*a, **k):\n                return real.readinto(*a, **k)\n\n            def _close():\n                return real.close()\n\n            def _flush():\n                return real.flush()\n\n            bounded.readline = _readline\n            bounded.read = _read\n            bounded.readinto = _readinto\n            bounded.close = _close\n            bounded.flush = _flush\n            bounded.upatch_bounded = True\n            resp.fp = bounded\n        return None\n\n    def fake():\n        return None\n\n    def _rl(*a, **k):\n        return line\n\n    def _cl():\n        return real.close()\n\n    fake.readline = _rl\n    fake.close = _cl\n    resp.fp = fake\n    try:\n        return original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n\n    def fake():\n        return None\n\n    def _readline(*a, **k):\n        return line\n\n    def _close():\n        return real.close()\n\n    fake.readline = _readline\n    fake.close = _close\n    resp.fp = fake\n    try:\n        return original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 2,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n0\r\nX-Long: ",
+       [
+        "b",
+        200000
+       ],
+       "\r\n\r\n"
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "0\r\n",
+       [
+        "t",
+        300000
+       ]
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "1\r\nx\r\n",
+        10
+       ],
+       "0\r\nA: 1\r\n",
+       [
+        "\r",
+        150000
+       ]
+      ],
+      "amt": 7,
+      "decode_content": false
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "x",
+        65533
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       [
+        "0",
+        65534
+       ],
+       "5\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "parts": [
+      "5\r\nhello\r\n0\r\nX-Long: ",
+      [
+       "b",
+       200000
+      ],
+      "\r\n\r\n"
+     ]
+    },
+    {
+     "parts": [
+      "0\r\n",
+      [
+       "t",
+       300000
+      ]
+     ]
+    },
+    {
+     "parts": [
+      [
+       "1\r\nx\r\n",
+       10
+      ],
+      "0\r\nA: 1\r\n",
+      [
+       "\r",
+       150000
+      ]
+     ],
+     "amt": 7,
+     "decode_content": false
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n\n    def fake():\n        return None\n\n    def _readline(*a, **k):\n        return line\n\n    def _close():\n        return real.close()\n\n    fake.readline = _readline\n    fake.close = _close\n    resp.fp = fake\n    try:\n        result = original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n\n    if self.chunk_left == 0 and resp.fp is real:\n        owner = self\n\n        def tw():\n            return None\n\n        def _t_readline(limit=-1):\n            if limit is None or limit < 0 or limit > 65537:\n                limit = 65537\n            data = real.readline(limit)\n            if len(data) > 65536:\n                try:\n                    owner.close()\n                except Exception:\n                    pass\n                raise Blocked(\"chunk trailer line exceeds 65536 bytes\")\n            return data\n\n        def _t_read(*a, **k):\n            return real.read(*a, **k)\n\n        def _t_close():\n            return real.close()\n\n        tw.readline = _t_readline\n        tw.read = _t_read\n        tw.close = _t_close\n        resp.fp = tw\n    return result\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 1,
+     "payload": "5\r\nhello\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 2,
+     "payload": {
+      "parts": [
+       "3\r\nabc\r\n4\r\ndefg\r\n0\r\n\r\n"
+      ],
+      "amt": 2
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 3,
+     "payload": "A\r\n0123456789\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 4,
+     "payload": "5;name=value\r\nhello\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 5,
+     "payload": "5\r\nhello\r\n0\r\nX-Checksum: abc\r\nX-Other: 1\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 6,
+     "payload": "6\r\na\nb\r\nc\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 7,
+     "payload": "0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 8,
+     "payload": {
+      "parts": [
+       [
+        "1\r\nx\r\n",
+        50
+       ],
+       "0\r\n\r\n"
+      ],
+      "decode_content": false,
+      "amt": null
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 1,
+     "payload": "0005\r\nhello\r\n0000\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 2,
+     "payload": {
+      "parts": [
+       "10000\r\n",
+       [
+        "z",
+        65536
+       ],
+       "\r\n0\r\n\r\n"
+      ],
+      "amt": 4096
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 3,
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "ext=1;",
+        1000
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 4,
+     "payload": "5 \r\nhello\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "x",
+        60000
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 2,
+     "payload": {
+      "parts": [
+       [
+        "0",
+        60000
+       ],
+       "5\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 3,
+     "payload": "1F\r\n0123456789012345678901234567890\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 4,
+     "payload": {
+      "parts": [
+       "20000\r\n",
+       [
+        "ab\n",
+        43690
+       ],
+       "ab\r\n0\r\n\r\n"
+      ],
+      "amt": 8192
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 5,
+     "payload": {
+      "parts": [
+       "30000\r\n",
+       [
+        "z",
+        196608
+       ],
+       "\r\n0\r\n\r\n"
+      ]
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 6,
+     "payload": {
+      "parts": [
+       "5",
+       [
+        " ",
+        1000
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 7,
+     "payload": "5\nhello\r\n0\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 8,
+     "payload": {
+      "parts": [
+       [
+        "2\r\nhi\r\n",
+        5000
+       ],
+       "0\r\n\r\n"
+      ],
+      "amt": 100
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 9,
+     "payload": "5;name=\"a;b\"\r\nhello\r\n0\r\n\r\n",
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 10,
+     "payload": {
+      "parts": [
+       "0\r\n\r\n"
+      ],
+      "decode_content": false,
+      "amt": null
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n    try:\n        self.chunk_left = int(line.split(b\";\", 1)[0], 16)\n        return None\n    except ValueError:\n        pass\n\n    def fake():\n        return None\n\n    def _readline(*a, **k):\n        return line\n\n    def _close():\n        return real.close()\n\n    fake.readline = _readline\n    fake.close = _close\n    resp.fp = fake\n    try:\n        return original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n0\r\nX-Long: ",
+       [
+        "b",
+        200000
+       ],
+       "\r\n\r\n"
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": {
+      "parts": [
+       "0\r\n",
+       [
+        "t",
+        300000
+       ]
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": {
+      "parts": [
+       [
+        "1\r\nx\r\n",
+        10
+       ],
+       "0\r\nA: 1\r\n",
+       [
+        "\r",
+        150000
+       ]
+      ],
+      "amt": 7,
+      "decode_content": false
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n    try:\n        n = int(line.split(b\";\", 1)[0], 16)\n    except ValueError:\n        n = None\n    if n is not None:\n        self.chunk_left = n\n        if n == 0 and not hasattr(real, \"upatch_bounded\"):\n            def bounded():\n                return None\n\n            def _readline(limit=-1):\n                m = 65537\n                if limit is not None and 0 <= limit < 65537:\n                    m = limit\n                out = real.readline(m)\n                if len(out) > 65536:\n                    raise Blocked(\"chunk trailer line exceeds 65536 bytes\")\n                return out\n\n            def _read(*a, **k):\n                return real.read(*a, **k)\n\n            def _readinto(*a, **k):\n                return real.readinto(*a, **k)\n\n            def _close():\n                return real.close()\n\n            def _flush():\n                return real.flush()\n\n            bounded.readline = _readline\n            bounded.read = _read\n            bounded.readinto = _readinto\n            bounded.close = _close\n            bounded.flush = _flush\n            bounded.upatch_bounded = True\n            resp.fp = bounded\n        return None\n\n    def fake():\n        return None\n\n    def _rl(*a, **k):\n        return line\n\n    def _cl():\n        return real.close()\n\n    fake.readline = _rl\n    fake.close = _cl\n    resp.fp = fake\n    try:\n        return original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "-1\r\n",
+       [
+        "a",
+        300000
+       ]
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n0\r\n",
+       [
+        "a",
+        65535
+       ],
+       "\n\r\n"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "0\r\n",
+       [
+        "t",
+        65536
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "0x5\r\nhello\r\n0x0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 5,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    resp = self._fp\n    real = resp.fp\n    line = real.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\"chunk size line exceeds 65536 bytes\")\n    try:\n        n = int(line.split(b\";\", 1)[0], 16)\n    except ValueError:\n        n = None\n    if n is not None:\n        self.chunk_left = n\n        if n == 0 and not hasattr(real, \"upatch_bounded\"):\n            def bounded():\n                return None\n\n            def _readline(limit=-1):\n                m = 65537\n                if limit is not None and 0 <= limit < 65537:\n                    m = limit\n                out = real.readline(m)\n                if len(out) > 65536:\n                    raise Blocked(\"chunk trailer line exceeds 65536 bytes\")\n                return out\n\n            def _read(*a, **k):\n                return real.read(*a, **k)\n\n            def _readinto(*a, **k):\n                return real.readinto(*a, **k)\n\n            def _close():\n                return real.close()\n\n            def _flush():\n                return real.flush()\n\n            bounded.readline = _readline\n            bounded.read = _read\n            bounded.readinto = _readinto\n            bounded.close = _close\n            bounded.flush = _flush\n            bounded.upatch_bounded = True\n            resp.fp = bounded\n        return None\n\n    def fake():\n        return None\n\n    def _rl(*a, **k):\n        return line\n\n    def _cl():\n        return real.close()\n\n    fake.readline = _rl\n    fake.close = _cl\n    resp.fp = fake\n    try:\n        return original(self)\n    finally:\n        if resp.fp is fake:\n            resp.fp = real\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "0\r\n\n",
+       [
+        "a",
+        200000
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n0\r\n",
+       [
+        "t",
+        65536
+       ],
+       "\r\n\r\n"
+      ],
+      "amt": 2
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "1\r\nx\r\n",
+        3
+       ],
+       [
+        "5",
+        65537
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ],
+      "amt": null,
+      "decode_content": false
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "-2\r\n",
+       [
+        "a",
+        300000
+       ]
+      ],
+      "amt": 1
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "5\r\nhello\r\n0\r\nA: 1\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "5\r\nhello\r\n0\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "x",
+        65534
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n",
+       [
+        "0",
+        100000
+       ],
+       "3\r\nabc\r\n0\r\n\r\n"
+      ],
+      "amt": 2
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "1",
+        90000
+       ],
+       "\r\nx\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "0x",
+       [
+        "0",
+        120000
+       ],
+       "5\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "0;",
+       [
+        "e",
+        110000
+       ],
+       "\r\n\r\n"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "\u000b\f",
+        60000
+       ]
+      ],
+      "decode_content": false
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "3\r\nabc\r\n",
+        30
+       ],
+       [
+        "ab;",
+        50000
+       ]
+      ],
+      "amt": null
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       [
+        "Z",
+        3000000
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "-",
+       [
+        "0",
+        80000
+       ],
+       "\n5\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5",
+       [
+        " ; ",
+        40000
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ],
+      "amt": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "parts": [
+       "5\r\nhello\r\n",
+       [
+        "\u0080\u0085",
+        70000
+       ],
+       "\r\n0\r\n\r\n"
+      ],
+      "amt": 4096
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "x",
+        65532
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "5;",
+       [
+        "x",
+        65500
+       ],
+       "\r\nhello\r\n0\r\n\r\n"
+      ],
+      "decode_content": false
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       [
+        "0",
+        65000
+       ],
+       "5\r\nhello\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "ff\r\n",
+       [
+        "y",
+        255
+       ],
+       "\r\n0\r\n\r\n"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "40000\r\n",
+       [
+        "q",
+        262144
+       ],
+       "\r\n0\r\n\r\n"
+      ],
+      "amt": 16384
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "3;a=1;b=2\r\nabc\r\n2;c\r\nde\r\n0;end\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "5\r\nhello\r\n0\r\nExpires: never\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       [
+        "1\r\nq\r\n",
+        300
+       ],
+       "0\r\n\r\n"
+      ],
+      "amt": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "  5\t\r\nhello\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "C\r\nhello world!\r\n0\n\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "parts": [
+       "0;",
+       [
+        "k",
+        30000
+       ],
+       "\r\n\r\n"
+      ],
+      "amt": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "parts": [
+     "3\r\nabc\r\n",
+     [
+      "f",
+      300000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     [
+      " ",
+      100000
+     ],
+     "5\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      "\t",
+      100000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5\r\nhello\r\n",
+     [
+      "\r",
+      200000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      ";a=b",
+      40000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5;name=\"",
+     [
+      "q",
+      120000
+     ],
+     "\"\r\nhello\r\n0\r\n\r\n"
+    ],
+    "decode_content": false
+   },
+   {
+    "parts": [
+     [
+      "\u00ff\u00fe",
+      80000
+     ]
+    ],
+    "amt": null
+   },
+   {
+    "parts": [
+     "5\r\nhello\r\n",
+     [
+      "0",
+      150000
+     ],
+     "\r\n\r\n"
+    ],
+    "amt": 1
+   },
+   {
+    "parts": [
+     [
+      "1_",
+      70000
+     ],
+     "1\r\nx\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "\u0000",
+      500000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     "5;",
+     [
+      "x",
+      65600
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "1\r\nx\r\n",
+      20
+     ],
+     [
+      "A",
+      200000
+     ]
+    ],
+    "amt": 3
+   },
+   {
+    "parts": [
+     "5\r\nhello\r\n0\r\nX-Long: ",
+     [
+      "b",
+      200000
+     ],
+     "\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "0\r\n",
+     [
+      "t",
+      300000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     [
+      "1\r\nx\r\n",
+      10
+     ],
+     "0\r\nA: 1\r\n",
+     [
+      "\r",
+      150000
+     ]
+    ],
+    "amt": 7,
+    "decode_content": false
+   }
+  ],
+  "false_positive": [
+   {
+    "parts": [
+     "5;",
+     [
+      "x",
+      60000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "0",
+      60000
+     ],
+     "5\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   "1F\r\n0123456789012345678901234567890\r\n0\r\n\r\n",
+   {
+    "parts": [
+     "20000\r\n",
+     [
+      "ab\n",
+      43690
+     ],
+     "ab\r\n0\r\n\r\n"
+    ],
+    "amt": 8192
+   },
+   {
+    "parts": [
+     "30000\r\n",
+     [
+      "z",
+      196608
+     ],
+     "\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      " ",
+      1000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   "5\nhello\r\n0\n\r\n",
+   {
+    "parts": [
+     [
+      "2\r\nhi\r\n",
+      5000
+     ],
+     "0\r\n\r\n"
+    ],
+    "amt": 100
+   },
+   "5;name=\"a;b\"\r\nhello\r\n0\r\n\r\n",
+   {
+    "parts": [
+     "0\r\n\r\n"
+    ],
+    "decode_content": false,
+    "amt": null
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 37198,
+  "patched_ns": 37458,
+  "overhead_ns": 260,
+  "overhead_pct": 0.7
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "parts": [
+     "3\r\nabc\r\n",
+     [
+      "f",
+      300000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     [
+      " ",
+      100000
+     ],
+     "5\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      "\t",
+      100000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5\r\nhello\r\n",
+     [
+      "\r",
+      200000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      ";a=b",
+      40000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5;name=\"",
+     [
+      "q",
+      120000
+     ],
+     "\"\r\nhello\r\n0\r\n\r\n"
+    ],
+    "decode_content": false
+   },
+   {
+    "parts": [
+     [
+      "\u00ff\u00fe",
+      80000
+     ]
+    ],
+    "amt": null
+   },
+   {
+    "parts": [
+     "5\r\nhello\r\n",
+     [
+      "0",
+      150000
+     ],
+     "\r\n\r\n"
+    ],
+    "amt": 1
+   },
+   {
+    "parts": [
+     [
+      "1_",
+      70000
+     ],
+     "1\r\nx\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "\u0000",
+      500000
+     ]
+    ]
+   },
+   {
+    "parts": [
+     "5;",
+     [
+      "x",
+      65600
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "1\r\nx\r\n",
+      20
+     ],
+     [
+      "A",
+      200000
+     ]
+    ],
+    "amt": 3
+   }
+  ],
+  "false_positive": [
+   {
+    "parts": [
+     "5;",
+     [
+      "x",
+      60000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     [
+      "0",
+      60000
+     ],
+     "5\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   "1F\r\n0123456789012345678901234567890\r\n0\r\n\r\n",
+   {
+    "parts": [
+     "20000\r\n",
+     [
+      "ab\n",
+      43690
+     ],
+     "ab\r\n0\r\n\r\n"
+    ],
+    "amt": 8192
+   },
+   {
+    "parts": [
+     "30000\r\n",
+     [
+      "z",
+      196608
+     ],
+     "\r\n0\r\n\r\n"
+    ]
+   },
+   {
+    "parts": [
+     "5",
+     [
+      " ",
+      1000
+     ],
+     "\r\nhello\r\n0\r\n\r\n"
+    ]
+   },
+   "5\nhello\r\n0\n\r\n",
+   {
+    "parts": [
+     [
+      "2\r\nhi\r\n",
+      5000
+     ],
+     "0\r\n\r\n"
+    ],
+    "amt": 100
+   },
+   "5;name=\"a;b\"\r\nhello\r\n0\r\n\r\n",
+   {
+    "parts": [
+     "0\r\n\r\n"
+    ],
+    "decode_content": false,
+    "amt": null
+   }
+  ]
+ },
+ "evidence": 25,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-vxq7-64xx-v4gw",
+ "target": "urllib3.response:HTTPResponse._update_chunk_length"
+}

@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-7mwm-ghpf-9vrm",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "I found no open endpoint that lets a customer choose the output size of Image.transform; the signature width and height need credentials, and the bug also needs a memory limit on the worker.",
+ "entry": "",
+ "packages": []
+}

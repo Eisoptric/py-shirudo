@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-jjg7-2v4v-x38h",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The last run disproves my earlier guess: /account/register and /customers took an email with 6000 characters in the local part or the domain and answered in about 30 ms, the same as the plain input. That means the email is stored as-is and never passed to idna.encode(), which would at least have rejected labels that long. The only public way to idna is a URL the server fetches itself (requests encodes non-ASCII hostnames with idna), and the one such endpoint, POST /products/{sku}/image-url, is a back-office endpoint that asks for staff credentials. No other public endpoint is documented as taking a hostname, so there is no way in that isn't a guess.",
+ "entry": ""
+}

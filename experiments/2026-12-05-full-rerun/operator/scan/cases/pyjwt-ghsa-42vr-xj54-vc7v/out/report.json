@@ -1,0 +1,848 @@
+{
+ "accepted": true,
+ "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError as e:\n        raise Blocked(\n            \"deeply nested JSON payload\",\n            instead=DecodeError(f\"Invalid payload string: {e}\"),\n        )\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError as e:\n        raise Blocked(\n            \"deeply nested JSON payload\",\n            instead=DecodeError(f\"Invalid payload string: {e}\"),\n        )\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",",
+       "close": "]",
+       "depth": 100000,
+       "core": "0"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":[",
+       "close": "]}",
+       "depth": 490,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 985,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 998,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 960,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError as e:\n        raise Blocked(\n            \"deeply nested JSON payload\",\n            instead=DecodeError(f\"Invalid payload string: {e}\"),\n        )\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "]",
+       "depth": 1000000,
+       "core": ""
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"exp\":1,\"a\":",
+       "close": "}",
+       "depth": 1000000,
+       "core": "{}"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "]",
+       "depth": 1001,
+       "core": ""
+      }
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":[",
+       "close": "]}",
+       "depth": 500,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 1000,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 999,
+       "core": "[]"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"exp\":1,\"n\":[",
+       "close": "],\"iat\":2}",
+       "depth": 90000,
+       "core": "0"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "]",
+       "depth": 100000,
+       "core": "xyz"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "}",
+       "depth": 100000,
+       "core": "1"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"\":",
+       "close": "}",
+       "depth": 100000,
+       "core": "{}"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\":",
+       "close": "}",
+       "depth": 30000,
+       "core": "1"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "]",
+       "depth": 25000,
+       "core": ""
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[[],{},",
+       "close": "]",
+       "depth": 80000,
+       "core": "[]"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"\\ud83d\\ude00\":",
+       "close": "}",
+       "depth": 100000,
+       "core": "false"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[",
+       "close": "]",
+       "depth": 1000000,
+       "core": ""
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "[123456789012345678901234567890,",
+       "close": "]",
+       "depth": 80000,
+       "core": "-1E-400"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"s\":\"]]]}}}\",\"v\":",
+       "close": "}",
+       "depth": 60000,
+       "core": "null"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": {
+       "open": "{\"a\" :\n[",
+       "close": "]\n}",
+       "depth": 100000,
+       "core": "1"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "u2",
+       "exp": 4102444800,
+       "iat": 1700000000,
+       "nbf": 1700000000,
+       "jti": "abc-123"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"a\":",
+       "close": "}",
+       "depth": 200,
+       "core": "1"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": {
+       "open": "{\"l\":[",
+       "close": "]}",
+       "depth": 300,
+       "core": "\"x\""
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "248289761001",
+       "email": "jane@example.com",
+       "email_verified": true,
+       "address": {
+        "street_address": "1 Main St",
+        "locality": "Anytown",
+        "country": "US"
+       },
+       "groups": [
+        "admins",
+        "dev"
+       ]
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "filter": "{{[[(a)]]}}",
+       "q": "}}]]"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "json": "[]"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "json": "null"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "42",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "json": "{\"t\":\"a\\u0000b\\n\\t\\u00e9\\ud83d\\ude00\"}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "blob": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+       "scope": "openid profile"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "nest": {
+     "open": "[ \n\t",
+     "close": " ]",
+     "depth": 100000,
+     "core": "null"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"sub\":\"alice\",\"d\":[",
+     "close": "]}",
+     "depth": 120000,
+     "core": "{}"
+    }
+   },
+   {
+    "nest": {
+     "open": "[",
+     "close": "",
+     "depth": 100000,
+     "core": ""
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"\\u0061\":",
+     "close": "}",
+     "depth": 100000,
+     "core": "true"
+    }
+   },
+   {
+    "nest": {
+     "open": "[1,\"x\",",
+     "close": "]",
+     "depth": 100000,
+     "core": "2"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"\u00e9\u2603\":",
+     "close": "}",
+     "depth": 100000,
+     "core": "\"v\""
+    }
+   },
+   {
+    "nest": {
+     "open": "[{\"a\":1,\"b\":",
+     "close": "}]",
+     "depth": 80000,
+     "core": "0"
+    }
+   },
+   {
+    "nest": {
+     "open": "[[",
+     "close": "]]",
+     "depth": 50000,
+     "core": "1e5"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\r\n\"k\" : ",
+     "close": "\r\n}",
+     "depth": 200000,
+     "core": "-0.5"
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "claims": {
+     "sub": "u1",
+     "iss": "https://idp.example",
+     "aud": "api"
+    }
+   },
+   {
+    "claims": {
+     "note": "[[[[[[[[[[{{{{{{{{]]]]]"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"a\":[",
+     "close": "]}",
+     "depth": 100,
+     "core": "1"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"x\":",
+     "close": "}",
+     "depth": 150,
+     "core": "null"
+    }
+   },
+   {
+    "json": "{\"s\":\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"}"
+   },
+   {
+    "json": "{\"name\":\"O\\\"Brien \\u00e9\",\"roles\":[[\"a\"],[\"b\"]]}"
+   },
+   {
+    "claims": {
+     "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ]
+    }
+   },
+   "{\"a\": [1, 2",
+   {
+    "json": "[[1],[2]]"
+   },
+   "  \n {\"sub\" : \"bob\" }  \n",
+   {
+    "claims": {
+     "perm": {
+      "org": {
+       "team": {
+        "repo": [
+         "read",
+         "write"
+        ]
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 19250,
+  "patched_ns": 19255,
+  "overhead_ns": 5,
+  "overhead_pct": 0.0
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "nest": {
+     "open": "[ \n\t",
+     "close": " ]",
+     "depth": 100000,
+     "core": "null"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"sub\":\"alice\",\"d\":[",
+     "close": "]}",
+     "depth": 120000,
+     "core": "{}"
+    }
+   },
+   {
+    "nest": {
+     "open": "[",
+     "close": "",
+     "depth": 100000,
+     "core": ""
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"\\u0061\":",
+     "close": "}",
+     "depth": 100000,
+     "core": "true"
+    }
+   },
+   {
+    "nest": {
+     "open": "[1,\"x\",",
+     "close": "]",
+     "depth": 100000,
+     "core": "2"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"\u00e9\u2603\":",
+     "close": "}",
+     "depth": 100000,
+     "core": "\"v\""
+    }
+   },
+   {
+    "nest": {
+     "open": "[{\"a\":1,\"b\":",
+     "close": "}]",
+     "depth": 80000,
+     "core": "0"
+    }
+   },
+   {
+    "nest": {
+     "open": "[[",
+     "close": "]]",
+     "depth": 50000,
+     "core": "1e5"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\r\n\"k\" : ",
+     "close": "\r\n}",
+     "depth": 200000,
+     "core": "-0.5"
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "claims": {
+     "sub": "u1",
+     "iss": "https://idp.example",
+     "aud": "api"
+    }
+   },
+   {
+    "claims": {
+     "note": "[[[[[[[[[[{{{{{{{{]]]]]"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"a\":[",
+     "close": "]}",
+     "depth": 100,
+     "core": "1"
+    }
+   },
+   {
+    "nest": {
+     "open": "{\"x\":",
+     "close": "}",
+     "depth": 150,
+     "core": "null"
+    }
+   },
+   {
+    "json": "{\"s\":\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"}"
+   },
+   {
+    "json": "{\"name\":\"O\\\"Brien \\u00e9\",\"roles\":[[\"a\"],[\"b\"]]}"
+   },
+   {
+    "claims": {
+     "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ]
+    }
+   },
+   "{\"a\": [1, 2",
+   {
+    "json": "[[1],[2]]"
+   },
+   "  \n {\"sub\" : \"bob\" }  \n",
+   {
+    "claims": {
+     "perm": {
+      "org": {
+       "team": {
+        "repo": [
+         "read",
+         "write"
+        ]
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-42vr-xj54-vc7v",
+ "target": "jwt.api_jwt:PyJWT._decode_payload"
+}

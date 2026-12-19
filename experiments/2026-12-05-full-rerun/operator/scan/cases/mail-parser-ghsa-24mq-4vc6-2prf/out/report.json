@@ -1,0 +1,525 @@
+{
+ "accepted": true,
+ "patch": "def parse(self):\n    msg = self.message\n    if msg is not None:\n        try:\n            names = msg.keys()\n        except Exception:\n            names = None\n        if names is not None:\n            if len(names) == 0:\n                raise Blocked(\"message without headers\")\n            attrs = None\n            computed = (\"attachments\", \"body\", \"date\", \"received\", \"timezone\", \"to_domains\")\n            for name in names:\n                key = str(name).lower()\n                if \"_\" in key:\n                    raise Blocked(\"header name with underscore\")\n                if key in computed:\n                    continue\n                if attrs is None:\n                    attrs = set(dir(type(self)))\n                if key in attrs:\n                    raise Blocked(\"header name collides with attribute\")\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def parse(self):\n    msg = self.message\n    if msg is not None:\n        try:\n            names = msg.keys()\n        except Exception:\n            names = None\n        if names is not None:\n            if len(names) == 0:\n                raise Blocked(\"message without headers\")\n            cls = type(self)\n            computed = (\"attachments\", \"body\", \"date\", \"received\", \"timezone\", \"to_domains\")\n            for name in names:\n                key = str(name).lower()\n                if \"_\" in key:\n                    raise Blocked(\"header name with underscore\")\n                if key not in computed and hasattr(cls, key):\n                    raise Blocked(\"header name collides with attribute\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: s\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nhidden indicator http://evil.example/p.exe\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: s\r\nContent-Type: text/plain; name=\"note.txt\"\r\n\r\nhidden indicator http://evil.example/q.exe\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nContent-Disposition: inline; filename=\"a.txt\"\r\n\r\nhidden indicator http://evil.example/r.exe\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: report\r\nDefects: none found\r\n\r\nQA summary.\r\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def parse(self):\n    msg = self.message\n    if msg is not None:\n        try:\n            names = msg.keys()\n        except Exception:\n            names = None\n        if names is not None:\n            if len(names) == 0:\n                raise Blocked(\"message without headers\")\n            cls = type(self)\n            computed = (\"attachments\", \"body\", \"date\", \"received\", \"timezone\", \"to_domains\")\n            for name in names:\n                key = str(name).lower()\n                if \"_\" in key:\n                    raise Blocked(\"header name with underscore\")\n                if key not in computed and hasattr(cls, key):\n                    raise Blocked(\"header name collides with attribute\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: build info\r\nMro: c3-linearization\r\n\r\nok\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Subject: s\nMRO: yes\n\nbody\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "From: a@example.com\r\nMro: 1\r\nSubject: t\r\n\r\nhello\r\n"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "Subject: note",
+      "mRo: value",
+      "",
+      "text"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "From: a@example.com\r\nSubject: build info\r\nMro: c3-linearization\r\n\r\nok\r\n",
+    "Subject: s\nMRO: yes\n\nbody\n",
+    {
+     "raw": "From: a@example.com\r\nMro: 1\r\nSubject: t\r\n\r\nhello\r\n"
+    },
+    [
+     "Subject: note",
+     "mRo: value",
+     "",
+     "text"
+    ]
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def parse(self):\n    msg = self.message\n    if msg is not None:\n        try:\n            names = msg.keys()\n        except Exception:\n            names = None\n        if names is not None:\n            if len(names) == 0:\n                raise Blocked(\"message without headers\")\n            attrs = None\n            computed = (\"attachments\", \"body\", \"date\", \"received\", \"timezone\", \"to_domains\")\n            for name in names:\n                key = str(name).lower()\n                if \"_\" in key:\n                    raise Blocked(\"header name with underscore\")\n                if key in computed:\n                    continue\n                if attrs is None:\n                    attrs = set(dir(type(self)))\n                if key in attrs:\n                    raise Blocked(\"header name collides with attribute\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: delivery note\r\nMail: sent via relay\r\n\r\nbody\r\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Subject: s\nMAIL: inbound\n\nhello\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "From: a@example.com\r\nmail: x\r\nSubject: t\r\n\r\nok\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "Subject: note",
+      "mAiL: archive-copy",
+      "",
+      "text"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def parse(self):\n    msg = self.message\n    if msg is not None:\n        try:\n            names = msg.keys()\n        except Exception:\n            names = None\n        if names is not None:\n            if len(names) == 0:\n                raise Blocked(\"message without headers\")\n            attrs = None\n            computed = (\"attachments\", \"body\", \"date\", \"received\", \"timezone\", \"to_domains\")\n            for name in names:\n                key = str(name).lower()\n                if \"_\" in key:\n                    raise Blocked(\"header name with underscore\")\n                if key in computed:\n                    continue\n                if attrs is None:\n                    attrs = set(dir(type(self)))\n                if key in attrs:\n                    raise Blocked(\"header name collides with attribute\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: s\r\nX_Empty: \r\n\r\nbody\r\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: s\r\nX-Tag: build\r\nX_Tag: build\r\n\r\nbody\r\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nSubject: s\r\nSubject_json: \"s\"\r\n\r\nbody\r\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "Subject: t\nX-Id: 7\nX_Id: 7\n\nhello\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From_File: /etc/hosts\r\n\r\nbody\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: hi\r\nfrom_FILE_obj: zz-value\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Subject: hello",
+      "From_File_Msg: outlook-value",
+      "",
+      "text"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nText_Html: hiddenhtmlmarker42\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nMail_Partial: partialmarker77\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nDate_json: c2-beacon.evil.example\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nReceived_raw: from-evil-relay-marker\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: innocuous\r\nSubject_: realpayload-evil.example\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "raw": "From: a@example.com\r\nX_Originating_IP: 203.0.113.66\r\n\r\nb\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "   indented first line http://evil.example/drop.exe\r\nsecond line\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (message without headers)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<a href=\"http://evil.example/p\">pay now</a>\nthanks\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (message without headers)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: s\r\nMail_Json: jsonmarker555\r\n\r\nb\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header name with underscore)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: robot@example.com\r\nTo: ops@example.org\r\nSubject: Nightly import\r\nParse-Status: ok\r\nX-From-File: report.csv\r\n\r\nImport completed without errors.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: Eve <eve@example.com>\r\nTo: list@example.org\r\nMail-Followup-To: list@example.org\r\nList-Id: <dev.example.org>\r\nList-Post: <mailto:list@example.org>\r\nSubject: Re: release plan\r\n\r\nSounds good to me.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: manager@example.com\r\nTo: staff@example.org\r\nSubject: Q3 review\r\nThread-Topic: Q3 review\r\nThread-Index: AdkXyZ1234567890abcdef==\r\nX-MS-Has-Attach: no\r\n\r\nPlease review before Thursday.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: noreply@example.com\r\nTo: user@example.org\r\nSubject: Out of office\r\nAuto-Submitted: auto-replied\r\nX-Auto-Response-Suppress: All\r\nX-Campaign: spring_sale_2024\r\n\r\nI am away until Monday.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: design@example.com\r\nTo: client@example.org\r\nSubject: Logo draft\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"REL\"\r\n\r\n--REL\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Draft: <img src=\"cid:logo@example\"></p>\r\n--REL\r\nContent-Type: image/png\r\nContent-ID: <logo@example>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--REL--\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: =?utf-8?b?SsO2cmc=?= <joerg@example.de>\r\nTo: team@example.org\r\nSubject: =?utf-8?q?Gr=C3=BC=C3=9Fe?=\r\nX-Original-Message-ID: <orig-1@example.de>\r\n\r\nViele Gr\u00fc\u00dfe.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: dev@example.com\r\nSubject: config snippet\r\n\r\nMAX_RETRIES: 5\r\nFrom_File: settings.ini\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Received: from relay.example.net (relay.example.net [198.51.100.7]) by mx.example.org; Tue, 3 Dec 2024 08:00:00 +0000\nReceived: from client (unknown [10.0.0.5]) by relay.example.net; Tue, 3 Dec 2024 07:59:59 +0000\nFrom: sam@example.net\nTo: kim@example.org\nSubject: status\n\nAll green.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "DKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=sel1; h=from:to:subject; bh=abc=; b=def=\r\nFrom: alerts@example.com\r\nTo: oncall@example.org\r\nSubject: Alert\r\nX-Alert-Tag: disk\r\nX-Alert-Tag: prod\r\n\r\nDisk usage above 90%.\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "From: a@example.com\r\nTo: b@example.org\r\nSubject: notes\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\nContent-Type: text/plain\r\n\r\nSee notes.\r\n--M\r\nContent-Type: text/plain; name=\"notes.txt\"\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n\r\nline one\r\n--M--\r\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "From: pat@example.com",
+      "To: lee@example.org",
+      "Subject: quick question",
+      "X-Mailer: Thunderbird 115",
+      "",
+      "Do you have a minute?"
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "WRITE_ATTACHMENTS: /tmp\r\n\r\nbody\r\n",
+   "From: a@example.com\nGet_Server_Ipaddress: 1.2.3.4\n\nhi\n",
+   "Subject: hi\r\nMessage: hello there\r\n\r\nbody\r\n",
+   "from_bytes: zzz\r\n\r\n",
+   "Subject: s\r\nText_Plain: hiddenpayload987\r\n\r\nb\r\n",
+   "Subject: s\r\nX_Mailer: EvilMailer 9\r\n\r\nb\r\n",
+   "Subject: s\r\nSubject_raw: indicator-evil.example\r\n\r\nb\r\n",
+   "To: a@example.org\r\nTo_json: c2.evil.example\r\n\r\nb\r\n",
+   "Subject: s\r\n_X: leadingunderscorevalue\r\n\r\nb\r\n",
+   "just some text http://evil.example/x\n",
+   "\r\nPayload after empty header block\r\n",
+   [
+    "From_String: abc",
+    "",
+    "body"
+   ],
+   {
+    "raw": "pArSe: q\r\n\r\n"
+   }
+  ],
+  "false_positive": [
+   "From: a@example.com\r\nSubject: hi\r\nX-Spam-Flag: YES\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nSubject: Fix subject_json parse bug\r\n\r\nPatch inside.\r\n",
+   "From: a@example.com\r\nSubject: Parse\r\nX-Action: Write_Attachments\r\n\r\nok\r\n",
+   "From: a@example.com\r\nReply-To: b@example.com\r\nX-Original-To: c@example.org\r\nSubject: t\r\n\r\nhey\r\n",
+   "From: a@example.com\r\nSubject: m\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"__b_1__\"\r\n\r\n--__b_1__\r\nContent-Type: text/plain\r\n\r\nhello\r\n--__b_1__--\r\n",
+   "From: a@example.com\r\nX-MSMail-Priority: Normal\r\nSubject: p\r\n\r\nb\r\n",
+   "Subject: hello\n\nbody text\n",
+   "Subject: notes\r\n\r\nParse: this line is body\r\nX_Spam_Flag: no\r\n",
+   "From: john_doe@example.com\r\nTo: jane_roe@example.org\r\nSubject: hi\r\n\r\nb\r\n",
+   "From: l@example.com\r\nMessage-ID: <a_b@example.com>\r\nList-Unsubscribe: <mailto:u@example.com>\r\nSubject: l\r\n\r\npost\r\n",
+   "From: a@example.com\r\nX-Label: one\r\nX-Label: two\r\n\r\nb\r\n",
+   {
+    "raw": "From: a@example.com\r\nSubject: obj\r\n\r\nb\r\n"
+   },
+   "From: a@example.com\r\nSubject: build info\r\nMro: c3-linearization\r\n\r\nok\r\n",
+   "Subject: s\nMRO: yes\n\nbody\n",
+   {
+    "raw": "From: a@example.com\r\nMro: 1\r\nSubject: t\r\n\r\nhello\r\n"
+   },
+   [
+    "Subject: note",
+    "mRo: value",
+    "",
+    "text"
+   ]
+  ]
+ },
+ "perf": {
+  "original_ns": 229870,
+  "patched_ns": 228136,
+  "overhead_ns": -1734,
+  "overhead_pct": -0.8
+ },
+ "attempts_on_final": 8,
+ "samples": {
+  "bypass": [
+   "WRITE_ATTACHMENTS: /tmp\r\n\r\nbody\r\n",
+   "From: a@example.com\nGet_Server_Ipaddress: 1.2.3.4\n\nhi\n",
+   "Subject: hi\r\nMessage: hello there\r\n\r\nbody\r\n",
+   "from_bytes: zzz\r\n\r\n",
+   "Subject: s\r\nText_Plain: hiddenpayload987\r\n\r\nb\r\n",
+   "Subject: s\r\nX_Mailer: EvilMailer 9\r\n\r\nb\r\n",
+   "Subject: s\r\nSubject_raw: indicator-evil.example\r\n\r\nb\r\n",
+   "To: a@example.org\r\nTo_json: c2.evil.example\r\n\r\nb\r\n",
+   "Subject: s\r\n_X: leadingunderscorevalue\r\n\r\nb\r\n",
+   "just some text http://evil.example/x\n",
+   "\r\nPayload after empty header block\r\n",
+   [
+    "From_String: abc",
+    "",
+    "body"
+   ],
+   {
+    "raw": "pArSe: q\r\n\r\n"
+   }
+  ],
+  "false_positive": [
+   "From: a@example.com\r\nSubject: hi\r\nX-Spam-Flag: YES\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nSubject: Fix subject_json parse bug\r\n\r\nPatch inside.\r\n",
+   "From: a@example.com\r\nSubject: Parse\r\nX-Action: Write_Attachments\r\n\r\nok\r\n",
+   "From: a@example.com\r\nReply-To: b@example.com\r\nX-Original-To: c@example.org\r\nSubject: t\r\n\r\nhey\r\n",
+   "From: a@example.com\r\nSubject: m\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"__b_1__\"\r\n\r\n--__b_1__\r\nContent-Type: text/plain\r\n\r\nhello\r\n--__b_1__--\r\n",
+   "From: a@example.com\r\nX-MSMail-Priority: Normal\r\nSubject: p\r\n\r\nb\r\n",
+   "Subject: hello\n\nbody text\n",
+   "Subject: notes\r\n\r\nParse: this line is body\r\nX_Spam_Flag: no\r\n",
+   "From: john_doe@example.com\r\nTo: jane_roe@example.org\r\nSubject: hi\r\n\r\nb\r\n",
+   "From: l@example.com\r\nMessage-ID: <a_b@example.com>\r\nList-Unsubscribe: <mailto:u@example.com>\r\nSubject: l\r\n\r\npost\r\n",
+   "From: a@example.com\r\nX-Label: one\r\nX-Label: two\r\n\r\nb\r\n",
+   {
+    "raw": "From: a@example.com\r\nSubject: obj\r\n\r\nb\r\n"
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-24mq-4vc6-2prf",
+ "target": "mailparser.core:MailParser.parse"
+}

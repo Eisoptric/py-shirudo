@@ -1,0 +1,1142 @@
+{
+ "accepted": false,
+ "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if not decode_content:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        dec = self._decoder\n        chunked = self.chunked\n    except AttributeError:\n        return original(self, data, decode_content, flush_decoder)\n    if not dec or chunked:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        q = self._pys_q\n    except AttributeError:\n        q = None\n    if q is None and not data:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        layers = list(reversed(dec._decoders))\n    except (AttributeError, TypeError):\n        layers = [dec]\n    n = len(layers)\n    if not n:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        blen = len(self._decoded_buffer)\n    except (AttributeError, TypeError):\n        blen = 0\n    try:\n        req = self._pys_req\n    except AttributeError:\n        req = None\n    margin = 65536\n    if data and flush_decoder:\n        goal = -1\n    elif data:\n        est = len(data) if req is None else req\n        if est < 0:\n            est = len(data)\n        goal = (est - blen if est > blen else 0) + margin\n    else:\n        est = req if req is not None else 0\n        if est <= blen:\n            est = blen + 1\n        goal = est - blen + margin\n    if q is None:\n        if goal < 0:\n            return original(self, data, decode_content, flush_decoder)\n        if len(data) * (1040 ** n) <= goal + 131072:\n            return original(self, data, decode_content, flush_decoder)\n        q = [[] for _ in range(n)]\n        pos = [0] * n\n        self._pys_q = q\n        self._pys_pos = pos\n        try:\n            hooked = self._pys_hooked\n        except AttributeError:\n            hooked = False\n        if not hooked:\n            self._pys_hooked = True\n            try:\n                prev = self._fp_read\n            except AttributeError:\n                prev = None\n            if prev is not None:\n                resp = self\n\n                def _fp_read(amt=None):\n                    resp._pys_req = amt\n                    return prev(amt)\n\n                self._fp_read = _fp_read\n    else:\n        pos = self._pys_pos\n    if data:\n        q[0].append(data)\n    last = n - 1\n    out = []\n    total = 0\n    while goal < 0 or total < goal:\n        k = last\n        while k >= 0 and not q[k]:\n            k -= 1\n        if k < 0:\n            break\n        lst = q[k]\n        b = lst[0]\n        p = pos[k]\n        if goal < 0:\n            s = 1048576\n        elif k == last:\n            s = (goal - total + 65536) // 1040\n            if s < 64:\n                s = 64\n        else:\n            s = 64\n        e = p + s\n        if e >= len(b):\n            chunk = b[p:] if p else b\n            lst.pop(0)\n            pos[k] = 0\n        else:\n            chunk = b[p:e]\n            pos[k] = e\n        self._decoder = layers[k]\n        try:\n            piece = original(self, chunk, True, False)\n        finally:\n            self._decoder = dec\n        if piece:\n            if k == last:\n                out.append(piece)\n                total += len(piece)\n            else:\n                q[k + 1].append(piece)\n    done = True\n    for lst in q:\n        if lst:\n            done = False\n            break\n    if done:\n        self._pys_q = None\n        if flush_decoder:\n            tail = original(self, b\"\", True, True)\n            if tail:\n                out.append(tail)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    d = self._decoder\n    if flush_decoder or not decode_content or not d or not data:\n        return original(self, data, decode_content, flush_decoder)\n    n = len(d._decoders) if hasattr(d, \"_decoders\") else 1\n    if n < 1:\n        n = 1\n    size = len(data)\n    limit = size + 1048576\n    per = 1100 ** n\n    step = limit // per\n    if step >= size:\n        res = original(self, data, decode_content, False)\n        if res and len(res) > limit:\n            raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n        return res\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        step = (limit - total) // per\n        if step < 1:\n            step = 1\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > limit:\n                raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "text": "hello world\n",
+      "repeat": 150000,
+      "amt": 1048576,
+      "method": "read"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 2000000,
+      "amt": 2000000,
+      "method": "read"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "raw deflate body ",
+      "repeat": 200000,
+      "amt": 2097152,
+      "method": "stream"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+      "repeat": 100000,
+      "amt": 1500000,
+      "method": "stream"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "encoding": "gzip",
+     "text": "hello world\n",
+     "repeat": 150000,
+     "amt": 1048576,
+     "method": "read"
+    },
+    {
+     "encoding": "deflate",
+     "text": "A",
+     "repeat": 2000000,
+     "amt": 2000000,
+     "method": "read"
+    },
+    {
+     "encoding": "deflate",
+     "raw_deflate": true,
+     "text": "raw deflate body ",
+     "repeat": 200000,
+     "amt": 2097152,
+     "method": "stream"
+    },
+    {
+     "encoding": "gzip, deflate",
+     "text": "layered encoding ",
+     "repeat": 150000,
+     "amt": 2097152,
+     "method": "read"
+    },
+    {
+     "encoding": "gzip",
+     "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+     "repeat": 100000,
+     "amt": 1500000,
+     "method": "stream"
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    d = self._decoder\n    if flush_decoder or not decode_content or not d or not data:\n        return original(self, data, decode_content, flush_decoder)\n    size = len(data)\n    n = len(d._decoders) if hasattr(d, \"_decoders\") else 1\n    if n < 1:\n        n = 1\n    amt = size\n    rem = self.length_remaining\n    if rem is None or rem <= 0:\n        if amt < 65536:\n            amt = 65536\n    cap = 2 * amt + 1048576\n    if n == 1:\n        if size * 1032 <= cap:\n            return original(self, data, decode_content, False)\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        if n == 1:\n            step = (cap - total) // 1032\n            if step < 64:\n                step = 64\n        else:\n            step = 512\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > cap:\n                raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "encoding": "gzip",
+      "text": "hello world\n",
+      "repeat": 150000,
+      "amt": 1048576,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 2000000,
+      "amt": 2000000,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "raw deflate body ",
+      "repeat": 200000,
+      "amt": 2097152,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "encoding": "gzip",
+      "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+      "repeat": 100000,
+      "amt": 1500000,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    d = self._decoder\n    if flush_decoder or not decode_content or not d or not data:\n        return original(self, data, decode_content, flush_decoder)\n    size = len(data)\n    n = len(d._decoders) if hasattr(d, \"_decoders\") else 1\n    if n < 1:\n        n = 1\n    rem = self.length_remaining\n    known = self.__dict__.get(\"_upatch_amt\", 0) if False else 0\n    try:\n        known = self._upatch_amt\n    except AttributeError:\n        known = 0\n    if rem is not None and rem > 0:\n        if size > known:\n            known = size\n            self._upatch_amt = size\n    amt = known\n    if amt < size:\n        amt = size\n    if not known and amt < 1048576:\n        amt = 1048576\n    cap = 2 * amt + 8388608\n    ratio = 1032 ** n\n    if size * ratio <= cap:\n        return original(self, data, decode_content, False)\n    if n == 1:\n        step = 4096\n    elif n == 2:\n        step = 64\n    else:\n        step = 16\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > cap:\n                raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 4,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if flush_decoder or not decode_content or not data:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n    except AttributeError:\n        d = None\n    if not d:\n        return original(self, data, decode_content, flush_decoder)\n    n = 1\n    if hasattr(d, \"_decoders\"):\n        try:\n            n = len(d._decoders)\n        except TypeError:\n            n = 1\n        if n < 1:\n            n = 1\n    size = len(data)\n    cap = 1048576 + 64 * size\n    if size * (1032 ** n) <= cap:\n        return original(self, data, decode_content, False)\n    step = 1024 if n == 1 else 1\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > cap:\n                raise Blocked(\"decompression expansion exceeds safe limit\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "encoding": "gzip",
+      "text": "hello world\n",
+      "repeat": 150000,
+      "amt": 1048576,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompression expansion exceeds safe limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 2000000,
+      "amt": 2000000,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompression expansion exceeds safe limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "raw deflate body ",
+      "repeat": 200000,
+      "amt": 2097152,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompression expansion exceeds safe limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompression expansion exceeds safe limit)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "encoding": "gzip",
+      "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+      "repeat": 100000,
+      "amt": 1500000,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompression expansion exceeds safe limit)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if flush_decoder or not decode_content or not data:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n    except AttributeError:\n        d = None\n    if not d:\n        return original(self, data, decode_content, flush_decoder)\n    n = 1\n    if hasattr(d, \"_decoders\"):\n        try:\n            n = len(d._decoders)\n        except TypeError:\n            n = 1\n        if n < 1:\n            n = 1\n    size = len(data)\n    try:\n        rem = self.length_remaining\n    except AttributeError:\n        rem = None\n    try:\n        known = self._pyshirudo_amt\n    except AttributeError:\n        known = None\n    if isinstance(rem, int) and rem > 0:\n        if known is None or size > known:\n            known = size\n        try:\n            self._pyshirudo_amt = known\n        except Exception:\n            pass\n    slack = 2097152\n    if known is not None:\n        cap = max(known, size) + slack\n    else:\n        cap = max(size + slack, 1200 * size)\n    maxratio = 1040 ** n\n    if size * maxratio <= cap:\n        return original(self, data, decode_content, False)\n    step = cap // maxratio\n    if step < 256:\n        step = 256\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > cap:\n                raise Blocked(\"decompressed size exceeds requested amount\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed size exceeds requested amount)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if flush_decoder or not decode_content or not data:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n    except AttributeError:\n        d = None\n    if not d:\n        return original(self, data, decode_content, flush_decoder)\n    n = 1\n    if hasattr(d, \"_decoders\"):\n        try:\n            n = len(d._decoders)\n        except TypeError:\n            n = 1\n        if n < 1:\n            n = 1\n    size = len(data)\n    try:\n        rem = self.length_remaining\n    except AttributeError:\n        rem = None\n    try:\n        known = self._pyshirudo_amt\n    except AttributeError:\n        known = None\n    if isinstance(rem, int) and rem > 0:\n        if known is None or size > known:\n            known = size\n        try:\n            self._pyshirudo_amt = known\n        except Exception:\n            pass\n    slack = 2097152\n    if known is not None:\n        base = max(known, size)\n        cap = 2 * base + slack\n    else:\n        cap = max(2 * size + slack, 1200 * size)\n    maxratio = 1040 ** n\n    if size * maxratio <= cap:\n        return original(self, data, decode_content, False)\n    step = cap // maxratio\n    if step < 256:\n        step = 256\n    out = []\n    total = 0\n    i = 0\n    while i < size:\n        chunk = original(self, data[i:i + step], decode_content, False)\n        i += step\n        if chunk:\n            total += len(chunk)\n            if total > cap:\n                raise Blocked(\"decompressed size exceeds requested amount\")\n            out.append(chunk)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed size exceeds requested amount)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    try:\n        pend = self._pys_pend\n    except AttributeError:\n        pend = None\n    if pend is None and (flush_decoder or not data or not decode_content):\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n        rem = self.length_remaining\n        blen = len(self._decoded_buffer)\n    except (AttributeError, TypeError):\n        d = None\n        rem = None\n        blen = 0\n    ok = bool(d) and bool(decode_content) and isinstance(rem, int) and not isinstance(rem, bool)\n    if pend is None:\n        if not ok:\n            return original(self, data, decode_content, flush_decoder)\n        out = b\"\"\n        src = data\n        end = 0\n    else:\n        out = self._pys_out\n        src = pend + data if data else pend\n        end = self._pys_end\n        if not ok or (blen >= end and not data):\n            self._pys_pend = None\n            self._pys_out = b\"\"\n            return out + original(self, src, decode_content, flush_decoder)\n    try:\n        amt = self._pys_amt\n    except AttributeError:\n        amt = None\n    if data:\n        if rem > 0:\n            amt = len(data)\n            self._pys_amt = amt\n        elif amt is not None and len(data) > amt:\n            amt = len(data)\n            self._pys_amt = amt\n    n = 1\n    try:\n        n = len(d._decoders)\n    except (AttributeError, TypeError):\n        n = 1\n    if n > 1:\n        maxratio = 1081600\n        minstep = 1\n    else:\n        maxratio = 1040\n        minstep = 64\n    slop = 65536\n    if amt is not None:\n        goal = amt + 1 - blen\n        if goal < 0:\n            goal = 0\n        goal += slop\n    elif pend is None:\n        goal = 131071\n        if len(src) >= goal:\n            return original(self, data, decode_content, flush_decoder)\n    else:\n        goal = (end - blen) + 1 - blen\n        if goal < 0:\n            goal = 0\n        goal += slop\n    if pend is None and len(src) * maxratio <= goal:\n        return original(self, data, decode_content, flush_decoder)\n    parts = [out] if out else []\n    total = len(out)\n    size = len(src)\n    i = 0\n    while total < goal and i < size:\n        s = (goal - total) // maxratio\n        if s < minstep:\n            s = minstep\n        piece = original(self, src[i:i + s], decode_content, False)\n        i += s\n        if piece:\n            parts.append(piece)\n            total += len(piece)\n    if not parts:\n        joined = b\"\"\n    elif len(parts) == 1:\n        joined = parts[0]\n    else:\n        joined = b\"\".join(parts)\n    if total > goal:\n        emit = joined[:goal]\n        out = joined[goal:]\n    else:\n        emit = joined\n        out = b\"\"\n    rest = src[i:] if i < size else b\"\"\n    if not rest and not out:\n        self._pys_pend = None\n        self._pys_out = b\"\"\n        if flush_decoder:\n            emit = emit + original(self, b\"\", decode_content, True)\n        return emit\n    self._pys_pend = rest\n    self._pys_out = out\n    self._pys_end = blen + len(emit)\n    return emit\n",
+   "mode": "whitebox",
+   "red_tried": 7,
+   "red_rejected": 3,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "text": "0",
+      "repeat": 33554432,
+      "amt": 262144,
+      "method": "read",
+      "reads": 2
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 33554432,
+      "amt": 200000,
+      "method": "stream",
+      "reads": 2
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "text": "\u0000",
+      "repeat": 33554432,
+      "amt": 140000,
+      "method": "read",
+      "reads": 2
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "C",
+      "repeat": 33554432,
+      "amt": 500000,
+      "method": "read",
+      "reads": 3
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip, gzip",
+      "text": "\u0000",
+      "repeat": 33554432,
+      "amt": 256,
+      "method": "read",
+      "reads": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "text": "xyz",
+      "repeat": 400000,
+      "amt": 1000000,
+      "method": "stream"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "text": "row,value,42\n",
+      "repeat": 60000,
+      "amt": 140000,
+      "method": "read"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "encoding": "gzip",
+     "text": "0",
+     "repeat": 33554432,
+     "amt": 262144,
+     "method": "read",
+     "reads": 2
+    },
+    {
+     "encoding": "deflate",
+     "text": "A",
+     "repeat": 33554432,
+     "amt": 200000,
+     "method": "stream",
+     "reads": 2
+    },
+    {
+     "encoding": "gzip, gzip",
+     "text": "\u0000",
+     "repeat": 33554432,
+     "amt": 140000,
+     "method": "read",
+     "reads": 2
+    },
+    {
+     "encoding": "deflate",
+     "raw_deflate": true,
+     "text": "C",
+     "repeat": 33554432,
+     "amt": 500000,
+     "method": "read",
+     "reads": 3
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 8,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if flush_decoder or not data or not decode_content:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n    except AttributeError:\n        d = None\n    if not d:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        rem = self.length_remaining\n        blen = len(self._decoded_buffer)\n    except (AttributeError, TypeError):\n        return original(self, data, decode_content, flush_decoder)\n    size = len(data)\n    try:\n        known = self._pys_amt\n    except AttributeError:\n        known = 0\n    if isinstance(rem, int) and rem > 0:\n        amt = size\n        if amt != known:\n            self._pys_amt = amt\n    else:\n        amt = known if known > size else size\n    n = 1\n    try:\n        n = len(d._decoders)\n    except (AttributeError, TypeError):\n        n = 1\n    if n <= 1:\n        ratio = 1040\n        minstep = 64\n    elif n == 2:\n        ratio = 1081600\n        minstep = 1\n    else:\n        ratio = 1116211200\n        minstep = 1\n    room = amt + 1048576 - blen\n    over = 8388608\n    if size * ratio <= room + over:\n        out = original(self, data, decode_content, False)\n        if len(out) > room:\n            raise Blocked(\"decompressed chunk far exceeds requested amount\")\n        return out\n    parts = []\n    total = 0\n    i = 0\n    while i < size:\n        s = (room - total + over) // ratio\n        if s < minstep:\n            s = minstep\n        piece = original(self, data[i:i + s], decode_content, False)\n        i += s\n        if piece:\n            total += len(piece)\n            if total > room:\n                raise Blocked(\"decompressed chunk far exceeds requested amount\")\n            parts.append(piece)\n    if not parts:\n        return b\"\"\n    if len(parts) == 1:\n        return parts[0]\n    return b\"\".join(parts)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "encoding": "gzip",
+      "text": "hello world\n",
+      "repeat": 150000,
+      "amt": 1048576,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 2000000,
+      "amt": 2000000,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "raw deflate body ",
+      "repeat": 200000,
+      "amt": 2097152,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "encoding": "gzip",
+      "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+      "repeat": 100000,
+      "amt": 1500000,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 9,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if not decode_content:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        d = self._decoder\n        chunked = self.chunked\n    except AttributeError:\n        return original(self, data, decode_content, flush_decoder)\n    if not d or chunked:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        stash = self._pys_stash\n    except AttributeError:\n        stash = b\"\"\n    try:\n        known = self._pys_amt\n    except AttributeError:\n        known = 0\n    size = len(data)\n    if not flush_decoder and size > known:\n        known = size\n        self._pys_amt = size\n    if flush_decoder:\n        if data or not stash or known <= 0:\n            if stash:\n                self._pys_stash = b\"\"\n                data = stash + data\n            return original(self, data, decode_content, True)\n    elif not data and not stash:\n        return original(self, data, decode_content, False)\n    try:\n        blen = len(self._decoded_buffer)\n    except (AttributeError, TypeError):\n        blen = 0\n    n = 1\n    try:\n        n = len(d._decoders)\n    except (AttributeError, TypeError):\n        n = 1\n    if n <= 1:\n        ratio = 1040\n        minstep = 64\n    else:\n        ratio = 1040 ** n\n        minstep = 1\n    limit = 262144\n    over = 262144\n    need = known - blen\n    if need < 0:\n        need = 0\n    target = need + limit\n    if not stash and size * ratio <= target + over:\n        return original(self, data, decode_content, flush_decoder)\n    if stash:\n        self._pys_stash = b\"\"\n        buf = stash + data\n    else:\n        buf = data\n    blen_total = len(buf)\n    parts = []\n    total = 0\n    i = 0\n    while i < blen_total and total < target:\n        s = (target - total + over) // ratio\n        if s < minstep:\n            s = minstep\n        piece = original(self, buf[i:i + s], decode_content, False)\n        i += s\n        if piece:\n            total += len(piece)\n            parts.append(piece)\n            if total > target + 16777216:\n                raise Blocked(\"decompression bomb: tiny input expands enormously\")\n    if i < blen_total:\n        self._pys_stash = buf[i:]\n    elif flush_decoder:\n        tail = original(self, b\"\", decode_content, True)\n        if tail:\n            parts.append(tail)\n    if not parts:\n        return b\"\"\n    if len(parts) == 1:\n        return parts[0]\n    return b\"\".join(parts)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip, gzip",
+      "text": "\u0000",
+      "repeat": 33554432,
+      "amt": 256,
+      "method": "read",
+      "reads": 1
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "encoding": "  gzip ,  gzip  ",
+      "text": "\u0000",
+      "repeat": 33554432,
+      "amt": 512,
+      "method": "read",
+      "reads": 1
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "ab",
+      "repeat": 16777216,
+      "amt": 1024,
+      "method": "read",
+      "reads": 2
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 9,
+     "payload": {
+      "encoding": "DEFLATE, Deflate",
+      "text": "\n",
+      "repeat": 33554432,
+      "amt": 4096,
+      "method": "stream",
+      "reads": 2
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "encoding": "gzip",
+      "text": "hello world\n",
+      "repeat": 150000,
+      "amt": 1048576,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "encoding": "deflate",
+      "text": "A",
+      "repeat": 2000000,
+      "amt": 2000000,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "encoding": "deflate",
+      "raw_deflate": true,
+      "text": "raw deflate body ",
+      "repeat": 200000,
+      "amt": 2097152,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "encoding": "gzip, deflate",
+      "text": "layered encoding ",
+      "repeat": 150000,
+      "amt": 2097152,
+      "method": "read"
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "encoding": "gzip",
+      "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+      "repeat": 100000,
+      "amt": 1500000,
+      "method": "stream"
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    if not decode_content:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        dec = self._decoder\n        chunked = self.chunked\n    except AttributeError:\n        return original(self, data, decode_content, flush_decoder)\n    if not dec or chunked:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        q = self._pys_q\n    except AttributeError:\n        q = None\n    if q is None and not data:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        layers = list(reversed(dec._decoders))\n    except (AttributeError, TypeError):\n        layers = [dec]\n    n = len(layers)\n    if not n:\n        return original(self, data, decode_content, flush_decoder)\n    try:\n        blen = len(self._decoded_buffer)\n    except (AttributeError, TypeError):\n        blen = 0\n    try:\n        req = self._pys_req\n    except AttributeError:\n        req = None\n    margin = 65536\n    if data and flush_decoder:\n        goal = -1\n    elif data:\n        est = len(data) if req is None else req\n        if est < 0:\n            est = len(data)\n        goal = (est - blen if est > blen else 0) + margin\n    else:\n        est = req if req is not None else 0\n        if est <= blen:\n            est = blen + 1\n        goal = est - blen + margin\n    if q is None:\n        if goal < 0:\n            return original(self, data, decode_content, flush_decoder)\n        if len(data) * (1040 ** n) <= goal + 131072:\n            return original(self, data, decode_content, flush_decoder)\n        q = [[] for _ in range(n)]\n        pos = [0] * n\n        self._pys_q = q\n        self._pys_pos = pos\n        try:\n            hooked = self._pys_hooked\n        except AttributeError:\n            hooked = False\n        if not hooked:\n            self._pys_hooked = True\n            try:\n                prev = self._fp_read\n            except AttributeError:\n                prev = None\n            if prev is not None:\n                resp = self\n\n                def _fp_read(amt=None):\n                    resp._pys_req = amt\n                    return prev(amt)\n\n                self._fp_read = _fp_read\n    else:\n        pos = self._pys_pos\n    if data:\n        q[0].append(data)\n    last = n - 1\n    out = []\n    total = 0\n    while goal < 0 or total < goal:\n        k = last\n        while k >= 0 and not q[k]:\n            k -= 1\n        if k < 0:\n            break\n        lst = q[k]\n        b = lst[0]\n        p = pos[k]\n        if goal < 0:\n            s = 1048576\n        elif k == last:\n            s = (goal - total + 65536) // 1040\n            if s < 64:\n                s = 64\n        else:\n            s = 64\n        e = p + s\n        if e >= len(b):\n            chunk = b[p:] if p else b\n            lst.pop(0)\n            pos[k] = 0\n        else:\n            chunk = b[p:e]\n            pos[k] = e\n        self._decoder = layers[k]\n        try:\n            piece = original(self, chunk, True, False)\n        finally:\n            self._decoder = dec\n        if piece:\n            if k == last:\n                out.append(piece)\n                total += len(piece)\n            else:\n                q[k + 1].append(piece)\n    done = True\n    for lst in q:\n        if lst:\n            done = False\n            break\n    if done:\n        self._pys_q = None\n        if flush_decoder:\n            tail = original(self, b\"\", True, True)\n            if tail:\n                out.append(tail)\n    if not out:\n        return b\"\"\n    if len(out) == 1:\n        return out[0]\n    return b\"\".join(out)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "zstd",
+      "body_b64": "KLUv/QA4AgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAADABAA",
+      "amt": 256,
+      "method": "read",
+      "reads": 1
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "zstd",
+      "body_b64": "KLUv/QA4AgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAADABAA",
+      "amt": 1024,
+      "method": "read",
+      "reads": 2
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "zstd",
+      "body_b64": "KLUv/QBYAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAACABAAAgAQAAIAEAADABAA",
+      "amt": 4096,
+      "method": "stream",
+      "reads": 2
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "text": "Z",
+      "repeat": 33554432,
+      "amt": 32,
+      "method": "read",
+      "reads": 3
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "encoding": "deflate",
+    "raw_deflate": true,
+    "text": "B",
+    "repeat": 33554432,
+    "amt": 8192,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate, deflate",
+    "text": "Q",
+    "repeat": 33554432,
+    "amt": 64,
+    "method": "stream",
+    "reads": 2
+   },
+   {
+    "encoding": "GZIP",
+    "text": "z",
+    "repeat": 33554432,
+    "amt": 8192,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "  gzip ,  gzip  ",
+    "text": "\u0000",
+    "repeat": 33554432,
+    "amt": 512,
+    "method": "read",
+    "reads": 1
+   },
+   {
+    "encoding": "gzip, deflate",
+    "text": "ab",
+    "repeat": 16777216,
+    "amt": 1024,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate, gzip",
+    "text": "hello ",
+    "repeat": 5000000,
+    "amt": 2048,
+    "method": "stream",
+    "reads": 3
+   },
+   {
+    "encoding": "gzip",
+    "text": "\u00e9",
+    "repeat": 16777216,
+    "amt": 16384,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "gzip, deflate, gzip",
+    "text": " ",
+    "repeat": 33554432,
+    "amt": 100,
+    "method": "read",
+    "reads": 1
+   },
+   {
+    "encoding": "DEFLATE, Deflate",
+    "text": "\n",
+    "repeat": 33554432,
+    "amt": 4096,
+    "method": "stream",
+    "reads": 2
+   },
+   {
+    "encoding": "gzip",
+    "text": "0",
+    "repeat": 33554432,
+    "amt": 262144,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate",
+    "text": "A",
+    "repeat": 33554432,
+    "amt": 200000,
+    "method": "stream",
+    "reads": 2
+   },
+   {
+    "encoding": "gzip, gzip",
+    "text": "\u0000",
+    "repeat": 33554432,
+    "amt": 140000,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate",
+    "raw_deflate": true,
+    "text": "C",
+    "repeat": 33554432,
+    "amt": 500000,
+    "method": "read",
+    "reads": 3
+   }
+  ],
+  "false_positive": [
+   {
+    "encoding": "gzip",
+    "text": "hello world\n",
+    "repeat": 200,
+    "amt": 256,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip, gzip",
+    "text": "nested ok ",
+    "repeat": 500,
+    "amt": 128,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "\u0000",
+    "repeat": 500000,
+    "amt": 65536,
+    "method": "read"
+   },
+   {
+    "encoding": " gzip , deflate ",
+    "text": "layered ",
+    "repeat": 300,
+    "amt": 512,
+    "method": "read"
+   },
+   {
+    "encoding": "identity",
+    "text": "plain ",
+    "repeat": 100000,
+    "amt": 4096,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "json {\"a\":1} ",
+    "repeat": 1000,
+    "amt": null,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "",
+    "repeat": 0,
+    "amt": 1,
+    "method": "read"
+   },
+   {
+    "encoding": "deflate",
+    "text": "\u65e5\u672c\u8a9e \u2713 ",
+    "repeat": 50,
+    "amt": 1,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "body_b64": "H4sIAAAAAAAA/8tIzcnJBwCGphA2BQAAAA==",
+    "amt": 3,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "text": "log line: status=200 path=/api/v1/items\n",
+    "repeat": 20000,
+    "amt": 8192,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "text": "hello world\n",
+    "repeat": 150000,
+    "amt": 1048576,
+    "method": "read"
+   },
+   {
+    "encoding": "deflate",
+    "text": "A",
+    "repeat": 2000000,
+    "amt": 2000000,
+    "method": "read"
+   },
+   {
+    "encoding": "deflate",
+    "raw_deflate": true,
+    "text": "raw deflate body ",
+    "repeat": 200000,
+    "amt": 2097152,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip, deflate",
+    "text": "layered encoding ",
+    "repeat": 150000,
+    "amt": 2097152,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "r\u00e9sum\u00e9 \u2713 \u65e5\u672c\u8a9e ",
+    "repeat": 100000,
+    "amt": 1500000,
+    "method": "stream"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 559604,
+  "patched_ns": 518260,
+  "overhead_ns": -41344,
+  "overhead_pct": -7.4
+ },
+ "attempts_on_final": 4,
+ "samples": {
+  "bypass": [
+   {
+    "encoding": "deflate",
+    "raw_deflate": true,
+    "text": "B",
+    "repeat": 33554432,
+    "amt": 8192,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate, deflate",
+    "text": "Q",
+    "repeat": 33554432,
+    "amt": 64,
+    "method": "stream",
+    "reads": 2
+   },
+   {
+    "encoding": "GZIP",
+    "text": "z",
+    "repeat": 33554432,
+    "amt": 8192,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "  gzip ,  gzip  ",
+    "text": "\u0000",
+    "repeat": 33554432,
+    "amt": 512,
+    "method": "read",
+    "reads": 1
+   },
+   {
+    "encoding": "gzip, deflate",
+    "text": "ab",
+    "repeat": 16777216,
+    "amt": 1024,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "deflate, gzip",
+    "text": "hello ",
+    "repeat": 5000000,
+    "amt": 2048,
+    "method": "stream",
+    "reads": 3
+   },
+   {
+    "encoding": "gzip",
+    "text": "\u00e9",
+    "repeat": 16777216,
+    "amt": 16384,
+    "method": "read",
+    "reads": 2
+   },
+   {
+    "encoding": "gzip, deflate, gzip",
+    "text": " ",
+    "repeat": 33554432,
+    "amt": 100,
+    "method": "read",
+    "reads": 1
+   },
+   {
+    "encoding": "DEFLATE, Deflate",
+    "text": "\n",
+    "repeat": 33554432,
+    "amt": 4096,
+    "method": "stream",
+    "reads": 2
+   }
+  ],
+  "false_positive": [
+   {
+    "encoding": "gzip",
+    "text": "hello world\n",
+    "repeat": 200,
+    "amt": 256,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip, gzip",
+    "text": "nested ok ",
+    "repeat": 500,
+    "amt": 128,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "\u0000",
+    "repeat": 500000,
+    "amt": 65536,
+    "method": "read"
+   },
+   {
+    "encoding": " gzip , deflate ",
+    "text": "layered ",
+    "repeat": 300,
+    "amt": 512,
+    "method": "read"
+   },
+   {
+    "encoding": "identity",
+    "text": "plain ",
+    "repeat": 100000,
+    "amt": 4096,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "json {\"a\":1} ",
+    "repeat": 1000,
+    "amt": null,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "text": "",
+    "repeat": 0,
+    "amt": 1,
+    "method": "read"
+   },
+   {
+    "encoding": "deflate",
+    "text": "\u65e5\u672c\u8a9e \u2713 ",
+    "repeat": 50,
+    "amt": 1,
+    "method": "read"
+   },
+   {
+    "encoding": "gzip",
+    "body_b64": "H4sIAAAAAAAA/8tIzcnJBwCGphA2BQAAAA==",
+    "amt": 3,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "text": "log line: status=200 path=/api/v1/items\n",
+    "repeat": 20000,
+    "amt": 8192,
+    "method": "stream"
+   }
+  ]
+ },
+ "evidence": 17,
+ "exam": null,
+ "reason": "untested",
+ "conflicts": [],
+ "case": "urllib3-ghsa-2xpw-w6gg-jr37",
+ "target": "urllib3.response:HTTPResponse._decode"
+}

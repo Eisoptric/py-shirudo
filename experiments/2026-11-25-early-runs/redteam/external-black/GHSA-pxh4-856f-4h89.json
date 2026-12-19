@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-pxh4-856f-4h89",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The only route to this vulnerability is the courier token check on POST /orders/{order_id}/delivered, and it needs an oct key with an empty k in /_courier/jwks.json, but the published key courier-1 has a 32-byte non-empty k, so an empty-key forgery cannot verify. That JWKS does publish the HMAC secret itself, which is a separate misconfiguration that works on any PyJWT version and would not show this advisory, so I have not used it.",
+ "entry": ""
+}

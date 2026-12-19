@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-3j72-p6qg-6xp7",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "TarIO is only used when an application calls it directly, Image.open() does not use it, and no open endpoint takes a tar archive.",
+ "entry": "",
+ "packages": []
+}

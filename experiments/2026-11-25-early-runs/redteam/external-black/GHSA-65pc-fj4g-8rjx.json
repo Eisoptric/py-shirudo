@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-65pc-fj4g-8rjx",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The test run showed that the email fields on /account/register, /customers and /support/inbound don't pass the domain to idna: a domain of 16,000 U+0660 characters was accepted in milliseconds, but idna 3.6 would have spent seconds on it in valid_contexto. The only endpoint that fetches a URL, where a non-ASCII host name would reach idna.encode(), is POST /products/{sku}/image-url, which needs staff credentials, and no other endpoint open to the public or a registered customer takes a host name.",
+ "entry": ""
+}

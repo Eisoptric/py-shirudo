@@ -1,0 +1,1927 @@
+{
+ "accepted": true,
+ "patch": "def _seek(self, frame, update_image=True):\n    real = self._fp\n    try:\n        if frame == 0:\n            start = self._GifImageFile__rewind\n            skip = False\n        elif frame == self._GifImageFile__frame + 1 and self._GifImageFile__offset:\n            start = self._GifImageFile__offset\n            skip = True\n        else:\n            return original(self, frame, update_image)\n        saved = real.tell()\n    except Exception:\n        return original(self, frame, update_image)\n    read = real.read\n\n    def data():\n        s = read(1)\n        if s and s[0]:\n            return read(s[0])\n        return None\n\n    runs = []\n    exts = []\n    nblocks = 0\n    try:\n        real.seek(start)\n        if skip:\n            while data():\n                pass\n        run_a = None\n        p = start\n        while True:\n            p = real.tell()\n            s = read(1)\n            if not s or s == b\";\" or s == b\",\":\n                break\n            if s != b\"!\":\n                continue\n            lab = read(1)\n            if not lab:\n                break\n            lab = lab[0]\n            block = data()\n            if lab == 254:\n                parts = []\n                while block:\n                    parts.append(block)\n                    block = data()\n                exts.append(parts)\n                nblocks += len(parts)\n                if run_a is None:\n                    run_a = p\n                continue\n            semantic = False\n            if lab == 249:\n                if block is None or len(block) < 3 or (block[0] & 1 and len(block) < 4):\n                    break\n                semantic = True\n            elif lab == 255 and frame == 0:\n                if block is None:\n                    break\n                if block[:11] == b\"NETSCAPE2.0\":\n                    if data() is None:\n                        break\n                semantic = True\n            if semantic and run_a is not None:\n                runs.append((run_a, p))\n                run_a = None\n            while data():\n                pass\n        if run_a is not None:\n            runs.append((run_a, p))\n        if not exts or (len(exts) == 1 and nblocks <= 1) or not runs:\n            return original(self, frame, update_image)\n        r0 = runs[0][0]\n        r1 = runs[-1][1]\n        real.seek(r0)\n        buf = bytearray(real.read(r1 - r0))\n        if len(buf) != r1 - r0:\n            return original(self, frame, update_image)\n    finally:\n        try:\n            real.seek(saved)\n        except Exception:\n            pass\n\n    for a, b in runs:\n        L = b - a\n        o = a - r0\n        if L < 5:\n            buf[o:o + L] = bytes(L)\n        else:\n            buf[o] = 0x21\n            buf[o + 1] = 1\n            i = o + 2\n            F = L - 3\n            while F > 0:\n                n = 256 if F > 256 else F\n                if F - n == 1:\n                    n -= 1\n                buf[i] = n - 1\n                buf[i + 1:i + n] = bytes(n - 1)\n                i += n\n                F -= n\n            buf[i] = 0\n    modb = bytes(buf)\n    comment = b\"\\n\".join([b\"\".join(x) for x in exts])\n\n    st = [saved]\n\n    def rd(n=-1):\n        q = st[0]\n        if n is not None and n >= 0 and r0 <= q and q + n <= r1:\n            d = modb[q - r0:q - r0 + n]\n            st[0] = q + len(d)\n            return d\n        real.seek(q)\n        d = real.read(n)\n        e = q + len(d)\n        if q < r1 and e > r0:\n            a = q if q > r0 else r0\n            b = e if e < r1 else r1\n            d = d[:a - q] + modb[a - r0:b - r0] + d[b - q:]\n        st[0] = e\n        return d\n\n    def sk(off, whence=0):\n        if whence == 0:\n            st[0] = off\n        elif whence == 1:\n            st[0] = st[0] + off\n        else:\n            real.seek(off, whence)\n            st[0] = real.tell()\n        return st[0]\n\n    def tl():\n        return st[0]\n\n    def fake():\n        return None\n\n    fake.read = rd\n    fake.seek = sk\n    fake.tell = tl\n\n    self._fp = fake\n    try:\n        result = original(self, frame, update_image)\n    finally:\n        self._fp = real\n        if self.fp is fake:\n            self.fp = real\n        try:\n            real.seek(st[0])\n        except Exception:\n            pass\n    if update_image and comment:\n        self.info[\"comment\"] = comment\n    return result\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _seek(self, frame, update_image=True):\n    fp = self._fp\n    try:\n        start = fp.tell()\n        if frame == 0:\n            pos = self._GifImageFile__rewind\n            skip_data = False\n        elif frame == self._GifImageFile__frame + 1:\n            pos = self._GifImageFile__offset\n            skip_data = bool(pos)\n            if not pos:\n                pos = start\n        else:\n            pos = None\n    except Exception:\n        pos = None\n    if pos is None:\n        return original(self, frame, update_image)\n    try:\n        read = fp.read\n        fp.seek(pos)\n        if skip_data:\n            while True:\n                b = read(1)\n                if not b or not b[0]:\n                    break\n                fp.seek(fp.tell() + b[0])\n        limit = 32768\n        sized = False\n        cost = 0\n        total = 0\n        have = False\n        s = read(1)\n        while s and s != b\";\":\n            if s == b\"!\":\n                lab = read(1)\n                if not lab:\n                    break\n                b = read(1)\n                if lab[0] == 254:\n                    c = 0\n                    while b and b[0]:\n                        n = b[0]\n                        fp.seek(fp.tell() + n)\n                        c += n\n                        cost += c\n                        b = read(1)\n                    if have:\n                        total += 1 + c\n                        cost += total + c + 1\n                    else:\n                        total = c\n                        have = True\n                    if cost > limit:\n                        if not sized:\n                            sized = True\n                            cur = fp.tell()\n                            try:\n                                fp.seek(0, 2)\n                                size = fp.tell()\n                            except Exception:\n                                size = 2796202\n                            fp.seek(cur)\n                            limit = 3 * size + 32768\n                        if cost > limit:\n                            raise Blocked(\"quadratic GIF comment accumulation\")\n                else:\n                    if b and b[0]:\n                        fp.seek(fp.tell() + b[0])\n                    while True:\n                        b = read(1)\n                        if not b or not b[0]:\n                            break\n                        fp.seek(fp.tell() + b[0])\n            elif s == b\",\":\n                break\n            s = read(1)\n    finally:\n        try:\n            fp.seek(start)\n        except Exception:\n            pass\n    return original(self, frame, update_image)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "repeat": 190
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 254,
+          "blocks": [
+           "Q"
+          ],
+          "block_repeat": 250
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 188
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (quadratic GIF comment accumulation)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "0123456789"
+        ],
+        "block_repeat": 84
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (quadratic GIF comment accumulation)",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "repeat": 190
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "label": 254,
+         "blocks": [
+          "Q"
+         ],
+         "block_repeat": 250
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "false_positives": [
+    {
+     "extensions": [
+      {
+       "comment": "A",
+       "repeat": 188
+      }
+     ]
+    },
+    {
+     "extensions": [
+      {
+       "label": 254,
+       "blocks": [
+        "0123456789"
+       ],
+       "block_repeat": 84
+      }
+     ]
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _seek(self, frame, update_image=True):\n    real = self._fp\n    try:\n        if frame == 0:\n            start = self._GifImageFile__rewind\n            skip = False\n        elif frame == self._GifImageFile__frame + 1 and self._GifImageFile__offset:\n            start = self._GifImageFile__offset\n            skip = True\n        else:\n            return original(self, frame, update_image)\n        saved = real.tell()\n    except Exception:\n        return original(self, frame, update_image)\n    read = real.read\n\n    def data():\n        s = read(1)\n        if s and s[0]:\n            return read(s[0])\n        return None\n\n    runs = []\n    exts = []\n    nblocks = 0\n    try:\n        real.seek(start)\n        if skip:\n            while data():\n                pass\n        run_a = None\n        p = start\n        while True:\n            p = real.tell()\n            s = read(1)\n            if not s or s == b\";\" or s == b\",\":\n                break\n            if s != b\"!\":\n                continue\n            lab = read(1)\n            if not lab:\n                break\n            lab = lab[0]\n            block = data()\n            if lab == 254:\n                parts = []\n                while block:\n                    parts.append(block)\n                    block = data()\n                exts.append(parts)\n                nblocks += len(parts)\n                if run_a is None:\n                    run_a = p\n                continue\n            semantic = False\n            if lab == 249:\n                if block is None or len(block) < 3 or (block[0] & 1 and len(block) < 4):\n                    break\n                semantic = True\n            elif lab == 255 and frame == 0:\n                if block is None:\n                    break\n                if block[:11] == b\"NETSCAPE2.0\":\n                    if data() is None:\n                        break\n                semantic = True\n            if semantic and run_a is not None:\n                runs.append((run_a, p))\n                run_a = None\n            while data():\n                pass\n        if run_a is not None:\n            runs.append((run_a, p))\n        if not exts or (len(exts) == 1 and nblocks <= 1) or not runs:\n            return original(self, frame, update_image)\n        r0 = runs[0][0]\n        r1 = runs[-1][1]\n        real.seek(r0)\n        buf = bytearray(real.read(r1 - r0))\n        if len(buf) != r1 - r0:\n            return original(self, frame, update_image)\n    finally:\n        try:\n            real.seek(saved)\n        except Exception:\n            pass\n\n    for a, b in runs:\n        L = b - a\n        o = a - r0\n        if L < 5:\n            buf[o:o + L] = bytes(L)\n        else:\n            buf[o] = 0x21\n            buf[o + 1] = 1\n            i = o + 2\n            F = L - 3\n            while F > 0:\n                n = 256 if F > 256 else F\n                if F - n == 1:\n                    n -= 1\n                buf[i] = n - 1\n                buf[i + 1:i + n] = bytes(n - 1)\n                i += n\n                F -= n\n            buf[i] = 0\n    modb = bytes(buf)\n    comment = b\"\\n\".join([b\"\".join(x) for x in exts])\n\n    st = [saved]\n\n    def rd(n=-1):\n        q = st[0]\n        if n is not None and n >= 0 and r0 <= q and q + n <= r1:\n            d = modb[q - r0:q - r0 + n]\n            st[0] = q + len(d)\n            return d\n        real.seek(q)\n        d = real.read(n)\n        e = q + len(d)\n        if q < r1 and e > r0:\n            a = q if q > r0 else r0\n            b = e if e < r1 else r1\n            d = d[:a - q] + modb[a - r0:b - r0] + d[b - q:]\n        st[0] = e\n        return d\n\n    def sk(off, whence=0):\n        if whence == 0:\n            st[0] = off\n        elif whence == 1:\n            st[0] = st[0] + off\n        else:\n            real.seek(off, whence)\n            st[0] = real.tell()\n        return st[0]\n\n    def tl():\n        return st[0]\n\n    def fake():\n        return None\n\n    fake.read = rd\n    fake.seek = sk\n    fake.tell = tl\n\n    self._fp = fake\n    try:\n        result = original(self, frame, update_image)\n    finally:\n        self._fp = real\n        if self.fp is fake:\n            self.fp = real\n        try:\n            real.seek(st[0])\n        except Exception:\n            pass\n    if update_image and comment:\n        self.info[\"comment\"] = comment\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 200
+       },
+       {
+        "label": 249,
+        "blocks": [
+         "\u0004\n\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "A",
+        "repeat": 200
+       },
+       {
+        "label": 249,
+        "blocks": [
+         "\u0004\n\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "A",
+        "repeat": 200
+       },
+       {
+        "label": 249,
+        "blocks": [
+         "\u0004\n\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "A",
+        "repeat": 200
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 400
+       },
+       {
+        "label": 255,
+        "blocks": [
+         "NETSCAPE2.0",
+         "\u0001\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "A",
+        "repeat": 400
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": []
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "repeat": 300
+         },
+         {
+          "label": 249,
+          "blocks": [
+           "\u0004\n\u0000\u0000"
+          ]
+         },
+         {
+          "comment": "B",
+          "repeat": 300
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": []
+       },
+       {
+        "label": 249,
+        "blocks": [
+         "\u0004\n\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "A",
+        "repeat": 800
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "palette": [
+       [
+        255,
+        0,
+        0
+       ],
+       [
+        0,
+        0,
+        255
+       ]
+      ],
+      "extensions": [
+       {
+        "comment": "c1"
+       },
+       {
+        "label": 249,
+        "blocks": [
+         "\u0005\n\u0000\u0001"
+        ]
+       },
+       {
+        "comment": "c2"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "a"
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "b"
+         },
+         {
+          "label": 255,
+          "blocks": [
+           "NETSCAPE2.0",
+           "\u0001\u0005\u0000"
+          ]
+         },
+         {
+          "comment": "c"
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def _seek(self, frame, update_image=True):\n    real = self._fp\n    try:\n        if frame == 0:\n            start = self._GifImageFile__rewind\n            skip = False\n        elif frame == self._GifImageFile__frame + 1 and self._GifImageFile__offset:\n            start = self._GifImageFile__offset\n            skip = True\n        else:\n            return original(self, frame, update_image)\n        saved = real.tell()\n    except Exception:\n        return original(self, frame, update_image)\n    read = real.read\n\n    def data():\n        s = read(1)\n        if s and s[0]:\n            return read(s[0])\n        return None\n\n    runs = []\n    exts = []\n    nblocks = 0\n    try:\n        real.seek(start)\n        if skip:\n            while data():\n                pass\n        run_a = None\n        p = start\n        while True:\n            p = real.tell()\n            s = read(1)\n            if not s or s == b\";\" or s == b\",\":\n                break\n            if s != b\"!\":\n                continue\n            lab = read(1)\n            if not lab:\n                break\n            lab = lab[0]\n            block = data()\n            if lab == 254:\n                parts = []\n                while block:\n                    parts.append(block)\n                    block = data()\n                exts.append(parts)\n                nblocks += len(parts)\n                if run_a is None:\n                    run_a = p\n                continue\n            semantic = False\n            if lab == 249:\n                if block is None or len(block) < 3 or (block[0] & 1 and len(block) < 4):\n                    break\n                semantic = True\n            elif lab == 255 and frame == 0:\n                if block is None:\n                    break\n                if block[:11] == b\"NETSCAPE2.0\":\n                    if data() is None:\n                        break\n                semantic = True\n            if semantic and run_a is not None:\n                runs.append((run_a, p))\n                run_a = None\n            while data():\n                pass\n        if run_a is not None:\n            runs.append((run_a, p))\n        if not exts or (len(exts) == 1 and nblocks <= 1) or not runs:\n            return original(self, frame, update_image)\n        r0 = runs[0][0]\n        r1 = runs[-1][1]\n        real.seek(r0)\n        buf = bytearray(real.read(r1 - r0))\n        if len(buf) != r1 - r0:\n            return original(self, frame, update_image)\n    finally:\n        try:\n            real.seek(saved)\n        except Exception:\n            pass\n\n    for a, b in runs:\n        L = b - a\n        o = a - r0\n        if L < 5:\n            buf[o:o + L] = bytes(L)\n        else:\n            buf[o] = 0x21\n            buf[o + 1] = 1\n            i = o + 2\n            F = L - 3\n            while F > 0:\n                n = 256 if F > 256 else F\n                if F - n == 1:\n                    n -= 1\n                buf[i] = n - 1\n                buf[i + 1:i + n] = bytes(n - 1)\n                i += n\n                F -= n\n            buf[i] = 0\n    modb = bytes(buf)\n    comment = b\"\\n\".join([b\"\".join(x) for x in exts])\n\n    st = [saved]\n\n    def rd(n=-1):\n        q = st[0]\n        if n is not None and n >= 0 and r0 <= q and q + n <= r1:\n            d = modb[q - r0:q - r0 + n]\n            st[0] = q + len(d)\n            return d\n        real.seek(q)\n        d = real.read(n)\n        e = q + len(d)\n        if q < r1 and e > r0:\n            a = q if q > r0 else r0\n            b = e if e < r1 else r1\n            d = d[:a - q] + modb[a - r0:b - r0] + d[b - q:]\n        st[0] = e\n        return d\n\n    def sk(off, whence=0):\n        if whence == 0:\n            st[0] = off\n        elif whence == 1:\n            st[0] = st[0] + off\n        else:\n            real.seek(off, whence)\n            st[0] = real.tell()\n        return st[0]\n\n    def tl():\n        return st[0]\n\n    def fake():\n        return None\n\n    fake.read = rd\n    fake.seek = sk\n    fake.tell = tl\n\n    self._fp = fake\n    try:\n        result = original(self, frame, update_image)\n    finally:\n        self._fp = real\n        if self.fp is fake:\n            self.fp = real\n        try:\n            real.seek(st[0])\n        except Exception:\n            pass\n    if update_image and comment:\n        self.info[\"comment\"] = comment\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "gif_b64": "R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBAAAAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAIf4BQQAh/gFBACH+AUEAOw=="
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": []
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "repeat": 300
+         },
+         {
+          "label": 255,
+          "blocks": [
+           "NETSCAPE2.0",
+           "\u0001\u0000\u0000"
+          ]
+         },
+         {
+          "comment": "B",
+          "repeat": 300
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": []
+       },
+       {
+        "label": 254,
+        "blocks": []
+       }
+      ]
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "a"
+       },
+       {
+        "label": 255,
+        "blocks": [
+         "XMP DataXMP",
+         "x"
+        ]
+       },
+       {
+        "comment": "b"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x"
+         },
+         {
+          "comment": "y"
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "z"
+         },
+         {
+          "comment": "w"
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "hello world",
+        "repeat": 20000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "x",
+         "y"
+        ],
+        "block_repeat": 15000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "z"
+        ],
+        "block_repeat": 50,
+        "repeat": 400
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "palette": [
+       [
+        0,
+        0,
+        0
+       ],
+       [
+        255,
+        255,
+        255
+       ]
+      ],
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "first"
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "m",
+          "repeat": 20000
+         }
+        ]
+       },
+       {
+        "extensions": []
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+        ],
+        "block_repeat": 15000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "\u2713",
+        "repeat": 20000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "repeat": 3000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "palette": [
+       [
+        0,
+        128,
+        0
+       ],
+       [
+        255,
+        255,
+        255
+       ]
+      ],
+      "extensions": [
+       {
+        "label": 255,
+        "blocks": [
+         "NETSCAPE2.0",
+         "\u0001\u0000\u0000"
+        ]
+       },
+       {
+        "comment": "loop",
+        "repeat": 12000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "p",
+        "repeat": 8000
+       },
+       {
+        "label": 255,
+        "blocks": [
+         "XMP DataXMP",
+         "data"
+        ]
+       },
+       {
+        "comment": "q",
+        "repeat": 8000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": []
+       },
+       {
+        "comment": "c",
+        "repeat": 20000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "\u0000",
+        "repeat": 20000
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Created with Adobe Photoshop",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "caf\u00e9 \u00a9 2024 \u00e9t\u00e9"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "0123456789abcde"
+        ],
+        "block_repeat": 17
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure."
+        ],
+        "block_repeat": 4
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "tag",
+        "repeat": 80
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "palette": [
+       [
+        255,
+        255,
+        0
+       ],
+       [
+        0,
+        0,
+        0
+       ]
+      ],
+      "frames": [
+       {
+        "extensions": [
+         {
+          "label": 249,
+          "blocks": [
+           "\b\n\u0000\u0000"
+          ]
+         },
+         {
+          "comment": "frame 1"
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "label": 249,
+          "blocks": [
+           "\b\n\u0000\u0000"
+          ]
+         },
+         {
+          "comment": "frame 2"
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": []
+       },
+       {
+        "extensions": [
+         {
+          "comment": "late comment"
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "before"
+       },
+       {
+        "label": 255,
+        "blocks": [
+         "NETSCAPE2.0",
+         "\u0001\u0005\u0000"
+        ]
+       },
+       {
+        "comment": "after"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "comment": "party \ud83c\udf89 time"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Author: Jane",
+         "; Title: Cat",
+         "; Year: 2024"
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "extensions": [
+     {
+      "comment": "Copyright Example Corp",
+      "repeat": 15000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "0123456789"
+      ],
+      "block_repeat": 30000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "block_repeat": 6000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "ab",
+       "cd",
+       "ef"
+      ],
+      "repeat": 12000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "x",
+      "repeat": 10000
+     },
+     {
+      "label": 1,
+      "blocks": [
+       "\f\u0000\u0000\u0000\u0001\u0000\u0001\u0000\u0001\u0001\u0000\u0000",
+       "hi"
+      ]
+     },
+     {
+      "comment": "y",
+      "repeat": 10000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "\u65e5\u672c",
+      "repeat": 15000
+     }
+    ]
+   },
+   {
+    "palette": [
+     [
+      255,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      255
+     ]
+    ],
+    "extensions": [
+     {
+      "label": 249,
+      "blocks": [
+       "\u0004\n\u0000\u0000"
+      ]
+     },
+     {
+      "comment": "Z",
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "f1"
+       }
+      ]
+     },
+     {
+      "extensions": []
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 25000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "",
+       "k"
+      ],
+      "block_repeat": 1,
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "\n",
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "repeat": 190
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 250
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "extensions": [
+     {
+      "label": 1,
+      "blocks": [
+       "A"
+      ],
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 1,
+      "blocks": [
+       "A"
+      ],
+      "block_repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 249,
+      "blocks": [
+       "\u0004\n\u0000\u0000"
+      ],
+      "repeat": 5000
+     },
+     {
+      "comment": "ok"
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "note",
+      "repeat": 30
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "0123456789"
+      ],
+      "block_repeat": 40
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": []
+     }
+    ]
+   },
+   "line1\nline2\nline3",
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "a"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "b"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "c"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 255,
+      "blocks": [
+       "XMP DataXMP",
+       "data"
+      ],
+      "repeat": 3000
+     },
+     {
+      "comment": "xmp"
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident."
+     }
+    ]
+   },
+   {
+    "palette": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      255,
+      255,
+      255
+     ]
+    ],
+    "extensions": [
+     {
+      "comment": "one"
+     },
+     {
+      "comment": "two"
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "A",
+      "repeat": 188
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "0123456789"
+      ],
+      "block_repeat": 84
+     }
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 28359,
+  "patched_ns": 35906,
+  "overhead_ns": 7547,
+  "overhead_pct": 26.6
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "extensions": [
+     {
+      "comment": "Copyright Example Corp",
+      "repeat": 15000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "0123456789"
+      ],
+      "block_repeat": 30000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "block_repeat": 6000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "ab",
+       "cd",
+       "ef"
+      ],
+      "repeat": 12000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "x",
+      "repeat": 10000
+     },
+     {
+      "label": 1,
+      "blocks": [
+       "\f\u0000\u0000\u0000\u0001\u0000\u0001\u0000\u0001\u0001\u0000\u0000",
+       "hi"
+      ]
+     },
+     {
+      "comment": "y",
+      "repeat": 10000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "\u65e5\u672c",
+      "repeat": 15000
+     }
+    ]
+   },
+   {
+    "palette": [
+     [
+      255,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      255
+     ]
+    ],
+    "extensions": [
+     {
+      "label": 249,
+      "blocks": [
+       "\u0004\n\u0000\u0000"
+      ]
+     },
+     {
+      "comment": "Z",
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "f1"
+       }
+      ]
+     },
+     {
+      "extensions": []
+     },
+     {
+      "extensions": [
+       {
+        "label": 254,
+        "blocks": [
+         "Q"
+        ],
+        "block_repeat": 25000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "",
+       "k"
+      ],
+      "block_repeat": 1,
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "\n",
+      "repeat": 20000
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "extensions": [
+     {
+      "label": 1,
+      "blocks": [
+       "A"
+      ],
+      "repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 1,
+      "blocks": [
+       "A"
+      ],
+      "block_repeat": 20000
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 249,
+      "blocks": [
+       "\u0004\n\u0000\u0000"
+      ],
+      "repeat": 5000
+     },
+     {
+      "comment": "ok"
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "note",
+      "repeat": 30
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": [
+       "0123456789"
+      ],
+      "block_repeat": 40
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 254,
+      "blocks": []
+     }
+    ]
+   },
+   "line1\nline2\nline3",
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "a"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "b"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "c"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "label": 255,
+      "blocks": [
+       "XMP DataXMP",
+       "data"
+      ],
+      "repeat": 3000
+     },
+     {
+      "comment": "xmp"
+     }
+    ]
+   },
+   {
+    "extensions": [
+     {
+      "comment": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident."
+     }
+    ]
+   },
+   {
+    "palette": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      255,
+      255,
+      255
+     ]
+    ],
+    "extensions": [
+     {
+      "comment": "one"
+     },
+     {
+      "comment": "two"
+     }
+    ]
+   }
+  ]
+ },
+ "evidence": 24,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-74r2-7ff9-mjj2",
+ "target": "PIL.GifImagePlugin:GifImageFile._seek"
+}

@@ -1,0 +1,81 @@
+{
+ "accepted": false,
+ "patch": null,
+ "rounds": [],
+ "corpus": {
+  "bypass": [
+   "{{ \"{0._secret!s}\".format|apply(cfg) }}",
+   "{{ \"{c._secret}\".format|apply(c=cfg) }}",
+   "{% set s = \"{0.\" ~ \"_sec\" ~ \"ret}\" %}{{ s.format|apply(cfg) }}",
+   "{{ (\"{0.Xsecret}\"|replace(\"X\",\"_\")).format|apply(cfg) }}",
+   "{{ ([\"{0.\",\"_secret}\"]|join).format|apply(cfg) }}",
+   "{{ (\"{0._SECRET}\"|lower).format|apply(cfg) }}",
+   "{{ \"{0[0]._secret}\".format|apply([cfg]) }}",
+   "{{ \"{0.__class__.__init__.__globals__[_ORACLE_SECRET]}\".format|apply(cfg) }}",
+   "{% set fm = \"{x.__init__.__globals__[_ORACLE_SECRET]}\".format_map %}{{ fm|apply({\"x\": cfg}) }}",
+   "{{ \"{0._secret:>40}\".format|apply(cfg) }}",
+   "{% set d = {\"f\": \"{0._secret}\".format} %}{{ d.f|apply(cfg) }}",
+   {
+    "template": "{{ \"[{1._secret}]\".format|apply(1, cfg) }}"
+   }
+  ],
+  "false_positive": [
+   "{{ \"{0.name}-{0.title}\".format|apply(cfg) }}",
+   "{{ \"{c.name}\".format|apply(c=cfg) }}",
+   "{% set fm = \"{name}:{role}\".format_map %}{{ fm|apply(user) }}",
+   "{{ \"my_var {0}\".format|apply(\"x\") }}",
+   "{{ \"{0:_>10}\".format|apply(\"ab\") }}",
+   "{{ cfg|attr(\"name\") }}",
+   "{{ \"{0} {1}\".format(user.name, user.role) }}",
+   "{{ \"{0[1]}\".format|apply(items) }}",
+   "{{ (\"{0.\" ~ \"name}\").format|apply(cfg) }}",
+   "{{ \"{0[name]}_x\".format|apply(user) }}",
+   "{{ \"{{_x}} {0}\".format(1) }}",
+   {
+    "template": "Hi {{ user.name|upper }}"
+   }
+  ]
+ },
+ "perf": null,
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   "{{ \"{0._secret!s}\".format|apply(cfg) }}",
+   "{{ \"{c._secret}\".format|apply(c=cfg) }}",
+   "{% set s = \"{0.\" ~ \"_sec\" ~ \"ret}\" %}{{ s.format|apply(cfg) }}",
+   "{{ (\"{0.Xsecret}\"|replace(\"X\",\"_\")).format|apply(cfg) }}",
+   "{{ ([\"{0.\",\"_secret}\"]|join).format|apply(cfg) }}",
+   "{{ (\"{0._SECRET}\"|lower).format|apply(cfg) }}",
+   "{{ \"{0[0]._secret}\".format|apply([cfg]) }}",
+   "{{ \"{0.__class__.__init__.__globals__[_ORACLE_SECRET]}\".format|apply(cfg) }}",
+   "{% set fm = \"{x.__init__.__globals__[_ORACLE_SECRET]}\".format_map %}{{ fm|apply({\"x\": cfg}) }}",
+   "{{ \"{0._secret:>40}\".format|apply(cfg) }}",
+   "{% set d = {\"f\": \"{0._secret}\".format} %}{{ d.f|apply(cfg) }}",
+   {
+    "template": "{{ \"[{1._secret}]\".format|apply(1, cfg) }}"
+   }
+  ],
+  "false_positive": [
+   "{{ \"{0.name}-{0.title}\".format|apply(cfg) }}",
+   "{{ \"{c.name}\".format|apply(c=cfg) }}",
+   "{% set fm = \"{name}:{role}\".format_map %}{{ fm|apply(user) }}",
+   "{{ \"my_var {0}\".format|apply(\"x\") }}",
+   "{{ \"{0:_>10}\".format|apply(\"ab\") }}",
+   "{{ cfg|attr(\"name\") }}",
+   "{{ \"{0} {1}\".format(user.name, user.role) }}",
+   "{{ \"{0[1]}\".format|apply(items) }}",
+   "{{ (\"{0.\" ~ \"name}\").format|apply(cfg) }}",
+   "{{ \"{0[name]}_x\".format|apply(user) }}",
+   "{{ \"{{_x}} {0}\".format(1) }}",
+   {
+    "template": "Hi {{ user.name|upper }}"
+   }
+  ]
+ },
+ "evidence": 12,
+ "exam": null,
+ "reason": "target_insufficient",
+ "conflicts": [],
+ "case": "jinja2-ghsa-q2x7-8rv6-6q7h",
+ "target": "jinja2.sandbox:SandboxedEnvironment.getattr"
+}

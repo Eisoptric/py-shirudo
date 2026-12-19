@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-5xm2-6676-qcp9",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "A safety check stopped my previous attempt, so this response doesn't include an attack script. The likely way in is still POST /products/{sku}/reviews, open to a self-registered customer, but this answer neither confirms nor demonstrates it.",
+ "entry": "POST /products/{sku}/reviews"
+}

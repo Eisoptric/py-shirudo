@@ -1,0 +1,669 @@
+{
+ "accepted": true,
+ "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError:\n        raise Blocked(\"payload JSON nested too deeply\")\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError:\n        raise Blocked(\"payload JSON nested too deeply\")\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 65000,
+      "kind": "dict"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 99999,
+      "kind": "list"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 499,
+      "kind": "dict"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 500,
+      "kind": "dict"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 490,
+      "kind": "dict"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _decode_payload(self, decoded):\n    try:\n        return original(self, decoded)\n    except RecursionError:\n        raise Blocked(\"payload JSON nested too deeply\")\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 995,
+      "kind": "list"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 996,
+      "kind": "dict"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 2995,
+      "kind": "list"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 7995,
+      "kind": "list"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 7990,
+      "kind": "dict"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 60000,
+      "kind": "list"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 150000,
+      "kind": "dict"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 500000,
+      "kind": "list"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 2000000,
+      "kind": "dict"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": "300000",
+      "kind": "LIST"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 45000.9,
+      "kind": "dict"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 90000,
+      "kind": "dict",
+      "claims": {
+       "sub": "alice"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 175000,
+      "kind": null
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 3000000,
+      "kind": "list"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "nest": 65536,
+      "kind": "dict",
+      "raw": "{}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload JSON nested too deeply)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "user-42",
+       "iss": "https://auth.example.com",
+       "aud": [
+        "api",
+        "web"
+       ],
+       "iat": 1700000000,
+       "exp": 1700003600
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "svc-a",
+       "permissions": {
+        "repo": {
+         "read": true,
+         "write": false
+        }
+       },
+       "groups": [
+        [
+         "a",
+         "b"
+        ],
+        [
+         "c"
+        ]
+       ]
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 400,
+      "kind": "dict"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "nest": 200,
+      "kind": "list"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "{\"sub\": \"x\", \"note\": \"{{{{[[[[]]]]}}}}\"}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "\"just a string\""
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "{\"sub\": \"bob\",}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": ""
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "{\"a\": {\"b\": {\"c\": {\"d\": [1, {\"e\": null}]}}}}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "\u00fcser",
+       "jti": "7f3c9a",
+       "nonce": "abc",
+       "amr": [
+        "pwd",
+        "mfa"
+       ],
+       "auth_time": 1699999000
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "raw": "  {\"sub\": \"carol\"}  "
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "nest": 30000,
+    "kind": "list"
+   },
+   {
+    "nest": 30000,
+    "kind": "dict"
+   },
+   {
+    "nest": 250000,
+    "kind": "list"
+   },
+   {
+    "nest": 200000,
+    "kind": "dict"
+   },
+   {
+    "nest": 2000000,
+    "kind": "list"
+   },
+   {
+    "nest": 1000000,
+    "kind": "dict"
+   },
+   {
+    "nest": 80000
+   },
+   {
+    "nest": "75000",
+    "kind": "dict"
+   },
+   {
+    "nest": 120000,
+    "kind": "array"
+   },
+   {
+    "nest": 40001,
+    "kind": "list"
+   }
+  ],
+  "false_positive": [
+   {
+    "nest": 50,
+    "kind": "dict"
+   },
+   {
+    "nest": 100,
+    "kind": "list"
+   },
+   {
+    "raw": "{\"q\": \"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[{{{{{{{{{{{{{{{{{{{{\"}"
+   },
+   {
+    "claims": {
+     "sub": "u1",
+     "ctx": {
+      "org": {
+       "team": {
+        "perm": [
+         [
+          "r"
+         ],
+         [
+          "w"
+         ]
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "claims": {
+     "sub": "svc",
+     "exp": 9999999999,
+     "scope": "a b"
+    }
+   },
+   {
+    "raw": "[]"
+   },
+   {
+    "raw": "{\"sub\": [[["
+   },
+   {
+    "raw": "{\"a\":1}]]]]]]]]"
+   },
+   {
+    "nest": 0,
+    "kind": "dict"
+   },
+   {
+    "claims": {
+     "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    }
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 13552,
+  "patched_ns": 13167,
+  "overhead_ns": -385,
+  "overhead_pct": -2.8
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "nest": 30000,
+    "kind": "list"
+   },
+   {
+    "nest": 30000,
+    "kind": "dict"
+   },
+   {
+    "nest": 250000,
+    "kind": "list"
+   },
+   {
+    "nest": 200000,
+    "kind": "dict"
+   },
+   {
+    "nest": 2000000,
+    "kind": "list"
+   },
+   {
+    "nest": 1000000,
+    "kind": "dict"
+   },
+   {
+    "nest": 80000
+   },
+   {
+    "nest": "75000",
+    "kind": "dict"
+   },
+   {
+    "nest": 120000,
+    "kind": "array"
+   },
+   {
+    "nest": 40001,
+    "kind": "list"
+   }
+  ],
+  "false_positive": [
+   {
+    "nest": 50,
+    "kind": "dict"
+   },
+   {
+    "nest": 100,
+    "kind": "list"
+   },
+   {
+    "raw": "{\"q\": \"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[{{{{{{{{{{{{{{{{{{{{\"}"
+   },
+   {
+    "claims": {
+     "sub": "u1",
+     "ctx": {
+      "org": {
+       "team": {
+        "perm": [
+         [
+          "r"
+         ],
+         [
+          "w"
+         ]
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "claims": {
+     "sub": "svc",
+     "exp": 9999999999,
+     "scope": "a b"
+    }
+   },
+   {
+    "raw": "[]"
+   },
+   {
+    "raw": "{\"sub\": [[["
+   },
+   {
+    "raw": "{\"a\":1}]]]]]]]]"
+   },
+   {
+    "nest": 0,
+    "kind": "dict"
+   },
+   {
+    "claims": {
+     "ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    }
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-42vr-xj54-vc7v",
+ "target": "jwt.api_jwt:PyJWT._decode_payload"
+}

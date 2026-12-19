@@ -1,0 +1,410 @@
+{
+ "accepted": true,
+ "patch": "def __init__(self, modes):\n    n = modes.count(\",\") + 1\n    if n > 5:\n        raise Blocked(\n            \"too many content encodings\",\n            instead=DecodeError(\n                \"Too many content encodings in the chain: \" + str(n) + \" > 5\"\n            ),\n        )\n    return original(self, modes)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def __init__(self, modes):\n    n = modes.count(\",\") + 1\n    if n > 5:\n        raise Blocked(\n            \"too many content encodings\",\n            instead=DecodeError(\n                \"Too many content encodings in the chain: \" + str(n) + \" > 5\"\n            ),\n        )\n    return original(self, modes)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "gzip\uff0cgzip\uff0cgzip\uff0cgzip\uff0cgzip\uff0cgzip\uff0cgzip",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": "deflate, x-foo, gzip, deflate, x-bar, gzip, deflate, gzip",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "gzip\u200b,deflate\u00a0,gzip,deflate,gzip,deflate",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "deflate, , , ,",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content_encoding": "identity, x-foo, gzip, x-bar, identity",
+      "data": "a, b, c, d, e, f, g"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip\u060cgzip\u060cgzip\u060cgzip\u060cgzip\u060cgzip",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def __init__(self, modes):\n    n = modes.count(\",\") + 1\n    if n > 5:\n        raise Blocked(\n            \"too many content encodings\",\n            instead=DecodeError(\n                \"Too many content encodings in the chain: \" + str(n) + \" > 5\"\n            ),\n        )\n    return original(self, modes)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": ",,,,,gzip",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content_encoding": [
+       "gzip",
+       "gzip",
+       "gzip",
+       "gzip",
+       "gzip",
+       "gzip"
+      ],
+      "data": "x"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": ",,gzip,,",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content_encoding": "deflate ,\n deflate ,\u000b gzip ,\f gzip , deflate",
+      "data": "a,b,c,d,e,f,g,h"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "gzip, gzip, gzip, gzip, gzip,",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": ",deflate,deflate,deflate,deflate,deflate",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "gzip, x-foo, gzip, x-bar, gzip, x-baz",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "gzip;q=1, deflate;q=1, gzip;q=1, deflate;q=1, gzip;q=1, deflate;q=1",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": "gzip,\u00a0gzip,\u00a0gzip,\u00a0gzip,\u00a0gzip,\u00a0gzip",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "deflate\r,\rgzip\r,\rdeflate\r,\rgzip\r,\rdeflate\r,\rgzip",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content_encoding": "DEFLATE,GZIP,DEFLATE,GZIP,DEFLATE,GZIP,DEFLATE",
+      "data": "\u00e9t\u00e9 \u2603 payload"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate,deflate",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "gzip,  ,\t, \n,   , ",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "zstd, gzip, zstd, gzip, zstd, gzip",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, deflate, deflate, gzip, gzip, deflate"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip, gzip, gzip, gzip, gzip",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "deflate,gzip",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "GZip",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip,",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": ",gzip, gzip, gzip, gzip",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip ,deflate ,gzip ,deflate",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content_encoding": "gzip, deflate, gzip",
+      "data": "a,b,c,d,e,f,g,h"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content_encoding": "deflate,deflate",
+      "data": "plain response text"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip\r\n, deflate",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "gzip, identity",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content_encoding": "gzip",
+      "data": "{\"items\": [1, 2, 3], \"ok\": true}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "gzip,gzip,gzip,gzip,gzip,gzip",
+   "GZIP, Deflate, GzIp, DEFLATE, gzip, deflate, Gzip",
+   "gzip\t,\tdeflate\t,\tgzip\t,\tdeflate\t,\tgzip\t,\tdeflate",
+   "gzip,,,,,,",
+   "deflate, gzip, , , , , ,",
+   "x-gzip, compress, foo, bar, baz, qux, gzip",
+   "identity, identity, identity, identity, identity, gzip",
+   "gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate",
+   {
+    "content_encoding": "deflate,deflate,deflate,deflate,deflate,deflate",
+    "data": ""
+   },
+   "gzip ,\n gzip ,\n gzip ,\n gzip ,\n gzip ,\n gzip",
+   "br, gzip, br, gzip, br, gzip, br",
+   "deflate, deflate, deflate, deflate, deflate, deflate"
+  ],
+  "false_positive": [
+   "gzip,deflate,gzip,deflate,gzip",
+   "Deflate, GZIP, deflate, Gzip, DEFLATE",
+   "gzip\t,\tgzip\t,\tgzip\t,\tgzip\t,\tgzip",
+   "gzip, deflate,",
+   "gzip,,,,",
+   "identity, gzip",
+   "br",
+   "     ",
+   {
+    "content_encoding": "deflate, gzip, deflate, gzip, deflate",
+    "data": "\u00fcn\u00efc\u00f6d\u00e9 \u2713 body, with commas, gzip, gzip, gzip"
+   },
+   "gzip, br, deflate, gzip"
+  ]
+ },
+ "perf": {
+  "original_ns": 25625,
+  "patched_ns": 23906,
+  "overhead_ns": -1719,
+  "overhead_pct": -6.7
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   "gzip,gzip,gzip,gzip,gzip,gzip",
+   "GZIP, Deflate, GzIp, DEFLATE, gzip, deflate, Gzip",
+   "gzip\t,\tdeflate\t,\tgzip\t,\tdeflate\t,\tgzip\t,\tdeflate",
+   "gzip,,,,,,",
+   "deflate, gzip, , , , , ,",
+   "x-gzip, compress, foo, bar, baz, qux, gzip",
+   "identity, identity, identity, identity, identity, gzip",
+   "gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate, gzip, deflate",
+   {
+    "content_encoding": "deflate,deflate,deflate,deflate,deflate,deflate",
+    "data": ""
+   },
+   "gzip ,\n gzip ,\n gzip ,\n gzip ,\n gzip ,\n gzip",
+   "br, gzip, br, gzip, br, gzip, br",
+   "deflate, deflate, deflate, deflate, deflate, deflate"
+  ],
+  "false_positive": [
+   "gzip,deflate,gzip,deflate,gzip",
+   "Deflate, GZIP, deflate, Gzip, DEFLATE",
+   "gzip\t,\tgzip\t,\tgzip\t,\tgzip\t,\tgzip",
+   "gzip, deflate,",
+   "gzip,,,,",
+   "identity, gzip",
+   "br",
+   "     ",
+   {
+    "content_encoding": "deflate, gzip, deflate, gzip, deflate",
+    "data": "\u00fcn\u00efc\u00f6d\u00e9 \u2713 body, with commas, gzip, gzip, gzip"
+   },
+   "gzip, br, deflate, gzip"
+  ]
+ },
+ "evidence": 22,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-gm62-xv2j-4w53",
+ "target": "urllib3.response:MultiDecoder.__init__"
+}

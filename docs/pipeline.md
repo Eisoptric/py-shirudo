@@ -1,0 +1,273 @@
+# The pipeline
+
+How an advisory becomes a upatch that a service enforces. Two parts: the
+**scan** decides what to work on and what becomes of each advisory; the
+**forge** turns one case into one upatch.
+
+```
+inventory ──► advisories ──► triage ──► reachable? ──► case ──► forge ──► observe ──► enforce
+(targets)     (OSV)          (model)    (modules)      (model,   (blue, red,  (staged)    (after
+                                                        checked   sandbox)                 approval)
+                                                        against
+                                                        the fix)
+```
+
+Every step that a model takes is followed by one that runs code: a case is
+checked against the fixed release, a candidate against the sandbox, a
+staged upatch against a live process.
+
+## The scan: from what targets run to staged upatches
+
+The operator service runs a pass every so often (set in the dashboard) and
+whenever "Scan now" is pressed. One pass does this:
+
+1. **Inventory.** A process started with `PYSHIRUDO_INVENTORY_DIR` writes
+   its installed packages there, and which of them it has imported.
+   `pyshirudo inventory` prints the same for the current interpreter.
+2. **Watch.** The pass asks OSV about those package versions (names and
+   versions only leave the machine) and keeps what it has not seen before
+   (`scan/state.json`). A vulnerability listed under several ids (GHSA,
+   PYSEC, CVE) counts once. Packages no process imported are skipped unless
+   the `include_unloaded` option.
+3. **Triage.** A model reads the advisory and the upstream fix (fetched
+   from the github.com commit or pull-request links in the advisory) and
+   answers `guard` or `unsure` (both go on to a build, which settles it by running code) with one target function, or `upgrade_only` when it is sure no single function can do it.
+4. **Build the case.** The vulnerable release and the fixed one are
+   installed into the case directory by `pip` in a container. A model
+   writes `oracle.py`; the harness runs it against both releases. Every
+   exploit must work on the vulnerable release and not on the fixed one,
+   and every ordinary input must behave the same on both. An oracle that
+   disagrees with the fix goes back with what was observed, four tries.
+5. **Forge**, as above.
+6. **Stage.** An accepted candidate is added to the tree in **observe
+   mode**, selected for exactly that package version and pinned to the
+   target's source file. The tree is signed with the operator's key.
+
+An observe-mode upatch refuses nothing: where it would raise `Blocked` it
+emits `upatch_would_block` and the call goes through. After reading the
+candidate and those events, a person makes it enforce with the button next
+to it in the dashboard, or the service does so if timed promotion has been enabled.
+
+The pass runs in two parallel phases: triage (verdicts
+are kept in `triage_cache.json` and not paid for twice), then builds
+(as many at once as the dashboard's setting allows). Before building:
+
+- a target in a module no process has imported, and none can import later,
+  waits (`target_not_loaded`); it is looked at again every pass. Whether a
+  module can be imported later is read off the release's own source
+  (`domain/imports.py`): an import inside a function of a loaded module, or
+  a plug-in the package lists and imports when asked, loads when that line
+  runs. Such a target is built like any other, and its upatch waits in the
+  process until the module is imported;
+- source triage, for services that sent their source: a target that no
+  application reaches waits too (`not_reachable`); see below;
+- advisories that name the same function become one case and one upatch.
+
+Running unattended:
+
+- The setting "model calls per pass" ends a pass after that many calls. If the account's
+  usage limit is reached the pass also ends at once. Either way unfinished
+  work is tried again next pass; nothing is recorded as failed.
+- The setting "minutes in observe mode" makes a staged upatch enforce once it was
+  staged that long ago, a process reports running exactly that payload in
+  observe mode (or holding it for a module that is not imported yet: there
+  is nothing to observe before then, and it must refuse from the first call
+  after), and none reports that it failed to load or tripped its
+  circuit breaker. How often it would have refused is logged but not
+  judged: from outside, an attack and a false positive look the same.
+  By default a person must approve the change in the dashboard.
+
+Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
+`not_accepted`, `target_insufficient`, `upgrade_only`, `no_fix_released`,
+`build_failed` (recorded), or `error`, `target_not_loaded` and
+`not_reachable` (not recorded: looked at again).
+A pass always runs in the sandbox: its oracles are written by a model.
+
+### Keeping the cost down
+
+Three things a pass does so as not to pay a model for what it can know
+more cheaply. None of them changes which upatches are built.
+
+- **The fix says where the bug is.** Before triage, the pass reads which
+  files the upstream fix changes. If every one of them belongs to a module
+  no process imported and none can import later, the finding waits
+  (`target_not_loaded`) without a model call; triage would only have come
+  to the same end. When the module is imported after all, triage runs.
+- **Reading costs less than writing.** Triage, source triage and scouting
+  read and judge; they are asked for with the least effort the model has.
+  Writing a upatch and writing an oracle keep the effort set in the
+  dashboard. Thought is paid for as output, and output is most of the bill.
+- **One question for a package, not one per advisory.** Source triage
+  sends the application's source, which is the long part of its prompt.
+  Advisories of the same package are asked about together, eight to a
+  call, so the source goes out once per call. An advisory the model leaves
+  out of its answer counts as unsure, never as unreachable.
+
+### Neighbours: upatches are loaded together
+
+A upatch is written for one function and tested through that function's
+own inputs. A service loads all of them at once, and other code calls the
+same function: a guard on `ImageFile.load` that is right for its own
+advisory can refuse an image that the PNG reader loads perfectly well. The
+red team, when it still called functions directly, measured exactly that: every ordinary input it found broken was
+broken by a upatch on a different function than the one being tested.
+
+So a case's neighbours are the other cases of the same package and
+version, and the forge checks both directions:
+
+- **A candidate must not change its neighbours.** Each neighbour's ordinary
+  inputs are run through the neighbour's own oracle with the candidate
+  loaded. A change sends the candidate back to the blue side, which is told
+  how many ordinary calls of which other function it changed, never the
+  inputs.
+- **An accepted neighbour must not change this case.** This case's ordinary
+  inputs are run with each neighbour's accepted upatch loaded. A change is
+  no fault of this case's candidate; it is reported as a conflict with the
+  neighbour's upatch (in the log, the case's report and the dashboard's case
+  page) and the neighbour is not re-forged automatically.
+
+A neighbour's ordinary inputs are its oracle's own and those the red side
+found while it was forged. The second kind matter most: they were chosen to
+look suspicious and be harmless.
+
+The dashboard's Tools has a neighbour check that runs the first check on
+every accepted upatch at once, in the sandbox only. It names the upatches
+that change a neighbour and changes nothing.
+
+Only cases that exist can object. A function that no advisory has named has
+no case, and its ordinary inputs are not checked.
+
+### Source triage
+
+The ordinary triage knows which modules a process imported and nothing
+about what the application does with them. Most advisories for a loaded
+module are still out of an attacker's reach: the application never calls
+that function, or calls it only with values of its own.
+
+A service started with `PYSHIRUDO_SEND_SOURCE=1` includes its own source
+in its reports. For such a service the pass asks one more question before
+building, with one model call per advisory and application source: is
+there a path from input an attacker controls, through this application,
+into the function? The model answers `reachable` (with the entry point
+and the route), `unreachable`, or `unsure`.
+
+- Built: `reachable` and `unsure`. As everywhere in triage, doubt costs a
+  build and nothing else.
+- Not built: `unreachable` for every service that imports the module. The
+  advisory is shown as `not_reachable`. Nothing is recorded: when the
+  application's source changes, its digest changes and the question is
+  asked again; while it does not, the kept answer costs nothing.
+- A service that imports the module and sent no source is not guessed
+  at. The advisory is built, as without source triage.
+- An answer about source that was sent incomplete (over 300,000
+  characters) is never `unreachable`.
+
+What it saves is the case and the forge, which are most of a pass. What it
+risks: a wrong `unreachable` leaves a reachable function without a upatch.
+The model does not see the dependency's source, only the application's,
+and judges the library's internals from what it knows of them.
+
+Before a case is built, two checks that cost no model call: the function
+triage named must be in a module some process imported, and it must exist
+and be a Python function in the installed release. Builds run in order of
+promise: `guard` verdicts before `unsure` ones, and functions that close
+several advisories first, because a pass may use up its budget before the
+end of the list.
+
+## The forge: one case, one upatch
+
+The forge is what a pass runs for each case it built. Its report is on the
+dashboard's page for the case: the oracle, the fix, the candidate, and what
+happened in each round.
+
+The forge
+and `attack` need Claude API credentials and `pip install
+'pyshirudo-op[api]'` for the Claude API backend. The harness decides every claim by running it; every
+run is in a container with no network, a read-only root, no capabilities
+and an unprivileged user.
+
+`forge` has four stages:
+
+1. **Scout.** Before any candidate exists, the red model attacks the
+   unpatched target. Exploit variants that work, and ordinary inputs that
+   behave the same on two unpatched runs, become a hidden corpus. It is
+   kept with the case.
+2. **Black box.** Each candidate is replayed against the hidden corpus,
+   then probed by the red model without its source (the option `blind_rounds`,
+   default 1).
+3. **White box.** The red model reads the candidate. Only these rounds
+   count: a candidate is accepted after the red side fails
+   `clean_rounds` times in a row (2).
+
+4. **Exam.** A candidate that would now be accepted first sits one exam:
+   exploits and ordinary inputs from an examiner who is shown the
+   advisory, the source and the oracle, and never the candidate or any
+   feedback on it. It is the only test in the forge that the candidate was
+   not shaped by. The score of that first sitting is kept in the report
+   (`exam`: how many unseen exploits it stopped, how many ordinary inputs
+   it left alone) and shown with the case. A candidate that passes is
+   accepted. What a candidate fails joins the hidden corpus and goes back
+   to the blue side as counts; the next candidate must pass it as known
+   payloads and is not examined again, because a second sitting would no
+   longer be unseen. One model call per function that gets this far.
+
+Stopping an exploit is not enough: it has to be refused the way the fixed
+release refuses it. Every exploit the forge holds is also run on the fixed
+release. Where that release answers it with an exception, callers were
+written to handle that exception, so a candidate must raise the same type
+(`Blocked(reason, instead=ThatError(...))`, see [formats](formats.md)); a
+bare refusal there counts as a failure (`unlike_the_fix`) and goes back to
+the blue side. A fix that does not raise asks for nothing more. Without
+this a upatch for "an uncaught exception takes the request down" only
+swaps one uncaught exception for another.
+
+A red side that proposes nothing also fails to break a candidate. A
+white-box round in which it tried fewer than three new inputs counts only
+if the candidate has `min_evidence` tests behind it (8): exploits
+from the hidden corpus that it stops, plus red attempts made against this
+very candidate. A candidate that held without that much behind it ends as
+`not_accepted`, with the reason.
+
+The pass runs the forge with no black-box model round: replaying the hidden
+corpus is the black-box test, and the extra round cost a model call per
+candidate.
+
+The blue model gets the bug, not the scoring:
+
+| Blue sees | Blue does not see |
+| --- | --- |
+| advisory, target name, the vulnerable source file | `setup` (the fixtures) |
+| `EXPLOITS`, `PAYLOAD_DESCRIPTION`, `invoke` | `exploited`, `side_effect` (the judging) |
+| about 70% of `BENIGN` | the other 30%, used only to judge |
+| the upatch rules and limits | the hidden corpus, and anything the red side tried |
+| | `hostile` (which inputs count as attack attempts) |
+| its previous candidate and the feedback on it | earlier candidates |
+
+Feedback follows one rule. A failure on something blue was shown is named
+("known exploit #2 still works"). A failure on anything it was not shown
+is never the input. Blue gets the kind of failure, a count, the red side's
+few words on each input ("an empty attribute name"; dropped if they quote
+the payload), and how many of them its previous candidate failed too.
+
+When the case has a fixed release (every case the scan builds does), that
+release is the reference for both sides. Blue and red read the upstream
+fix. A red "exploit" that also works on the fixed release is not this
+vulnerability and is discarded; a red "ordinary input" the fixed release
+itself changes is not ordinary. The harness also records whether a call
+entered the target function: a confirmed exploit that never does ends the
+run as `target_insufficient`, because no upatch on that function can stop
+it. Gate and install errors are passed on as they are.
+Counts converge more slowly than examples, so a run has 10 rounds.
+
+An oracle may define `hostile(ctx, payload)`: true for an input that is an
+attack attempt whether or not it succeeds. Refusing such an input is never
+a false positive. The Claude Code backend runs the models through the
+`claude` CLI and its login instead of an API key.
+
+The forge never signs or publishes. It writes a candidate and a report,
+and prints the `tree add` command for a person to run after reading it.
+
+A case is a directory with `case.json` and an operator-written `oracle.py`
+that builds fixtures and says what counts as exploited; see
+`tests/fixtures/forge_case/` (a toy), or any directory under
+`.pyshirudo/scan/cases/` (written by the pipeline).

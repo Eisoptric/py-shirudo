@@ -1,0 +1,1006 @@
+{
+ "accepted": true,
+ "patch": "def _save(im, fp, filename):\n    info = im.encoderinfo\n    comment = info.get(\"comment\", im.info.get(\"comment\"))\n    if comment:\n        if isinstance(comment, str):\n            clen = len(comment.encode(\"utf-8\", \"surrogatepass\"))\n        else:\n            try:\n                clen = len(comment)\n            except TypeError:\n                clen = 0\n        if clen > 65533:\n            raise Blocked(\"comment too long\", instead=ValueError(\"Comment is too long\"))\n        if clen > 0:\n            try:\n                extra = info.get(\"extra\", b\"\") or b\"\"\n                xlen = len(extra)\n                icc = info.get(\"icc_profile\")\n                if icc:\n                    L = len(icc)\n                    n = (L + 65518) // 65519\n                    xlen += L + 18 * n\n                exif = info.get(\"exif\", b\"\") or b\"\"\n                if not isinstance(exif, (bytes, bytearray, str)):\n                    exif = exif.tobytes()\n                elen = len(exif)\n                w, h = im.size\n                progressive = info.get(\"progressive\", False) or info.get(\"progression\", False)\n                optimize = info.get(\"optimize\", False)\n                q = info.get(\"quality\", -1)\n                if not isinstance(q, int):\n                    q = -1\n                if optimize or progressive:\n                    if im.mode == \"CMYK\":\n                        bs = 4 * w * h\n                    elif q >= 95 or q == -1:\n                        bs = 2 * w * h\n                    else:\n                        bs = w * h\n                    if elen:\n                        bs += elen + 5\n                    if xlen:\n                        bs += xlen + 1\n                else:\n                    bs = max(elen + 5, xlen + 1)\n                B = max(65536, bs, w * 4)\n                adobe = im.mode == \"CMYK\" or (im.mode == \"RGB\" and info.get(\"keep_rgb\", False))\n                dpi = info.get(\"dpi\", (0, 0))\n                try:\n                    hasdpi = round(dpi[0]) > 0 and round(dpi[1]) > 0\n                except Exception:\n                    hasdpi = False\n                if adobe:\n                    H = 36 if hasdpi else 18\n                else:\n                    H = 20\n                if xlen > 0:\n                    pos = H\n                    if elen:\n                        if pos + elen + 5 > B:\n                            pos = 0\n                        pos += elen + 4\n                    if (pos + xlen) % B == 0:\n                        raise Blocked(\"JPEG comment after exact-fit metadata overflows encoder buffer\")\n            except Blocked:\n                raise\n            except Exception:\n                pass\n    return original(im, fp, filename)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _save(im, fp, filename):\n    info = im.encoderinfo\n    comment = info.get(\"comment\", im.info.get(\"comment\"))\n    if comment:\n        if isinstance(comment, str):\n            clen = len(comment.encode(\"utf-8\", \"surrogatepass\"))\n        else:\n            try:\n                clen = len(comment)\n            except TypeError:\n                clen = 0\n        if clen > 65533:\n            raise Blocked(\"comment too long\", instead=ValueError(\"Comment is too long\"))\n        if clen > 0:\n            try:\n                extra = info.get(\"extra\", b\"\") or b\"\"\n                xlen = len(extra)\n                icc = info.get(\"icc_profile\")\n                if icc:\n                    L = len(icc)\n                    n = (L + 65518) // 65519\n                    xlen += L + 18 * n\n                exif = info.get(\"exif\", b\"\") or b\"\"\n                if not isinstance(exif, (bytes, bytearray, str)):\n                    exif = exif.tobytes()\n                elen = len(exif)\n                w, h = im.size\n                progressive = info.get(\"progressive\", False) or info.get(\"progression\", False)\n                optimize = info.get(\"optimize\", False)\n                q = info.get(\"quality\", -1)\n                if not isinstance(q, int):\n                    q = -1\n                if optimize or progressive:\n                    if im.mode == \"CMYK\":\n                        bs = 4 * w * h\n                    elif q >= 95 or q == -1:\n                        bs = 2 * w * h\n                    else:\n                        bs = w * h\n                    if elen:\n                        bs += elen + 5\n                    if xlen:\n                        bs += xlen + 1\n                else:\n                    bs = max(elen + 5, xlen + 1)\n                B = max(65536, bs, w * 4)\n                adobe = im.mode == \"CMYK\" or (im.mode == \"RGB\" and info.get(\"keep_rgb\", False))\n                dpi = info.get(\"dpi\", (0, 0))\n                try:\n                    hasdpi = round(dpi[0]) > 0 and round(dpi[1]) > 0\n                except Exception:\n                    hasdpi = False\n                if adobe:\n                    H = 36 if hasdpi else 18\n                else:\n                    H = 20\n                if xlen > 0:\n                    for hh in (H, 18, 20):\n                        pos = hh\n                        if elen:\n                            if pos + elen + 5 > B:\n                                pos = 0\n                            pos += elen + 4\n                        if (pos + xlen) % B == 0:\n                            raise Blocked(\"JPEG comment after exact-fit metadata overflows encoder buffer\")\n            except Blocked:\n                raise\n            except Exception:\n                pass\n    return original(im, fp, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 64,
+      "height": 64,
+      "mode": "RGB",
+      "icc_len": 65500,
+      "comment": "Created with GIMP"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 32,
+      "height": 32,
+      "mode": "L",
+      "icc_len": 65500,
+      "comment_len": 1000,
+      "comment_char": "g"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 17,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 70000,
+      "comment": "optimized strip",
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 17,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65501,
+      "comment": "progressive",
+      "quality": 80,
+      "progressive": true
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65500,
+      "comment": "sRGB"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "width": 64,
+     "height": 64,
+     "mode": "RGB",
+     "icc_len": 65500,
+     "comment": "Created with GIMP"
+    },
+    {
+     "width": 32,
+     "height": 32,
+     "mode": "L",
+     "icc_len": 65500,
+     "comment_len": 1000,
+     "comment_char": "g"
+    },
+    {
+     "width": 17,
+     "height": 1,
+     "mode": "RGB",
+     "icc_len": 70000,
+     "comment": "optimized strip",
+     "quality": 50,
+     "optimize": true
+    },
+    {
+     "width": 17,
+     "height": 1,
+     "mode": "RGB",
+     "icc_len": 65501,
+     "comment": "progressive",
+     "quality": 80,
+     "progressive": true
+    },
+    {
+     "width": 1,
+     "height": 1,
+     "mode": "RGB",
+     "icc_len": 65500,
+     "comment": "sRGB"
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _save(im, fp, filename):\n    info = im.encoderinfo\n    comment = info.get(\"comment\", im.info.get(\"comment\"))\n    if comment:\n        if isinstance(comment, str):\n            clen = len(comment.encode(\"utf-8\", \"surrogatepass\"))\n        else:\n            try:\n                clen = len(comment)\n            except TypeError:\n                clen = 0\n        if clen > 65533:\n            raise Blocked(\"comment too long\", instead=ValueError(\"Comment is too long\"))\n        if clen > 0:\n            try:\n                extra = info.get(\"extra\", b\"\") or b\"\"\n                xlen = len(extra)\n                icc = info.get(\"icc_profile\")\n                if icc:\n                    L = len(icc)\n                    n = (L + 65518) // 65519\n                    xlen += L + 18 * n\n                exif = info.get(\"exif\", b\"\") or b\"\"\n                if not isinstance(exif, (bytes, bytearray, str)):\n                    exif = exif.tobytes()\n                elen = len(exif)\n                w, h = im.size\n                progressive = info.get(\"progressive\", False) or info.get(\"progression\", False)\n                optimize = info.get(\"optimize\", False)\n                q = info.get(\"quality\", -1)\n                if not isinstance(q, int):\n                    q = -1\n                if optimize or progressive:\n                    if im.mode == \"CMYK\":\n                        bs = 4 * w * h\n                    elif q >= 95 or q == -1:\n                        bs = 2 * w * h\n                    else:\n                        bs = w * h\n                    if elen:\n                        bs += elen + 5\n                    if xlen:\n                        bs += xlen + 1\n                else:\n                    bs = max(elen + 5, xlen + 1)\n                B = max(65536, bs, w * 4)\n                adobe = im.mode == \"CMYK\" or (im.mode == \"RGB\" and info.get(\"keep_rgb\", False))\n                dpi = info.get(\"dpi\", (0, 0))\n                try:\n                    hasdpi = round(dpi[0]) > 0 and round(dpi[1]) > 0\n                except Exception:\n                    hasdpi = False\n                if adobe:\n                    H = 36 if hasdpi else 18\n                else:\n                    H = 20\n                if xlen > 0:\n                    pos = H\n                    if elen:\n                        if pos + elen + 5 > B:\n                            pos = 0\n                        pos += elen + 4\n                    if (pos + xlen) % B == 0:\n                        raise Blocked(\"JPEG comment after exact-fit metadata overflows encoder buffer\")\n            except Blocked:\n                raise\n            except Exception:\n                pass\n    return original(im, fp, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 70000,
+      "comment": "strip",
+      "quality": 50,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 19,
+      "mode": "L",
+      "icc_len": 65498,
+      "comment": "tall strip",
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 200000,
+      "icc_char": "\u0000",
+      "comment_len": 65533,
+      "comment_char": "Z",
+      "quality": 10,
+      "optimize": true,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 64,
+      "height": 64,
+      "mode": "RGB",
+      "icc_len": 65498,
+      "comment": "progressive keep",
+      "progressive": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 32,
+      "height": 32,
+      "mode": "CMYK",
+      "icc_len": 65498,
+      "comment": "print ready"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def _save(im, fp, filename):\n    info = im.encoderinfo\n    comment = info.get(\"comment\", im.info.get(\"comment\"))\n    if comment:\n        if isinstance(comment, str):\n            clen = len(comment.encode(\"utf-8\", \"surrogatepass\"))\n        else:\n            try:\n                clen = len(comment)\n            except TypeError:\n                clen = 0\n        if clen > 65533:\n            raise Blocked(\"comment too long\", instead=ValueError(\"Comment is too long\"))\n        if clen > 0:\n            try:\n                extra = info.get(\"extra\", b\"\") or b\"\"\n                xlen = len(extra)\n                icc = info.get(\"icc_profile\")\n                if icc:\n                    L = len(icc)\n                    n = (L + 65518) // 65519\n                    xlen += L + 18 * n\n                exif = info.get(\"exif\", b\"\") or b\"\"\n                if not isinstance(exif, (bytes, bytearray, str)):\n                    exif = exif.tobytes()\n                elen = len(exif)\n                w, h = im.size\n                progressive = info.get(\"progressive\", False) or info.get(\"progression\", False)\n                optimize = info.get(\"optimize\", False)\n                q = info.get(\"quality\", -1)\n                if not isinstance(q, int):\n                    q = -1\n                if optimize or progressive:\n                    if im.mode == \"CMYK\":\n                        bs = 4 * w * h\n                    elif q >= 95 or q == -1:\n                        bs = 2 * w * h\n                    else:\n                        bs = w * h\n                    if elen:\n                        bs += elen + 5\n                    if xlen:\n                        bs += xlen + 1\n                else:\n                    bs = max(elen + 5, xlen + 1)\n                B = max(65536, bs, w * 4)\n                adobe = im.mode == \"CMYK\" or (im.mode == \"RGB\" and info.get(\"keep_rgb\", False))\n                dpi = info.get(\"dpi\", (0, 0))\n                try:\n                    hasdpi = round(dpi[0]) > 0 and round(dpi[1]) > 0\n                except Exception:\n                    hasdpi = False\n                if adobe:\n                    H = 36 if hasdpi else 18\n                else:\n                    H = 20\n                if xlen > 0:\n                    pos = H\n                    if elen:\n                        if pos + elen + 5 > B:\n                            pos = 0\n                        pos += elen + 4\n                    if (pos + xlen) % B == 0:\n                        raise Blocked(\"JPEG comment after exact-fit metadata overflows encoder buffer\")\n            except Blocked:\n                raise\n            except Exception:\n                pass\n    return original(im, fp, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2,
+      "height": 2,
+      "mode": "CMYK",
+      "icc_len": 65500,
+      "comment": "x",
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3,
+      "height": 3,
+      "mode": "RGB",
+      "icc_len": 65498,
+      "comment": "q95",
+      "quality": 95,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 9,
+      "height": 1,
+      "mode": "L",
+      "icc_len": 65498,
+      "comment_len": 65533,
+      "comment_char": "Q",
+      "quality": 94,
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 4,
+      "mode": "CMYK",
+      "icc_len": 65500,
+      "icc_char": "\u0000",
+      "comment": "cmyk prog",
+      "progressive": true,
+      "quality": 50
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "mode": "L",
+      "icc_len": 65500,
+      "comment": "scan",
+      "progressive": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65510,
+      "comment": "thumbnail",
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65519,
+      "comment_len": 65533,
+      "comment_char": "Q",
+      "quality": 90,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 100000,
+      "comment": "multi-chunk profile",
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 200000,
+      "comment_len": 300,
+      "comment_char": "P",
+      "quality": 30,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2,
+      "height": 2,
+      "mode": "CMYK",
+      "icc_len": 65500,
+      "comment": "press proof",
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "mode": "L",
+      "icc_len": 65498,
+      "comment": "gray",
+      "quality": 80,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "L",
+      "icc_len": 65505,
+      "comment": "scanner output",
+      "quality": 60,
+      "optimize": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4,
+      "height": 4,
+      "mode": "RGB",
+      "icc_len": 65498,
+      "comment": "opt+prog",
+      "quality": 70,
+      "optimize": true,
+      "progressive": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 512,
+      "height": 512,
+      "mode": "RGB",
+      "icc_len": 65498,
+      "icc_char": "A",
+      "comment_len": 65533,
+      "comment_char": "\u00ff"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1024,
+      "height": 1024,
+      "mode": "L",
+      "icc_len": 65498,
+      "comment": "Exported by Photoshop",
+      "quality": 95
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 64,
+      "height": 64,
+      "mode": "CMYK",
+      "icc_len": 65500,
+      "comment_len": 65533,
+      "comment_char": "m",
+      "quality": 75
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 300,
+      "height": 200,
+      "mode": "RGB",
+      "icc_len": 65498,
+      "comment": "\u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8",
+      "quality": 85
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG comment after exact-fit metadata overflows encoder buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 800,
+      "height": 600,
+      "mode": "RGB",
+      "icc_len": 3144,
+      "comment": "Created with GIMP",
+      "quality": 85
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 64,
+      "height": 64,
+      "mode": "RGB",
+      "icc_len": 65400,
+      "comment": "Adobe RGB (1998)"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65510,
+      "comment": "strip"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 64,
+      "height": 64,
+      "mode": "RGB",
+      "icc_len": 65510,
+      "comment": "web optimized",
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 19,
+      "height": 1,
+      "mode": "RGB",
+      "icc_len": 65510,
+      "quality": 50,
+      "optimize": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 256,
+      "height": 256,
+      "mode": "L",
+      "icc_len": 560,
+      "comment": "scan",
+      "progressive": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 32,
+      "height": 32,
+      "mode": "CMYK",
+      "icc_len": 3000,
+      "comment": "press"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 100,
+      "height": 100,
+      "mode": "RGB",
+      "comment_len": 30000,
+      "comment_char": "c"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "mode": "RGB",
+      "comment": "a"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 200,
+      "height": 150,
+      "mode": "RGB",
+      "icc_len": 65000,
+      "comment": "Shot on Pixel",
+      "quality": 95,
+      "progressive": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 320,
+      "height": 240,
+      "mode": "RGB",
+      "icc_len": 131000,
+      "comment": "two chunk",
+      "quality": 70,
+      "optimize": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 128,
+    "height": 96,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "Created with GIMP"
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "a"
+   },
+   {
+    "width": 200,
+    "height": 200,
+    "mode": "L",
+    "icc_len": 65498,
+    "icc_char": "\u0000",
+    "comment_len": 4096,
+    "comment_char": "A"
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "caf\u00e9 \u2615 r\u00e9sum\u00e9",
+    "quality": 40
+   },
+   {
+    "width": 256,
+    "height": 256,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "icc_char": "\u00ff",
+    "comment_len": 28,
+    "comment_char": "\u0001"
+   },
+   {
+    "width": 32,
+    "height": 32,
+    "mode": "CMYK",
+    "icc_len": 65500,
+    "comment": "print ready"
+   },
+   {
+    "width": 1024,
+    "height": 4,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "\n",
+    "quality": 100
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "Created with GIMP",
+    "keep_icc": false
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "L",
+    "icc_len": 65498
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "comment_len": 60000,
+    "comment_char": "y"
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 40000,
+    "comment_len": 20000,
+    "comment_char": "k"
+   },
+   {
+    "width": 40,
+    "height": 30,
+    "mode": "RGB",
+    "icc_len": 131000,
+    "comment": "two-chunk profile"
+   },
+   {
+    "width": 48,
+    "height": 48,
+    "mode": "CMYK",
+    "icc_len": 557000,
+    "comment": "FOGRA39",
+    "keep_icc": false
+   },
+   {
+    "width": 100,
+    "height": 100,
+    "mode": "RGB",
+    "icc_len": 560,
+    "comment": "sRGB IEC61966-2.1",
+    "optimize": true
+   },
+   {
+    "width": 32,
+    "height": 32,
+    "mode": "RGB",
+    "icc_len": 65000,
+    "comment": "x",
+    "progressive": true,
+    "quality": 80
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "CMYK",
+    "icc_len": 5000
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "mode": "L",
+    "comment": "\u00ff\u00fe marker-like text"
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 65500,
+    "comment": "Created with GIMP"
+   },
+   {
+    "width": 32,
+    "height": 32,
+    "mode": "L",
+    "icc_len": 65500,
+    "comment_len": 1000,
+    "comment_char": "g"
+   },
+   {
+    "width": 17,
+    "height": 1,
+    "mode": "RGB",
+    "icc_len": 70000,
+    "comment": "optimized strip",
+    "quality": 50,
+    "optimize": true
+   },
+   {
+    "width": 17,
+    "height": 1,
+    "mode": "RGB",
+    "icc_len": 65501,
+    "comment": "progressive",
+    "quality": 80,
+    "progressive": true
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "mode": "RGB",
+    "icc_len": 65500,
+    "comment": "sRGB"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 304946427,
+  "patched_ns": 255290474,
+  "overhead_ns": -49655953,
+  "overhead_pct": -16.3
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "width": 128,
+    "height": 96,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "Created with GIMP"
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "a"
+   },
+   {
+    "width": 200,
+    "height": 200,
+    "mode": "L",
+    "icc_len": 65498,
+    "icc_char": "\u0000",
+    "comment_len": 4096,
+    "comment_char": "A"
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "caf\u00e9 \u2615 r\u00e9sum\u00e9",
+    "quality": 40
+   },
+   {
+    "width": 256,
+    "height": 256,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "icc_char": "\u00ff",
+    "comment_len": 28,
+    "comment_char": "\u0001"
+   },
+   {
+    "width": 32,
+    "height": 32,
+    "mode": "CMYK",
+    "icc_len": 65500,
+    "comment": "print ready"
+   },
+   {
+    "width": 1024,
+    "height": 4,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "\n",
+    "quality": 100
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 65498,
+    "comment": "Created with GIMP",
+    "keep_icc": false
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "L",
+    "icc_len": 65498
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "comment_len": 60000,
+    "comment_char": "y"
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "RGB",
+    "icc_len": 40000,
+    "comment_len": 20000,
+    "comment_char": "k"
+   },
+   {
+    "width": 40,
+    "height": 30,
+    "mode": "RGB",
+    "icc_len": 131000,
+    "comment": "two-chunk profile"
+   },
+   {
+    "width": 48,
+    "height": 48,
+    "mode": "CMYK",
+    "icc_len": 557000,
+    "comment": "FOGRA39",
+    "keep_icc": false
+   },
+   {
+    "width": 100,
+    "height": 100,
+    "mode": "RGB",
+    "icc_len": 560,
+    "comment": "sRGB IEC61966-2.1",
+    "optimize": true
+   },
+   {
+    "width": 32,
+    "height": 32,
+    "mode": "RGB",
+    "icc_len": 65000,
+    "comment": "x",
+    "progressive": true,
+    "quality": 80
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "mode": "CMYK",
+    "icc_len": 5000
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "mode": "L",
+    "comment": "\u00ff\u00fe marker-like text"
+   }
+  ]
+ },
+ "evidence": 17,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-g7cr-3p24-7wf7",
+ "target": "PIL.JpegImagePlugin:_save"
+}

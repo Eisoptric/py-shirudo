@@ -1,0 +1,1124 @@
+{
+ "accepted": true,
+ "patch": "def connect(self):\n    pc = self.proxy_config\n    proxy = self.proxy\n    if pc is not None and proxy is not None and proxy.scheme == \"https\":\n        pctx = pc.ssl_context\n        req = self.cert_reqs\n        names = {\"CERT_NONE\": 0, \"NONE\": 0, \"CERT_OPTIONAL\": 1, \"OPTIONAL\": 1,\n                 \"CERT_REQUIRED\": 2, \"REQUIRED\": 2}\n        if req is None:\n            r = 2\n        elif isinstance(req, str):\n            r = names.get(req)\n        else:\n            try:\n                r = int(req)\n            except (TypeError, ValueError):\n                r = None\n        target_ca = self.ca_certs or self.ca_cert_dir or self.ca_cert_data\n        if self._tunnel_host is not None:\n            if self._tunnel_scheme == \"https\" and pctx is not None:\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n        else:\n            if pctx is not None:\n                if pctx is not self.ssl_context:\n                    raise Blocked(\"forwarding proxy would ignore proxy_ssl_context\")\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n            if self.cert_file or self.key_file:\n                raise Blocked(\"target client cert would be sent to proxy\")\n            import ipaddress\n\n            def norm(h):\n                if not isinstance(h, str):\n                    return h\n                n = h.strip(\"[]\")\n                if \"%\" in n:\n                    n = n[: n.rfind(\"%\")]\n                try:\n                    ipaddress.ip_address(n)\n                    return n\n                except ValueError:\n                    return h\n\n            sh = self.server_hostname\n            if sh is not None and norm(sh) != norm(self.host):\n                raise Blocked(\"target SNI would be sent to proxy\")\n            ctx = self.ssl_context\n            if ctx is not None:\n                init = bool(ctx.check_hostname)\n            else:\n                init = r == 2\n            if init:\n                ta = self.assert_hostname\n                pa = pc.assert_hostname\n                tflag = bool(self.assert_fingerprint) or bool(ta) or ta is False\n                pflag = bool(pc.assert_fingerprint) or bool(pa) or pa is False\n                if tflag != pflag:\n                    raise Blocked(\"target hostname/fingerprint policy would be applied to proxy\")\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def connect(self):\n    pc = self.proxy_config\n    proxy = self.proxy\n    if pc is not None and proxy is not None and proxy.scheme == \"https\":\n        pctx = pc.ssl_context\n        req = self.cert_reqs\n        names = {\"CERT_NONE\": 0, \"NONE\": 0, \"CERT_OPTIONAL\": 1, \"OPTIONAL\": 1,\n                 \"CERT_REQUIRED\": 2, \"REQUIRED\": 2}\n        if req is None:\n            r = 2\n        elif isinstance(req, str):\n            r = names.get(req)\n        else:\n            try:\n                r = int(req)\n            except (TypeError, ValueError):\n                r = None\n        target_ca = self.ca_certs or self.ca_cert_dir or self.ca_cert_data\n        if self._tunnel_host is not None:\n            if self._tunnel_scheme == \"https\" and pctx is not None:\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n        else:\n            if pctx is not None:\n                if pctx is not self.ssl_context:\n                    raise Blocked(\"forwarding proxy would ignore proxy_ssl_context\")\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n            if self.cert_file or self.key_file:\n                raise Blocked(\"target client cert would be sent to proxy\")\n            sh = self.server_hostname\n            if sh is not None and sh != self.host:\n                raise Blocked(\"target SNI would be sent to proxy\")\n            ta = self.assert_hostname\n            pa = pc.assert_hostname\n            if (ta is False) != (pa is False) or (ta is not False and pa is not False and (ta or None) != (pa or None)):\n                raise Blocked(\"target hostname assertion would be applied to proxy\")\n            if (self.assert_fingerprint or None) != (pc.assert_fingerprint or None):\n                raise Blocked(\"target fingerprint assertion would be applied to proxy\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "10.0.0.5",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "api.example.com"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_assert_hostname": "example.com"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target hostname assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "pinned.example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target fingerprint assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "lab.test",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def connect(self):\n    pc = self.proxy_config\n    proxy = self.proxy\n    if pc is not None and proxy is not None and proxy.scheme == \"https\":\n        pctx = pc.ssl_context\n        req = self.cert_reqs\n        names = {\"CERT_NONE\": 0, \"NONE\": 0, \"CERT_OPTIONAL\": 1, \"OPTIONAL\": 1,\n                 \"CERT_REQUIRED\": 2, \"REQUIRED\": 2}\n        if req is None:\n            r = 2\n        elif isinstance(req, str):\n            r = names.get(req)\n        else:\n            try:\n                r = int(req)\n            except (TypeError, ValueError):\n                r = None\n        target_ca = self.ca_certs or self.ca_cert_dir or self.ca_cert_data\n        if self._tunnel_host is not None:\n            if self._tunnel_scheme == \"https\" and pctx is not None:\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n        else:\n            if pctx is not None:\n                if pctx is not self.ssl_context:\n                    raise Blocked(\"forwarding proxy would ignore proxy_ssl_context\")\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n            if self.cert_file or self.key_file:\n                raise Blocked(\"target client cert would be sent to proxy\")\n            sh = self.server_hostname\n            if sh is not None and sh != self.host:\n                raise Blocked(\"target SNI would be sent to proxy\")\n            ta = self.assert_hostname\n            pa = pc.assert_hostname\n            if (ta is False) != (pa is False) or (ta is not False and pa is not False and (ta or None) != (pa or None)):\n                raise Blocked(\"target hostname assertion would be applied to proxy\")\n            if (self.assert_fingerprint or None) != (pc.assert_fingerprint or None):\n                raise Blocked(\"target fingerprint assertion would be applied to proxy\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.net",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "proxy_assert_hostname": "proxy.example"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (target hostname assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "lab.test",
+      "target_port": 443,
+      "forwarding": true,
+      "target_cert_reqs": "CERT_NONE",
+      "proxy_assert_hostname": "proxy.example"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (target hostname assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.net",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (target fingerprint assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_assert_hostname": "example.com"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (target hostname assertion would be applied to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.org",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "proxy_assert_hostname": false
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (target hostname assertion would be applied to proxy)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "target_host": "example.net",
+     "target_port": 443,
+     "forwarding": true,
+     "target_ctx": {
+      "verify": "CERT_REQUIRED",
+      "check_hostname": false
+     },
+     "proxy_assert_hostname": "proxy.example"
+    },
+    {
+     "target_host": "lab.test",
+     "target_port": 443,
+     "forwarding": true,
+     "target_cert_reqs": "CERT_NONE",
+     "proxy_assert_hostname": "proxy.example"
+    },
+    {
+     "target_host": "example.net",
+     "target_port": 443,
+     "forwarding": true,
+     "target_ctx": {
+      "verify": "CERT_REQUIRED",
+      "check_hostname": false
+     },
+     "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+    },
+    {
+     "target_host": "example.com",
+     "target_port": 443,
+     "forwarding": true,
+     "target_ctx": {
+      "verify": "CERT_REQUIRED",
+      "check_hostname": false
+     },
+     "target_assert_hostname": "example.com"
+    },
+    {
+     "target_host": "example.org",
+     "target_port": 443,
+     "forwarding": true,
+     "target_ctx": {
+      "verify": "CERT_REQUIRED",
+      "check_hostname": false
+     },
+     "proxy_assert_hostname": false
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def connect(self):\n    pc = self.proxy_config\n    proxy = self.proxy\n    if pc is not None and proxy is not None and proxy.scheme == \"https\":\n        pctx = pc.ssl_context\n        req = self.cert_reqs\n        names = {\"CERT_NONE\": 0, \"NONE\": 0, \"CERT_OPTIONAL\": 1, \"OPTIONAL\": 1,\n                 \"CERT_REQUIRED\": 2, \"REQUIRED\": 2}\n        if req is None:\n            r = 2\n        elif isinstance(req, str):\n            r = names.get(req)\n        else:\n            try:\n                r = int(req)\n            except (TypeError, ValueError):\n                r = None\n        target_ca = self.ca_certs or self.ca_cert_dir or self.ca_cert_data\n        if self._tunnel_host is not None:\n            if self._tunnel_scheme == \"https\" and pctx is not None:\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n        else:\n            if pctx is not None:\n                if pctx is not self.ssl_context:\n                    raise Blocked(\"forwarding proxy would ignore proxy_ssl_context\")\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n            if self.cert_file or self.key_file:\n                raise Blocked(\"target client cert would be sent to proxy\")\n            import ipaddress\n\n            def norm(h):\n                if not isinstance(h, str):\n                    return h\n                n = h.strip(\"[]\")\n                if \"%\" in n:\n                    n = n[: n.rfind(\"%\")]\n                try:\n                    ipaddress.ip_address(n)\n                    return n\n                except ValueError:\n                    return h\n\n            sh = self.server_hostname\n            if sh is not None and norm(sh) != norm(self.host):\n                raise Blocked(\"target SNI would be sent to proxy\")\n            ctx = self.ssl_context\n            if ctx is not None:\n                init = bool(ctx.check_hostname)\n            else:\n                init = r == 2\n            if init:\n                ta = self.assert_hostname\n                pa = pc.assert_hostname\n                tflag = bool(self.assert_fingerprint) or bool(ta) or ta is False\n                pflag = bool(pc.assert_fingerprint) or bool(pa) or pa is False\n                if tflag != pflag:\n                    raise Blocked(\"target hostname/fingerprint policy would be applied to proxy\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "api.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_REQUIRED",
+      "proxy_assert_hostname": "proxy.corp.example"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "[127.0.0.1]"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "127.0.0.1%eth0"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_OPTIONAL",
+       "check_hostname": true
+      },
+      "target_assert_hostname": "example.com",
+      "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "lab.test",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_OPTIONAL",
+       "check_hostname": false
+      },
+      "proxy_assert_hostname": "proxy.example",
+      "target_cert_reqs": "CERT_OPTIONAL"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def connect(self):\n    pc = self.proxy_config\n    proxy = self.proxy\n    if pc is not None and proxy is not None and proxy.scheme == \"https\":\n        pctx = pc.ssl_context\n        req = self.cert_reqs\n        names = {\"CERT_NONE\": 0, \"NONE\": 0, \"CERT_OPTIONAL\": 1, \"OPTIONAL\": 1,\n                 \"CERT_REQUIRED\": 2, \"REQUIRED\": 2}\n        if req is None:\n            r = 2\n        elif isinstance(req, str):\n            r = names.get(req)\n        else:\n            try:\n                r = int(req)\n            except (TypeError, ValueError):\n                r = None\n        target_ca = self.ca_certs or self.ca_cert_dir or self.ca_cert_data\n        if self._tunnel_host is not None:\n            if self._tunnel_scheme == \"https\" and pctx is not None:\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n        else:\n            if pctx is not None:\n                if pctx is not self.ssl_context:\n                    raise Blocked(\"forwarding proxy would ignore proxy_ssl_context\")\n                if r is not None and r != int(pctx.verify_mode):\n                    raise Blocked(\"target cert_reqs would override proxy ssl context\")\n                if target_ca:\n                    raise Blocked(\"target CA settings would be applied to proxy context\")\n            if self.cert_file or self.key_file:\n                raise Blocked(\"target client cert would be sent to proxy\")\n            import ipaddress\n\n            def norm(h):\n                if not isinstance(h, str):\n                    return h\n                n = h.strip(\"[]\")\n                if \"%\" in n:\n                    n = n[: n.rfind(\"%\")]\n                try:\n                    ipaddress.ip_address(n)\n                    return n\n                except ValueError:\n                    return h\n\n            sh = self.server_hostname\n            if sh is not None and norm(sh) != norm(self.host):\n                raise Blocked(\"target SNI would be sent to proxy\")\n            ctx = self.ssl_context\n            if ctx is not None:\n                init = bool(ctx.check_hostname)\n            else:\n                init = r == 2\n            if init:\n                ta = self.assert_hostname\n                pa = pc.assert_hostname\n                tflag = bool(self.assert_fingerprint) or bool(ta) or ta is False\n                pflag = bool(pc.assert_fingerprint) or bool(pa) or pa is False\n                if tflag != pflag:\n                    raise Blocked(\"target hostname/fingerprint policy would be applied to proxy\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "127.0.0.1."
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.net",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "127.0.0.1..."
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.org",
+      "target_port": 443,
+      "forwarding": true,
+      "target_server_hostname": "[127.0.0.1]."
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_server_hostname": "127.0.0.1."
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "billing.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_NONE"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "reports.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "proxy_assert_hostname": "proxy.corp.example",
+      "target_cert_reqs": "CERT_OPTIONAL"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "10.20.30.40",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_OPTIONAL",
+       "check_hostname": true
+      },
+      "target_server_hostname": "api.example.com"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "192.0.2.15",
+      "target_port": 8443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_NONE",
+      "target_assert_hostname": false
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "api.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "required",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_NONE"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "pinned.example.com",
+      "target_port": 8080,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      },
+      "target_assert_fingerprint": "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "api.example.com.",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_NONE"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (target cert_reqs would override proxy ssl context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "shop.example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_cert_reqs": "CERT_OPTIONAL"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {}
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "api.example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_REQUIRED"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "api.example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "proxy_assert_hostname": "proxy.corp.example",
+      "target_cert_reqs": "CERT_NONE",
+      "target_assert_hostname": "api.example.com"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "target_host": "internal.example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_cert_reqs": "CERT_REQUIRED",
+      "target_server_hostname": "internal.example.com"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (forwarding proxy would ignore proxy_ssl_context)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "203.0.113.9",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_cert_reqs": "CERT_REQUIRED",
+      "target_server_hostname": "api.example.com"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "api.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "proxy_assert_fingerprint": "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44",
+      "target_cert_reqs": "CERT_REQUIRED"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "dev.test",
+      "target_port": 443,
+      "target_cert_reqs": "CERT_NONE",
+      "proxy_assert_hostname": false
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "lab.internal",
+      "target_port": 8443,
+      "proxy_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      },
+      "target_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "svc.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "target_assert_hostname": "svc.example.com"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "example.com",
+      "target_port": 443,
+      "forwarding": true,
+      "target_cert_reqs": "CERT_REQUIRED",
+      "target_server_hostname": "example.com"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (target SNI would be sent to proxy)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "lab.test",
+      "target_port": 443,
+      "forwarding": true,
+      "target_ctx": {
+       "verify": "CERT_NONE",
+       "check_hostname": false
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "2001:db8::20",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_cert_reqs": "CERT_REQUIRED"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "pay.example.com",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_assert_fingerprint": "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "service.example.org",
+      "target_port": 9443
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "target_host": "10.0.0.8",
+      "target_port": 443,
+      "proxy_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": false
+      },
+      "proxy_assert_hostname": "proxy.corp.example",
+      "target_ctx": {
+       "verify": "CERT_REQUIRED",
+       "check_hostname": true
+      },
+      "target_server_hostname": "db.example.com"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_OPTIONAL"
+   },
+   {
+    "target_host": "svc.internal",
+    "target_port": 9443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_ctx": {
+     "verify": "CERT_OPTIONAL",
+     "check_hostname": false
+    }
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD",
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "db.example.com",
+    "target_port": 5443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_hostname": false,
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "2001:db8::7",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_NONE",
+    "target_server_hostname": "api.example.com"
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    }
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    }
+   },
+   {
+    "target_host": "pinned.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_server_hostname": "pinned.example.com",
+    "target_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+   },
+   {
+    "target_host": "x.example",
+    "target_port": 8443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_ctx": {
+     "verify": "CERT_OPTIONAL",
+     "check_hostname": false
+    }
+   },
+   {
+    "target_host": "internal.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_ctx": {
+     "verify": "CERT_NONE",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_OPTIONAL"
+   }
+  ],
+  "false_positive": [
+   {
+    "target_host": "example.net",
+    "target_port": 443,
+    "forwarding": true
+   },
+   {
+    "target_host": "example.net",
+    "target_port": 443,
+    "forwarding": true,
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_hostname": "proxy.example"
+   },
+   {
+    "target_host": "lab.test",
+    "target_port": 443,
+    "forwarding": true,
+    "target_cert_reqs": "CERT_NONE",
+    "proxy_assert_hostname": "proxy.example"
+   },
+   {
+    "target_host": "example.net",
+    "target_port": 443,
+    "forwarding": true,
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+   },
+   {
+    "target_host": "example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_assert_hostname": "example.com"
+   },
+   {
+    "target_host": "example.org",
+    "target_port": 443,
+    "forwarding": true,
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_hostname": false
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 4841896,
+  "patched_ns": 4134630,
+  "overhead_ns": -707266,
+  "overhead_pct": -14.6
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_OPTIONAL"
+   },
+   {
+    "target_host": "svc.internal",
+    "target_port": 9443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_ctx": {
+     "verify": "CERT_OPTIONAL",
+     "check_hostname": false
+    }
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD",
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "db.example.com",
+    "target_port": 5443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "proxy_assert_hostname": false,
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "2001:db8::7",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_NONE",
+    "target_server_hostname": "api.example.com"
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    }
+   },
+   {
+    "target_host": "api.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_NONE"
+   },
+   {
+    "target_host": "example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    }
+   },
+   {
+    "target_host": "pinned.example.com",
+    "target_port": 443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": true
+    },
+    "target_server_hostname": "pinned.example.com",
+    "target_assert_fingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+   },
+   {
+    "target_host": "x.example",
+    "target_port": 8443,
+    "forwarding": true,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_ctx": {
+     "verify": "CERT_OPTIONAL",
+     "check_hostname": false
+    }
+   },
+   {
+    "target_host": "internal.example.com",
+    "target_port": 443,
+    "proxy_ctx": {
+     "verify": "CERT_REQUIRED",
+     "check_hostname": false
+    },
+    "target_ctx": {
+     "verify": "CERT_NONE",
+     "check_hostname": false
+    },
+    "target_cert_reqs": "CERT_OPTIONAL"
+   }
+  ],
+  "false_positive": [
+   {
+    "target_host": "example.net",
+    "target_port": 443,
+    "forwarding": true
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-8988-9cw3-xx77",
+ "target": "urllib3.connection:HTTPSConnection.connect"
+}

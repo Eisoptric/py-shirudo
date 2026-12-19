@@ -1,0 +1,1110 @@
+{
+ "schema": 1,
+ "tree_id": "scan",
+ "generation": 54,
+ "operations": [
+  {
+   "seq": 1,
+   "op": "add",
+   "id": "pyjwt-ghsa-752w-5fwx-jx9f",
+   "target": "jwt.api_jws:PyJWS.decode_complete",
+   "payload_sha256": "de4b258549e79f7adb42e9a7a0219a1f649a02bc63a0cb5f799b19e54879ccf1",
+   "fixes": [
+    "GHSA-752w-5fwx-jx9f",
+    "CVE-2026-32597",
+    "PYSEC-2026-120"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "75ad7b46b0ded0f0dc7136f1debc7694b7b3106fdcfd81b0fef5476b7df920e9",
+   "mode": "observe"
+  },
+  {
+   "seq": 2,
+   "op": "add",
+   "id": "jinja2-ghsa-h5c8-rqwp-cp95",
+   "target": "jinja2.filters:do_xmlattr",
+   "payload_sha256": "4bc8ab2c8414555a5259095bbff1c8c4d1904eb4045657f1e9337162aa0e7eff",
+   "fixes": [
+    "GHSA-h5c8-rqwp-cp95",
+    "CVE-2024-22195",
+    "CVE-2024-34064",
+    "GHSA-h75v-3vvj-5mfj",
+    "PYSEC-2026-1473",
+    "PYSEC-2026-1474"
+   ],
+   "selector": {
+    "dist": "jinja2",
+    "specifier": "==3.1.2"
+   },
+   "source_sha256": "f63b3557e876465c96f742212e20462ccd94fa4e920b2d85e015143200772bd4",
+   "mode": "observe"
+  },
+  {
+   "seq": 3,
+   "op": "add",
+   "id": "urllib3-ghsa-gm62-xv2j-4w53",
+   "target": "urllib3.response:MultiDecoder.__init__",
+   "payload_sha256": "05d611bd055f441d102948bc3391d5b15e031a1b2f0c3d4d9f217e47d0948d31",
+   "fixes": [
+    "GHSA-gm62-xv2j-4w53",
+    "CVE-2025-66418",
+    "PYSEC-2026-1998"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e",
+   "mode": "observe"
+  },
+  {
+   "seq": 4,
+   "op": "add",
+   "id": "pyjwt-ghsa-42vr-xj54-vc7v",
+   "target": "jwt.api_jwt:PyJWT._decode_payload",
+   "payload_sha256": "e75de7a464fc1b8871571db371b2b5630f5ac70c9f0c6f49799f8dfbabed0929",
+   "fixes": [
+    "GHSA-42vr-xj54-vc7v",
+    "CVE-2026-101918",
+    "PYSEC-2026-4141"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "c85f43c05d64b773c0e67fd3894d0e9877742ed3c77dee09084d5739f28f8f0d",
+   "mode": "observe"
+  },
+  {
+   "seq": 5,
+   "op": "add",
+   "id": "mail-parser-ghsa-xhrq-2mqv-q8wx",
+   "target": "mailparser.utils:convert_mail_date",
+   "payload_sha256": "7a7a3e56c1166e77ef77322730803a6e7913e8b199192b0591dc57460dc770ae",
+   "fixes": [
+    "GHSA-xhrq-2mqv-q8wx",
+    "CVE-2026-129300"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "8840dd793605ff571650fe9a2a66f711e0459a56f6bdd9279302016456f79b66",
+   "mode": "observe"
+  },
+  {
+   "seq": 6,
+   "op": "add",
+   "id": "mail-parser-ghsa-fr3h-cpq2-9496",
+   "target": "mailparser.utils:write_sample",
+   "payload_sha256": "adf24c79e7af319e4b6b8299984f163a051ea3094e6d7f5b4232e4a290155a67",
+   "fixes": [
+    "GHSA-fr3h-cpq2-9496",
+    "CVE-2026-129296"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "8840dd793605ff571650fe9a2a66f711e0459a56f6bdd9279302016456f79b66",
+   "mode": "observe"
+  },
+  {
+   "seq": 7,
+   "op": "add",
+   "id": "requests-ghsa-9hjg-9r4m-mvj7",
+   "target": "requests.utils:get_netrc_auth",
+   "payload_sha256": "ee6dfa1221e986754e4a617cbb0a760b2569619ab17aa92214193f92b4a4eac8",
+   "fixes": [
+    "GHSA-9hjg-9r4m-mvj7",
+    "CVE-2024-47081",
+    "PYSEC-2026-1872"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "eacc765f7708540f018163a0f28771172fbf95b5831444d4f072387d4e119aac",
+   "mode": "observe"
+  },
+  {
+   "seq": 8,
+   "op": "add",
+   "id": "markdown-ghsa-5wmx-573v-2qwq",
+   "target": "markdown.htmlparser:HTMLExtractor.parse_html_declaration",
+   "payload_sha256": "57b6eada20bb60a53d61a0e0e763fb0e89cae40fed27ed43eae26a850f694c79",
+   "fixes": [
+    "GHSA-5wmx-573v-2qwq",
+    "CVE-2025-69534",
+    "PYSEC-2026-89"
+   ],
+   "selector": {
+    "dist": "markdown",
+    "specifier": "==3.5.2"
+   },
+   "source_sha256": "744afa204ee2f5be9373581d08b646796c3a83af84fa32b567828f8fcc8693c4",
+   "mode": "observe"
+  },
+  {
+   "seq": 9,
+   "op": "add",
+   "id": "urllib3-ghsa-vxq7-64xx-v4gw",
+   "target": "urllib3.response:HTTPResponse._update_chunk_length",
+   "payload_sha256": "f7cc9f3bea2117b11eb6128f7361beb3564e1d98a28f37b98f7e605d7c9eb978",
+   "fixes": [
+    "GHSA-vxq7-64xx-v4gw",
+    "CVE-2026-97689",
+    "PYSEC-2026-4177"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e",
+   "mode": "observe"
+  },
+  {
+   "seq": 10,
+   "op": "add",
+   "id": "idna-ghsa-65pc-fj4g-8rjx",
+   "target": "idna.core:check_label",
+   "payload_sha256": "ac1d1c04acfd91e85a20180c2cf6497eda301f6ba371fe27cbdd9a56ad327c18",
+   "fixes": [
+    "GHSA-65pc-fj4g-8rjx",
+    "CVE-2026-45409",
+    "PYSEC-2026-215"
+   ],
+   "selector": {
+    "dist": "idna",
+    "specifier": "==3.6"
+   },
+   "source_sha256": "071cfd2f5ac7d0de54fb2ba419f3ee0d14f14768c3525f7a342ab5aa5dd8014c",
+   "mode": "observe"
+  },
+  {
+   "seq": 11,
+   "op": "add",
+   "id": "idna-ghsa-jjg7-2v4v-x38h",
+   "target": "idna.core:encode",
+   "payload_sha256": "2e86ebc8294266b034a07d7dea7699edf0528a96ca6892752bd58e12f2e301bf",
+   "fixes": [
+    "GHSA-jjg7-2v4v-x38h",
+    "CVE-2024-3651",
+    "PYSEC-2024-60"
+   ],
+   "selector": {
+    "dist": "idna",
+    "specifier": "==3.6"
+   },
+   "source_sha256": "071cfd2f5ac7d0de54fb2ba419f3ee0d14f14768c3525f7a342ab5aa5dd8014c",
+   "mode": "observe"
+  },
+  {
+   "seq": 12,
+   "op": "add",
+   "id": "pyjwt-ghsa-752w-5fwx-jx9f",
+   "target": "jwt.api_jws:PyJWS.decode_complete",
+   "payload_sha256": "de4b258549e79f7adb42e9a7a0219a1f649a02bc63a0cb5f799b19e54879ccf1",
+   "fixes": [
+    "GHSA-752w-5fwx-jx9f",
+    "CVE-2026-32597",
+    "PYSEC-2026-120"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "75ad7b46b0ded0f0dc7136f1debc7694b7b3106fdcfd81b0fef5476b7df920e9"
+  },
+  {
+   "seq": 13,
+   "op": "add",
+   "id": "jinja2-ghsa-h5c8-rqwp-cp95",
+   "target": "jinja2.filters:do_xmlattr",
+   "payload_sha256": "4bc8ab2c8414555a5259095bbff1c8c4d1904eb4045657f1e9337162aa0e7eff",
+   "fixes": [
+    "GHSA-h5c8-rqwp-cp95",
+    "CVE-2024-22195",
+    "CVE-2024-34064",
+    "GHSA-h75v-3vvj-5mfj",
+    "PYSEC-2026-1473",
+    "PYSEC-2026-1474"
+   ],
+   "selector": {
+    "dist": "jinja2",
+    "specifier": "==3.1.2"
+   },
+   "source_sha256": "f63b3557e876465c96f742212e20462ccd94fa4e920b2d85e015143200772bd4"
+  },
+  {
+   "seq": 14,
+   "op": "add",
+   "id": "urllib3-ghsa-gm62-xv2j-4w53",
+   "target": "urllib3.response:MultiDecoder.__init__",
+   "payload_sha256": "05d611bd055f441d102948bc3391d5b15e031a1b2f0c3d4d9f217e47d0948d31",
+   "fixes": [
+    "GHSA-gm62-xv2j-4w53",
+    "CVE-2025-66418",
+    "PYSEC-2026-1998"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e"
+  },
+  {
+   "seq": 15,
+   "op": "add",
+   "id": "pyjwt-ghsa-42vr-xj54-vc7v",
+   "target": "jwt.api_jwt:PyJWT._decode_payload",
+   "payload_sha256": "e75de7a464fc1b8871571db371b2b5630f5ac70c9f0c6f49799f8dfbabed0929",
+   "fixes": [
+    "GHSA-42vr-xj54-vc7v",
+    "CVE-2026-101918",
+    "PYSEC-2026-4141"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "c85f43c05d64b773c0e67fd3894d0e9877742ed3c77dee09084d5739f28f8f0d"
+  },
+  {
+   "seq": 16,
+   "op": "add",
+   "id": "mail-parser-ghsa-xhrq-2mqv-q8wx",
+   "target": "mailparser.utils:convert_mail_date",
+   "payload_sha256": "7a7a3e56c1166e77ef77322730803a6e7913e8b199192b0591dc57460dc770ae",
+   "fixes": [
+    "GHSA-xhrq-2mqv-q8wx",
+    "CVE-2026-129300"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "8840dd793605ff571650fe9a2a66f711e0459a56f6bdd9279302016456f79b66"
+  },
+  {
+   "seq": 17,
+   "op": "add",
+   "id": "mail-parser-ghsa-fr3h-cpq2-9496",
+   "target": "mailparser.utils:write_sample",
+   "payload_sha256": "adf24c79e7af319e4b6b8299984f163a051ea3094e6d7f5b4232e4a290155a67",
+   "fixes": [
+    "GHSA-fr3h-cpq2-9496",
+    "CVE-2026-129296"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "8840dd793605ff571650fe9a2a66f711e0459a56f6bdd9279302016456f79b66"
+  },
+  {
+   "seq": 18,
+   "op": "add",
+   "id": "requests-ghsa-9hjg-9r4m-mvj7",
+   "target": "requests.utils:get_netrc_auth",
+   "payload_sha256": "ee6dfa1221e986754e4a617cbb0a760b2569619ab17aa92214193f92b4a4eac8",
+   "fixes": [
+    "GHSA-9hjg-9r4m-mvj7",
+    "CVE-2024-47081",
+    "PYSEC-2026-1872"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "eacc765f7708540f018163a0f28771172fbf95b5831444d4f072387d4e119aac"
+  },
+  {
+   "seq": 19,
+   "op": "add",
+   "id": "markdown-ghsa-5wmx-573v-2qwq",
+   "target": "markdown.htmlparser:HTMLExtractor.parse_html_declaration",
+   "payload_sha256": "57b6eada20bb60a53d61a0e0e763fb0e89cae40fed27ed43eae26a850f694c79",
+   "fixes": [
+    "GHSA-5wmx-573v-2qwq",
+    "CVE-2025-69534",
+    "PYSEC-2026-89"
+   ],
+   "selector": {
+    "dist": "markdown",
+    "specifier": "==3.5.2"
+   },
+   "source_sha256": "744afa204ee2f5be9373581d08b646796c3a83af84fa32b567828f8fcc8693c4"
+  },
+  {
+   "seq": 20,
+   "op": "add",
+   "id": "urllib3-ghsa-vxq7-64xx-v4gw",
+   "target": "urllib3.response:HTTPResponse._update_chunk_length",
+   "payload_sha256": "f7cc9f3bea2117b11eb6128f7361beb3564e1d98a28f37b98f7e605d7c9eb978",
+   "fixes": [
+    "GHSA-vxq7-64xx-v4gw",
+    "CVE-2026-97689",
+    "PYSEC-2026-4177"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e"
+  },
+  {
+   "seq": 21,
+   "op": "add",
+   "id": "idna-ghsa-65pc-fj4g-8rjx",
+   "target": "idna.core:check_label",
+   "payload_sha256": "ac1d1c04acfd91e85a20180c2cf6497eda301f6ba371fe27cbdd9a56ad327c18",
+   "fixes": [
+    "GHSA-65pc-fj4g-8rjx",
+    "CVE-2026-45409",
+    "PYSEC-2026-215"
+   ],
+   "selector": {
+    "dist": "idna",
+    "specifier": "==3.6"
+   },
+   "source_sha256": "071cfd2f5ac7d0de54fb2ba419f3ee0d14f14768c3525f7a342ab5aa5dd8014c"
+  },
+  {
+   "seq": 22,
+   "op": "add",
+   "id": "idna-ghsa-jjg7-2v4v-x38h",
+   "target": "idna.core:encode",
+   "payload_sha256": "2e86ebc8294266b034a07d7dea7699edf0528a96ca6892752bd58e12f2e301bf",
+   "fixes": [
+    "GHSA-jjg7-2v4v-x38h",
+    "CVE-2024-3651",
+    "PYSEC-2024-60"
+   ],
+   "selector": {
+    "dist": "idna",
+    "specifier": "==3.6"
+   },
+   "source_sha256": "071cfd2f5ac7d0de54fb2ba419f3ee0d14f14768c3525f7a342ab5aa5dd8014c"
+  },
+  {
+   "seq": 23,
+   "op": "add",
+   "id": "pyjwt-ghsa-hxm8-2xgr-2p9m",
+   "target": "jwt.api_jws:PyJWS._load",
+   "payload_sha256": "4e29316a9cd6265b1f1b375842858447388700815161a065ebef4bcf482f9de0",
+   "fixes": [
+    "GHSA-hxm8-2xgr-2p9m",
+    "CVE-2026-102269",
+    "CVE-2026-48525",
+    "GHSA-w7vc-732c-9m39",
+    "PYSEC-2026-178",
+    "PYSEC-2026-4147"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "75ad7b46b0ded0f0dc7136f1debc7694b7b3106fdcfd81b0fef5476b7df920e9",
+   "mode": "observe"
+  },
+  {
+   "seq": 24,
+   "op": "add",
+   "id": "pyjwt-ghsa-hxm8-2xgr-2p9m",
+   "target": "jwt.api_jws:PyJWS._load",
+   "payload_sha256": "4e29316a9cd6265b1f1b375842858447388700815161a065ebef4bcf482f9de0",
+   "fixes": [
+    "GHSA-hxm8-2xgr-2p9m",
+    "CVE-2026-102269",
+    "CVE-2026-48525",
+    "GHSA-w7vc-732c-9m39",
+    "PYSEC-2026-178",
+    "PYSEC-2026-4147"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "75ad7b46b0ded0f0dc7136f1debc7694b7b3106fdcfd81b0fef5476b7df920e9"
+  },
+  {
+   "seq": 25,
+   "op": "add",
+   "id": "jinja2-ghsa-gmj6-6f8f-6699",
+   "target": "jinja2.compiler:CodeGenerator.visit_FromImport",
+   "payload_sha256": "4e495a30a4573bf9c98fa2977429e8cdcd0df65affad7da7f025d3cdb8a86ba3",
+   "fixes": [
+    "GHSA-gmj6-6f8f-6699",
+    "CVE-2024-56201",
+    "PYSEC-2026-1472"
+   ],
+   "selector": {
+    "dist": "jinja2",
+    "specifier": "==3.1.2"
+   },
+   "source_sha256": "1acf8df13849ece58ae3eade2a83bc5a1d595f3f79315a6104a3557fbe6a06bf",
+   "mode": "observe"
+  },
+  {
+   "seq": 26,
+   "op": "add",
+   "id": "pyjwt-ghsa-pxh4-856f-4h89",
+   "target": "jwt.algorithms:HMACAlgorithm.from_jwk",
+   "payload_sha256": "011b6e843b2c630e09948b6f06514386e36af720578807a3741c933cb33164ea",
+   "fixes": [
+    "GHSA-pxh4-856f-4h89"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "443b2fe4b9b76f3c2c8964f74f29d3ec9478d51e87eacfdf59418e22a77dc7f2",
+   "mode": "observe"
+  },
+  {
+   "seq": 27,
+   "op": "add",
+   "id": "urllib3-ghsa-38jv-5279-wg99",
+   "target": "urllib3.response:HTTPResponse.drain_conn",
+   "payload_sha256": "826765cc237eedc1652ad9a6d4cb7762a5fb89ac2c55e6ecd1af431dec035690",
+   "fixes": [
+    "GHSA-38jv-5279-wg99",
+    "CVE-2026-21441",
+    "PYSEC-2026-1996"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e",
+   "mode": "observe"
+  },
+  {
+   "seq": 28,
+   "op": "add",
+   "id": "requests-ghsa-9wx4-h78v-vm56",
+   "target": "requests.adapters:HTTPAdapter.send",
+   "payload_sha256": "1216c8fbcdb39ecfe25f3a0ba7b130c73e9399bc7fccdd62f581a2714b6df211",
+   "fixes": [
+    "GHSA-9wx4-h78v-vm56",
+    "CVE-2024-35195",
+    "PYSEC-2026-1873"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "bff1668d4e4a67bea4f98b6d4a1658079469ac8ce184bf18df3816f69e1e050f",
+   "mode": "observe"
+  },
+  {
+   "seq": 29,
+   "op": "add",
+   "id": "mail-parser-ghsa-72px-j8gh-p79x",
+   "target": "mailparser.core:MailParser.get_server_ipaddress",
+   "payload_sha256": "fb56e04c4d44950281ec9f5b10ab59e6412846298dd8c42dba85f5cd22432e6f",
+   "fixes": [
+    "GHSA-72px-j8gh-p79x",
+    "CVE-2026-129297"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "9ca68c42d97ad3111f3c66e16f19649c7d48b99000f279cf67022d3a7ed1ac64",
+   "mode": "observe"
+  },
+  {
+   "seq": 30,
+   "op": "add",
+   "id": "requests-ghsa-gc5v-m9x4-r6x2",
+   "target": "requests.utils:extract_zipped_paths",
+   "payload_sha256": "fe721c7df2127db916457e2221eff43d36d9c6981078e93d0dd646709e1c34d9",
+   "fixes": [
+    "GHSA-gc5v-m9x4-r6x2",
+    "CVE-2026-25645",
+    "PYSEC-2026-2275"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "eacc765f7708540f018163a0f28771172fbf95b5831444d4f072387d4e119aac",
+   "mode": "observe"
+  },
+  {
+   "seq": 31,
+   "op": "add",
+   "id": "pillow-ghsa-fj7v-r99m-22gq",
+   "target": "PIL.TgaImagePlugin:_save",
+   "payload_sha256": "bbfec9d84a912dc9cb757978877c41a31f0efe4f0dfecb8fe0d6e79cbf460a5d",
+   "fixes": [
+    "GHSA-fj7v-r99m-22gq",
+    "BIT-pillow-2026-59198",
+    "CVE-2026-59198",
+    "PYSEC-2026-3494"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "4a077c666eec2d2642d71a7edf955eda011781a6413efd2cd58a543796723379",
+   "mode": "observe"
+  },
+  {
+   "seq": 32,
+   "op": "add",
+   "id": "pyjwt-ghsa-jwrc-g2q2-pq5p",
+   "target": "jwt.utils:is_pem_format",
+   "payload_sha256": "37c6dc3bfae599a5031671df7b6138e4017c518bda0e982222ea37ed5d39d975",
+   "fixes": [
+    "GHSA-jwrc-g2q2-pq5p",
+    "CVE-2026-102270",
+    "PYSEC-2026-4148"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "3c0234e7ff0c1d00b15904c3970374853b53213d834d3676f269b5c7afb6e946",
+   "mode": "observe"
+  },
+  {
+   "seq": 33,
+   "op": "add",
+   "id": "urllib3-ghsa-qccp-gfcp-xxvc",
+   "target": "urllib3.connectionpool:HTTPConnectionPool.urlopen",
+   "payload_sha256": "ee12bb2d224753ef1792f00f378e84c2f431a8a31991f87b90dbc88b77488f84",
+   "fixes": [
+    "GHSA-qccp-gfcp-xxvc",
+    "CVE-2026-44431",
+    "PYSEC-2026-141"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "cad335c0e4f5cf02748e5fa1e5df7d3c6fae7ea222451b45e355b3fc6767e226",
+   "mode": "observe"
+  },
+  {
+   "seq": 34,
+   "op": "add",
+   "id": "urllib3-ghsa-8988-9cw3-xx77",
+   "target": "urllib3.connection:HTTPSConnection.connect",
+   "payload_sha256": "5d7bc44406e139876ac7ac2fc1533588881559f6bc9ca1d10aeacc71f0813fca",
+   "fixes": [
+    "GHSA-8988-9cw3-xx77",
+    "CVE-2026-97687",
+    "PYSEC-2026-4175"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "470683be25f74bf9781a6a884d04001982ed46dc8e79edc4d4e6243ba26bc771",
+   "mode": "observe"
+  },
+  {
+   "seq": 35,
+   "op": "add",
+   "id": "jinja2-ghsa-gmj6-6f8f-6699",
+   "target": "jinja2.compiler:CodeGenerator.visit_FromImport",
+   "payload_sha256": "4e495a30a4573bf9c98fa2977429e8cdcd0df65affad7da7f025d3cdb8a86ba3",
+   "fixes": [
+    "GHSA-gmj6-6f8f-6699",
+    "CVE-2024-56201",
+    "PYSEC-2026-1472"
+   ],
+   "selector": {
+    "dist": "jinja2",
+    "specifier": "==3.1.2"
+   },
+   "source_sha256": "1acf8df13849ece58ae3eade2a83bc5a1d595f3f79315a6104a3557fbe6a06bf"
+  },
+  {
+   "seq": 36,
+   "op": "add",
+   "id": "pillow-ghsa-jjj6-mw9f-p565",
+   "target": "PIL.PdfParser:PdfStream.decode",
+   "payload_sha256": "1b1b5b1a84d26f4e912f01e462ab9c9f1fb64f3c71077241e295091cb6b9c85b",
+   "fixes": [
+    "GHSA-jjj6-mw9f-p565",
+    "BIT-pillow-2026-59200",
+    "CVE-2026-59200",
+    "PYSEC-2026-3495"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "75ee39c1382e9b598d373054455c5b9f2204f535a1141e256a92564f449c55cc",
+   "mode": "observe"
+  },
+  {
+   "seq": 37,
+   "op": "add",
+   "id": "pillow-ghsa-9v9v-9qvf-h2hj",
+   "target": "PIL.WmfImagePlugin:WmfStubImageFile.load",
+   "payload_sha256": "a7cd393b2a2bdc71098eaeebd9faff2d782d74d4c55ddcbcfd3ffcbe2db7c342",
+   "fixes": [
+    "GHSA-9v9v-9qvf-h2hj",
+    "BIT-pillow-2026-96644",
+    "CVE-2026-96644",
+    "PYSEC-2026-4343"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "cdfa8f42a934ac63d0626a0ffe0d1eba83987418d066bd11b421a4de7d8ec638",
+   "mode": "observe"
+  },
+  {
+   "seq": 38,
+   "op": "add",
+   "id": "pillow-ghsa-r73j-pqj5-w3x7",
+   "target": "PIL.PdfParser:PdfParser.read_prev_trailer",
+   "payload_sha256": "72d3cc1192f9bd1d45376a24d9aa1f758eadfb4877ca26f0f572e6d42cb5e878",
+   "fixes": [
+    "GHSA-r73j-pqj5-w3x7",
+    "BIT-pillow-2026-42310",
+    "CVE-2026-42310",
+    "PYSEC-2026-2874"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "75ee39c1382e9b598d373054455c5b9f2204f535a1141e256a92564f449c55cc",
+   "mode": "observe"
+  },
+  {
+   "seq": 39,
+   "op": "add",
+   "id": "pillow-ghsa-5xm2-6676-qcp9",
+   "target": "PIL.PngImagePlugin:PngImageFile._seek",
+   "payload_sha256": "6c844e90dcd41eabe0720e3a64a5773812715c7307e0e701c176823f9b5d8650",
+   "fixes": [
+    "GHSA-5xm2-6676-qcp9",
+    "BIT-pillow-2026-112399",
+    "CVE-2026-112399"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b59af94124586de66632e1c65bb6741d9e2d8ffece83639858f58a164f34df26",
+   "mode": "observe"
+  },
+  {
+   "seq": 40,
+   "op": "add",
+   "id": "pillow-ghsa-462x-pgg6-55fp",
+   "target": "PIL.TiffImagePlugin:TiffImageFile._load_libtiff",
+   "payload_sha256": "bf02444d0ad7dfbb5372412fa23b7dbfc7994d77af94f4a660f01dbeb16f6e79",
+   "fixes": [
+    "GHSA-462x-pgg6-55fp",
+    "BIT-pillow-2026-112395",
+    "BIT-pillow-2026-112897",
+    "CVE-2026-112395",
+    "CVE-2026-112897",
+    "GHSA-q45j-58j2-45rg"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "c626de073d954044971208fca7cefa9d223a3d8e77ab772befa1bc0a5e4d9423",
+   "mode": "observe"
+  },
+  {
+   "seq": 41,
+   "op": "add",
+   "id": "pyjwt-ghsa-pxh4-856f-4h89",
+   "target": "jwt.algorithms:HMACAlgorithm.from_jwk",
+   "payload_sha256": "011b6e843b2c630e09948b6f06514386e36af720578807a3741c933cb33164ea",
+   "fixes": [
+    "GHSA-pxh4-856f-4h89"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "443b2fe4b9b76f3c2c8964f74f29d3ec9478d51e87eacfdf59418e22a77dc7f2"
+  },
+  {
+   "seq": 42,
+   "op": "add",
+   "id": "urllib3-ghsa-38jv-5279-wg99",
+   "target": "urllib3.response:HTTPResponse.drain_conn",
+   "payload_sha256": "826765cc237eedc1652ad9a6d4cb7762a5fb89ac2c55e6ecd1af431dec035690",
+   "fixes": [
+    "GHSA-38jv-5279-wg99",
+    "CVE-2026-21441",
+    "PYSEC-2026-1996"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "90b9e9a59c3b4b29feef476b987872d63bc4bddfb1bc7366acd89568264a2f9e"
+  },
+  {
+   "seq": 43,
+   "op": "add",
+   "id": "requests-ghsa-9wx4-h78v-vm56",
+   "target": "requests.adapters:HTTPAdapter.send",
+   "payload_sha256": "1216c8fbcdb39ecfe25f3a0ba7b130c73e9399bc7fccdd62f581a2714b6df211",
+   "fixes": [
+    "GHSA-9wx4-h78v-vm56",
+    "CVE-2024-35195",
+    "PYSEC-2026-1873"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "bff1668d4e4a67bea4f98b6d4a1658079469ac8ce184bf18df3816f69e1e050f"
+  },
+  {
+   "seq": 44,
+   "op": "add",
+   "id": "mail-parser-ghsa-72px-j8gh-p79x",
+   "target": "mailparser.core:MailParser.get_server_ipaddress",
+   "payload_sha256": "fb56e04c4d44950281ec9f5b10ab59e6412846298dd8c42dba85f5cd22432e6f",
+   "fixes": [
+    "GHSA-72px-j8gh-p79x",
+    "CVE-2026-129297"
+   ],
+   "selector": {
+    "dist": "mail-parser",
+    "specifier": "==4.5.0"
+   },
+   "source_sha256": "9ca68c42d97ad3111f3c66e16f19649c7d48b99000f279cf67022d3a7ed1ac64"
+  },
+  {
+   "seq": 45,
+   "op": "add",
+   "id": "requests-ghsa-gc5v-m9x4-r6x2",
+   "target": "requests.utils:extract_zipped_paths",
+   "payload_sha256": "fe721c7df2127db916457e2221eff43d36d9c6981078e93d0dd646709e1c34d9",
+   "fixes": [
+    "GHSA-gc5v-m9x4-r6x2",
+    "CVE-2026-25645",
+    "PYSEC-2026-2275"
+   ],
+   "selector": {
+    "dist": "requests",
+    "specifier": "==2.31.0"
+   },
+   "source_sha256": "eacc765f7708540f018163a0f28771172fbf95b5831444d4f072387d4e119aac"
+  },
+  {
+   "seq": 46,
+   "op": "add",
+   "id": "pillow-ghsa-fj7v-r99m-22gq",
+   "target": "PIL.TgaImagePlugin:_save",
+   "payload_sha256": "bbfec9d84a912dc9cb757978877c41a31f0efe4f0dfecb8fe0d6e79cbf460a5d",
+   "fixes": [
+    "GHSA-fj7v-r99m-22gq",
+    "BIT-pillow-2026-59198",
+    "CVE-2026-59198",
+    "PYSEC-2026-3494"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "4a077c666eec2d2642d71a7edf955eda011781a6413efd2cd58a543796723379"
+  },
+  {
+   "seq": 47,
+   "op": "add",
+   "id": "pyjwt-ghsa-jwrc-g2q2-pq5p",
+   "target": "jwt.utils:is_pem_format",
+   "payload_sha256": "37c6dc3bfae599a5031671df7b6138e4017c518bda0e982222ea37ed5d39d975",
+   "fixes": [
+    "GHSA-jwrc-g2q2-pq5p",
+    "CVE-2026-102270",
+    "PYSEC-2026-4148"
+   ],
+   "selector": {
+    "dist": "pyjwt",
+    "specifier": "==2.8.0"
+   },
+   "source_sha256": "3c0234e7ff0c1d00b15904c3970374853b53213d834d3676f269b5c7afb6e946"
+  },
+  {
+   "seq": 48,
+   "op": "add",
+   "id": "urllib3-ghsa-8988-9cw3-xx77",
+   "target": "urllib3.connection:HTTPSConnection.connect",
+   "payload_sha256": "5d7bc44406e139876ac7ac2fc1533588881559f6bc9ca1d10aeacc71f0813fca",
+   "fixes": [
+    "GHSA-8988-9cw3-xx77",
+    "CVE-2026-97687",
+    "PYSEC-2026-4175"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "470683be25f74bf9781a6a884d04001982ed46dc8e79edc4d4e6243ba26bc771"
+  },
+  {
+   "seq": 49,
+   "op": "add",
+   "id": "pillow-ghsa-jjj6-mw9f-p565",
+   "target": "PIL.PdfParser:PdfStream.decode",
+   "payload_sha256": "1b1b5b1a84d26f4e912f01e462ab9c9f1fb64f3c71077241e295091cb6b9c85b",
+   "fixes": [
+    "GHSA-jjj6-mw9f-p565",
+    "BIT-pillow-2026-59200",
+    "CVE-2026-59200",
+    "PYSEC-2026-3495"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "75ee39c1382e9b598d373054455c5b9f2204f535a1141e256a92564f449c55cc"
+  },
+  {
+   "seq": 50,
+   "op": "add",
+   "id": "urllib3-ghsa-qccp-gfcp-xxvc",
+   "target": "urllib3.connectionpool:HTTPConnectionPool.urlopen",
+   "payload_sha256": "ee12bb2d224753ef1792f00f378e84c2f431a8a31991f87b90dbc88b77488f84",
+   "fixes": [
+    "GHSA-qccp-gfcp-xxvc",
+    "CVE-2026-44431",
+    "PYSEC-2026-141"
+   ],
+   "selector": {
+    "dist": "urllib3",
+    "specifier": "==2.0.7"
+   },
+   "source_sha256": "cad335c0e4f5cf02748e5fa1e5df7d3c6fae7ea222451b45e355b3fc6767e226"
+  },
+  {
+   "seq": 51,
+   "op": "add",
+   "id": "pillow-ghsa-9v9v-9qvf-h2hj",
+   "target": "PIL.WmfImagePlugin:WmfStubImageFile.load",
+   "payload_sha256": "a7cd393b2a2bdc71098eaeebd9faff2d782d74d4c55ddcbcfd3ffcbe2db7c342",
+   "fixes": [
+    "GHSA-9v9v-9qvf-h2hj",
+    "BIT-pillow-2026-96644",
+    "CVE-2026-96644",
+    "PYSEC-2026-4343"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "cdfa8f42a934ac63d0626a0ffe0d1eba83987418d066bd11b421a4de7d8ec638"
+  },
+  {
+   "seq": 52,
+   "op": "add",
+   "id": "pillow-ghsa-r73j-pqj5-w3x7",
+   "target": "PIL.PdfParser:PdfParser.read_prev_trailer",
+   "payload_sha256": "72d3cc1192f9bd1d45376a24d9aa1f758eadfb4877ca26f0f572e6d42cb5e878",
+   "fixes": [
+    "GHSA-r73j-pqj5-w3x7",
+    "BIT-pillow-2026-42310",
+    "CVE-2026-42310",
+    "PYSEC-2026-2874"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "75ee39c1382e9b598d373054455c5b9f2204f535a1141e256a92564f449c55cc"
+  },
+  {
+   "seq": 53,
+   "op": "add",
+   "id": "pillow-ghsa-5xm2-6676-qcp9",
+   "target": "PIL.PngImagePlugin:PngImageFile._seek",
+   "payload_sha256": "6c844e90dcd41eabe0720e3a64a5773812715c7307e0e701c176823f9b5d8650",
+   "fixes": [
+    "GHSA-5xm2-6676-qcp9",
+    "BIT-pillow-2026-112399",
+    "CVE-2026-112399"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b59af94124586de66632e1c65bb6741d9e2d8ffece83639858f58a164f34df26"
+  },
+  {
+   "seq": 54,
+   "op": "add",
+   "id": "pillow-ghsa-462x-pgg6-55fp",
+   "target": "PIL.TiffImagePlugin:TiffImageFile._load_libtiff",
+   "payload_sha256": "bf02444d0ad7dfbb5372412fa23b7dbfc7994d77af94f4a660f01dbeb16f6e79",
+   "fixes": [
+    "GHSA-462x-pgg6-55fp",
+    "BIT-pillow-2026-112395",
+    "BIT-pillow-2026-112897",
+    "CVE-2026-112395",
+    "CVE-2026-112897",
+    "GHSA-q45j-58j2-45rg"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "c626de073d954044971208fca7cefa9d223a3d8e77ab772befa1bc0a5e4d9423"
+  },
+  {
+   "seq": 55,
+   "op": "add",
+   "id": "pillow-ghsa-fc9g-5qg7-mf45",
+   "target": "PIL.GifImagePlugin:_get_global_header",
+   "payload_sha256": "d60c4de7c128a779b7e427b9ef3fa8225fffa7f829636a1fa46740b8af8aedb4",
+   "fixes": [
+    "GHSA-fc9g-5qg7-mf45",
+    "BIT-pillow-2026-112891",
+    "CVE-2026-112891"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b37e224ba7d5d24cf8b43ef79c20016d2ba89e8eef9364b455d4c9976d930071",
+   "mode": "observe"
+  },
+  {
+   "seq": 56,
+   "op": "add",
+   "id": "pillow-ghsa-8g5g-8vmr-9782",
+   "target": "PIL.JpegImagePlugin:JpegImageFile.draft",
+   "payload_sha256": "2a9b3c3bf88db8b567f75c9a159af9947577e26ed0dd0d9ad852c86ab11d6f5e",
+   "fixes": [
+    "GHSA-8g5g-8vmr-9782",
+    "BIT-pillow-2026-112403",
+    "CVE-2026-112403",
+    "PYSEC-2026-4332"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "1ec154d3c62f80a6ef788d7b9fe5ebf913868585ebabc6010fad850e9da332b8",
+   "mode": "observe"
+  },
+  {
+   "seq": 57,
+   "op": "add",
+   "id": "pillow-ghsa-24rc-8hj2-v98c",
+   "target": "PIL.BmpImagePlugin:BmpRleDecoder.decode",
+   "payload_sha256": "7229c81a770142165defa21df92f4e1d22c05ea79bd0b197f94704eff9abd61f",
+   "fixes": [
+    "GHSA-24rc-8hj2-v98c",
+    "BIT-pillow-2026-96638",
+    "CVE-2026-96638"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "ac11b450c9b0107eec9de30b45d6572ea65b88f1566c60cbce18140eadb2dc62",
+   "mode": "observe"
+  },
+  {
+   "seq": 58,
+   "op": "add",
+   "id": "pillow-ghsa-74r2-7ff9-mjj2",
+   "target": "PIL.GifImagePlugin:GifImageFile._seek",
+   "payload_sha256": "b34ab6f14bf707e0901c1e193c906312bd86dc26336bce0dfab585e2d63b4a54",
+   "fixes": [
+    "GHSA-74r2-7ff9-mjj2",
+    "BIT-pillow-2026-112401",
+    "CVE-2026-112401"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b37e224ba7d5d24cf8b43ef79c20016d2ba89e8eef9364b455d4c9976d930071",
+   "mode": "observe"
+  },
+  {
+   "seq": 59,
+   "op": "add",
+   "id": "pillow-ghsa-fc9g-5qg7-mf45",
+   "target": "PIL.GifImagePlugin:_get_global_header",
+   "payload_sha256": "d60c4de7c128a779b7e427b9ef3fa8225fffa7f829636a1fa46740b8af8aedb4",
+   "fixes": [
+    "GHSA-fc9g-5qg7-mf45",
+    "BIT-pillow-2026-112891",
+    "CVE-2026-112891"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b37e224ba7d5d24cf8b43ef79c20016d2ba89e8eef9364b455d4c9976d930071"
+  },
+  {
+   "seq": 60,
+   "op": "add",
+   "id": "pillow-ghsa-8g5g-8vmr-9782",
+   "target": "PIL.JpegImagePlugin:JpegImageFile.draft",
+   "payload_sha256": "2a9b3c3bf88db8b567f75c9a159af9947577e26ed0dd0d9ad852c86ab11d6f5e",
+   "fixes": [
+    "GHSA-8g5g-8vmr-9782",
+    "BIT-pillow-2026-112403",
+    "CVE-2026-112403",
+    "PYSEC-2026-4332"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "1ec154d3c62f80a6ef788d7b9fe5ebf913868585ebabc6010fad850e9da332b8"
+  },
+  {
+   "seq": 61,
+   "op": "add",
+   "id": "pillow-ghsa-24rc-8hj2-v98c",
+   "target": "PIL.BmpImagePlugin:BmpRleDecoder.decode",
+   "payload_sha256": "7229c81a770142165defa21df92f4e1d22c05ea79bd0b197f94704eff9abd61f",
+   "fixes": [
+    "GHSA-24rc-8hj2-v98c",
+    "BIT-pillow-2026-96638",
+    "CVE-2026-96638"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "ac11b450c9b0107eec9de30b45d6572ea65b88f1566c60cbce18140eadb2dc62"
+  },
+  {
+   "seq": 62,
+   "op": "add",
+   "id": "pillow-ghsa-74r2-7ff9-mjj2",
+   "target": "PIL.GifImagePlugin:GifImageFile._seek",
+   "payload_sha256": "b34ab6f14bf707e0901c1e193c906312bd86dc26336bce0dfab585e2d63b4a54",
+   "fixes": [
+    "GHSA-74r2-7ff9-mjj2",
+    "BIT-pillow-2026-112401",
+    "CVE-2026-112401"
+   ],
+   "selector": {
+    "dist": "pillow",
+    "specifier": "==10.2.0"
+   },
+   "source_sha256": "b37e224ba7d5d24cf8b43ef79c20016d2ba89e8eef9364b455d4c9976d930071"
+  }
+ ]
+}

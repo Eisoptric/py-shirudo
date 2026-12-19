@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-gc5v-m9x4-r6x2",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "It needs local write access to the server's temp directory and a direct call to extract_zipped_paths(), and no public endpoint offers either.",
+ "entry": ""
+}

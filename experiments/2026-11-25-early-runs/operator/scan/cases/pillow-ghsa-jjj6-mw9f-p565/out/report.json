@@ -1,0 +1,654 @@
+{
+ "accepted": true,
+ "patch": "def decode(self):\n    try:\n        filt = self.dictionary.Filter\n    except AttributeError:\n        return original(self)\n    if filt != b\"FlateDecode\":\n        return original(self)\n    LIMIT = 1048576\n    try:\n        raw = bytes(self.buf)\n    except Exception:\n        return original(self)\n    nreal = len(raw)\n    if nreal * 1040 <= LIMIT or nreal < 2:\n        return original(self)\n\n    def build(lens):\n        mx = max(lens) if lens else 0\n        if mx == 0:\n            return [0], 0\n        cnt = [0] * 16\n        for l in lens:\n            cnt[l] += 1\n        cnt[0] = 0\n        nxt = [0] * 16\n        code = 0\n        left = 1\n        for b in range(1, 16):\n            left = (left << 1) - cnt[b]\n            if left < 0:\n                raise ValueError(\"oversubscribed\")\n            nxt[b] = code\n            code = (code + cnt[b]) << 1\n        size = 1 << mx\n        tab = [0] * size\n        for s in range(len(lens)):\n            l = lens[s]\n            if l:\n                c = nxt[l]\n                nxt[l] = c + 1\n                r = 0\n                for _ in range(l):\n                    r = (r << 1) | (c & 1)\n                    c >>= 1\n                step = 1 << l\n                tab[r::step] = [(s << 4) | l] * (size >> l)\n        return tab, mx\n\n    LBASE = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43,\n             51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)\n    LEXT = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4,\n            4, 4, 5, 5, 5, 5, 0)\n    DEXT = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9,\n            10, 10, 11, 11, 12, 12, 13, 13)\n    ORD = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)\n\n    cmf = raw[0]\n    flg = raw[1]\n    if (cmf & 15) != 8 or (cmf * 256 + flg) % 31 != 0 or (flg & 32):\n        return original(self)\n\n    data = raw + b\"\\x00\" * 8\n    np_ = len(data)\n    pos = 2\n    bb = 0\n    bc = 0\n    total = 0\n    fixed = None\n    try:\n        final = 0\n        while not final:\n            while bc < 48 and pos < np_:\n                bb |= data[pos] << bc\n                pos += 1\n                bc += 8\n            if bc < 3:\n                raise ValueError(\"eof\")\n            final = bb & 1\n            btype = (bb >> 1) & 3\n            bb >>= 3\n            bc -= 3\n            if btype == 0:\n                k = bc & 7\n                bb >>= k\n                bc -= k\n                pos -= bc >> 3\n                bb = 0\n                bc = 0\n                if pos + 4 > nreal:\n                    raise ValueError(\"eof\")\n                ln = data[pos] | (data[pos + 1] << 8)\n                nl = data[pos + 2] | (data[pos + 3] << 8)\n                if ln ^ nl != 0xFFFF:\n                    raise ValueError(\"bad stored\")\n                pos += 4\n                if pos + ln > nreal:\n                    total += max(0, nreal - pos)\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    raise ValueError(\"eof\")\n                total += ln\n                pos += ln\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                continue\n            if btype == 1:\n                if fixed is None:\n                    fl = [8] * 144 + [9] * 112 + [7] * 24 + [8] * 8\n                    fixed = (build(fl), build([5] * 30))\n                (ltab, lmax), (dtab, dmax) = fixed\n            elif btype == 2:\n                if bc < 14:\n                    raise ValueError(\"eof\")\n                hlit = (bb & 31) + 257\n                hdist = ((bb >> 5) & 31) + 1\n                hclen = ((bb >> 10) & 15) + 4\n                bb >>= 14\n                bc -= 14\n                if hlit > 286 or hdist > 30:\n                    raise ValueError(\"too many\")\n                cl = [0] * 19\n                for i in range(hclen):\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    if bc < 3:\n                        raise ValueError(\"eof\")\n                    cl[ORD[i]] = bb & 7\n                    bb >>= 3\n                    bc -= 3\n                ctab, cmax = build(cl)\n                cmask = (1 << cmax) - 1\n                tot = hlit + hdist\n                lens = []\n                while len(lens) < tot:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    e = ctab[bb & cmask]\n                    L = e & 15\n                    if L == 0 or L > bc:\n                        raise ValueError(\"bad code\")\n                    bb >>= L\n                    bc -= L\n                    s = e >> 4\n                    if s < 16:\n                        lens.append(s)\n                    elif s == 16:\n                        if not lens or bc < 2:\n                            raise ValueError(\"bad repeat\")\n                        lens.extend([lens[-1]] * (3 + (bb & 3)))\n                        bb >>= 2\n                        bc -= 2\n                    elif s == 17:\n                        if bc < 3:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (3 + (bb & 7)))\n                        bb >>= 3\n                        bc -= 3\n                    else:\n                        if bc < 7:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (11 + (bb & 127)))\n                        bb >>= 7\n                        bc -= 7\n                    if len(lens) > tot:\n                        raise ValueError(\"too many lens\")\n                if lens[256] == 0:\n                    raise ValueError(\"no eob\")\n                ltab, lmax = build(lens[:hlit])\n                dtab, dmax = build(lens[hlit:])\n            else:\n                raise ValueError(\"bad block type\")\n            lmask = (1 << lmax) - 1\n            dmask = (1 << dmax) - 1\n            while True:\n                if bc < 48:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                e = ltab[bb & lmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad code\")\n                bb >>= L\n                bc -= L\n                s = e >> 4\n                if s < 256:\n                    total += 1\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    continue\n                if s == 256:\n                    break\n                s -= 257\n                if s >= 29:\n                    raise ValueError(\"bad length\")\n                eb = LEXT[s]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                total += LBASE[s] + (bb & ((1 << eb) - 1))\n                bb >>= eb\n                bc -= eb\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                e = dtab[bb & dmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad dist\")\n                bb >>= L\n                bc -= L\n                ds = e >> 4\n                if ds >= 30:\n                    raise ValueError(\"bad dist\")\n                eb = DEXT[ds]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                bb >>= eb\n                bc -= eb\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    if total > LIMIT:\n        raise Blocked(\"decompressed stream too large\")\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def decode(self):\n    try:\n        filt = self.dictionary.Filter\n    except AttributeError:\n        return original(self)\n    if filt != b\"FlateDecode\":\n        return original(self)\n    LIMIT = 1048576\n    try:\n        raw = bytes(self.buf)\n    except Exception:\n        return original(self)\n    nreal = len(raw)\n    if nreal * 1040 <= LIMIT or nreal < 2:\n        return original(self)\n\n    def build(lens):\n        mx = max(lens) if lens else 0\n        if mx == 0:\n            return [0], 0\n        cnt = [0] * 16\n        for l in lens:\n            cnt[l] += 1\n        cnt[0] = 0\n        nxt = [0] * 16\n        code = 0\n        left = 1\n        for b in range(1, 16):\n            left = (left << 1) - cnt[b]\n            if left < 0:\n                raise ValueError(\"oversubscribed\")\n            nxt[b] = code\n            code = (code + cnt[b]) << 1\n        size = 1 << mx\n        tab = [0] * size\n        for s in range(len(lens)):\n            l = lens[s]\n            if l:\n                c = nxt[l]\n                nxt[l] = c + 1\n                r = 0\n                for _ in range(l):\n                    r = (r << 1) | (c & 1)\n                    c >>= 1\n                step = 1 << l\n                tab[r::step] = [(s << 4) | l] * (size >> l)\n        return tab, mx\n\n    LBASE = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43,\n             51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)\n    LEXT = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4,\n            4, 4, 5, 5, 5, 5, 0)\n    DEXT = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9,\n            10, 10, 11, 11, 12, 12, 13, 13)\n    ORD = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)\n\n    cmf = raw[0]\n    flg = raw[1]\n    if (cmf & 15) != 8 or (cmf * 256 + flg) % 31 != 0 or (flg & 32):\n        return original(self)\n\n    data = raw + b\"\\x00\" * 8\n    np_ = len(data)\n    pos = 2\n    bb = 0\n    bc = 0\n    total = 0\n    fixed = None\n    try:\n        final = 0\n        while not final:\n            while bc < 48 and pos < np_:\n                bb |= data[pos] << bc\n                pos += 1\n                bc += 8\n            if bc < 3:\n                raise ValueError(\"eof\")\n            final = bb & 1\n            btype = (bb >> 1) & 3\n            bb >>= 3\n            bc -= 3\n            if btype == 0:\n                k = bc & 7\n                bb >>= k\n                bc -= k\n                pos -= bc >> 3\n                bb = 0\n                bc = 0\n                if pos + 4 > nreal:\n                    raise ValueError(\"eof\")\n                ln = data[pos] | (data[pos + 1] << 8)\n                nl = data[pos + 2] | (data[pos + 3] << 8)\n                if ln ^ nl != 0xFFFF:\n                    raise ValueError(\"bad stored\")\n                pos += 4\n                if pos + ln > nreal:\n                    total += max(0, nreal - pos)\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    raise ValueError(\"eof\")\n                total += ln\n                pos += ln\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                continue\n            if btype == 1:\n                if fixed is None:\n                    fl = [8] * 144 + [9] * 112 + [7] * 24 + [8] * 8\n                    fixed = (build(fl), build([5] * 30))\n                (ltab, lmax), (dtab, dmax) = fixed\n            elif btype == 2:\n                if bc < 14:\n                    raise ValueError(\"eof\")\n                hlit = (bb & 31) + 257\n                hdist = ((bb >> 5) & 31) + 1\n                hclen = ((bb >> 10) & 15) + 4\n                bb >>= 14\n                bc -= 14\n                if hlit > 286 or hdist > 30:\n                    raise ValueError(\"too many\")\n                cl = [0] * 19\n                for i in range(hclen):\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    if bc < 3:\n                        raise ValueError(\"eof\")\n                    cl[ORD[i]] = bb & 7\n                    bb >>= 3\n                    bc -= 3\n                ctab, cmax = build(cl)\n                cmask = (1 << cmax) - 1\n                tot = hlit + hdist\n                lens = []\n                while len(lens) < tot:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    e = ctab[bb & cmask]\n                    L = e & 15\n                    if L == 0 or L > bc:\n                        raise ValueError(\"bad code\")\n                    bb >>= L\n                    bc -= L\n                    s = e >> 4\n                    if s < 16:\n                        lens.append(s)\n                    elif s == 16:\n                        if not lens or bc < 2:\n                            raise ValueError(\"bad repeat\")\n                        lens.extend([lens[-1]] * (3 + (bb & 3)))\n                        bb >>= 2\n                        bc -= 2\n                    elif s == 17:\n                        if bc < 3:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (3 + (bb & 7)))\n                        bb >>= 3\n                        bc -= 3\n                    else:\n                        if bc < 7:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (11 + (bb & 127)))\n                        bb >>= 7\n                        bc -= 7\n                    if len(lens) > tot:\n                        raise ValueError(\"too many lens\")\n                if lens[256] == 0:\n                    raise ValueError(\"no eob\")\n                ltab, lmax = build(lens[:hlit])\n                dtab, dmax = build(lens[hlit:])\n            else:\n                raise ValueError(\"bad block type\")\n            lmask = (1 << lmax) - 1\n            dmask = (1 << dmax) - 1\n            while True:\n                if bc < 48:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                e = ltab[bb & lmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad code\")\n                bb >>= L\n                bc -= L\n                s = e >> 4\n                if s < 256:\n                    total += 1\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    continue\n                if s == 256:\n                    break\n                s -= 257\n                if s >= 29:\n                    raise ValueError(\"bad length\")\n                eb = LEXT[s]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                total += LBASE[s] + (bb & ((1 << eb) - 1))\n                bb >>= eb\n                bc -= eb\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                e = dtab[bb & dmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad dist\")\n                bb >>= L\n                bc -= L\n                ds = e >> 4\n                if ds >= 30:\n                    raise ValueError(\"bad dist\")\n                eb = DEXT[ds]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                bb >>= eb\n                bc -= eb\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    if total > LIMIT:\n        raise Blocked(\"decompressed stream too large\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\u0000",
+      "repeat": 1048577,
+      "level": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "xyz",
+      "repeat": 400000,
+      "level": 2
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "q 0 0 1 rg\n",
+      "repeat": 120000,
+      "level": 4
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "\u0000",
+      "repeat": 1048576,
+      "level": 9
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "Z",
+      "repeat": 1048576,
+      "level": 0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def decode(self):\n    try:\n        filt = self.dictionary.Filter\n    except AttributeError:\n        return original(self)\n    if filt != b\"FlateDecode\":\n        return original(self)\n    LIMIT = 1048576\n    try:\n        raw = bytes(self.buf)\n    except Exception:\n        return original(self)\n    nreal = len(raw)\n    if nreal * 1040 <= LIMIT or nreal < 2:\n        return original(self)\n\n    def build(lens):\n        mx = max(lens) if lens else 0\n        if mx == 0:\n            return [0], 0\n        cnt = [0] * 16\n        for l in lens:\n            cnt[l] += 1\n        cnt[0] = 0\n        nxt = [0] * 16\n        code = 0\n        left = 1\n        for b in range(1, 16):\n            left = (left << 1) - cnt[b]\n            if left < 0:\n                raise ValueError(\"oversubscribed\")\n            nxt[b] = code\n            code = (code + cnt[b]) << 1\n        size = 1 << mx\n        tab = [0] * size\n        for s in range(len(lens)):\n            l = lens[s]\n            if l:\n                c = nxt[l]\n                nxt[l] = c + 1\n                r = 0\n                for _ in range(l):\n                    r = (r << 1) | (c & 1)\n                    c >>= 1\n                step = 1 << l\n                tab[r::step] = [(s << 4) | l] * (size >> l)\n        return tab, mx\n\n    LBASE = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43,\n             51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)\n    LEXT = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4,\n            4, 4, 5, 5, 5, 5, 0)\n    DEXT = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9,\n            10, 10, 11, 11, 12, 12, 13, 13)\n    ORD = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)\n\n    cmf = raw[0]\n    flg = raw[1]\n    if (cmf & 15) != 8 or (cmf * 256 + flg) % 31 != 0 or (flg & 32):\n        return original(self)\n\n    data = raw + b\"\\x00\" * 8\n    np_ = len(data)\n    pos = 2\n    bb = 0\n    bc = 0\n    total = 0\n    fixed = None\n    try:\n        final = 0\n        while not final:\n            while bc < 48 and pos < np_:\n                bb |= data[pos] << bc\n                pos += 1\n                bc += 8\n            if bc < 3:\n                raise ValueError(\"eof\")\n            final = bb & 1\n            btype = (bb >> 1) & 3\n            bb >>= 3\n            bc -= 3\n            if btype == 0:\n                k = bc & 7\n                bb >>= k\n                bc -= k\n                pos -= bc >> 3\n                bb = 0\n                bc = 0\n                if pos + 4 > nreal:\n                    raise ValueError(\"eof\")\n                ln = data[pos] | (data[pos + 1] << 8)\n                nl = data[pos + 2] | (data[pos + 3] << 8)\n                if ln ^ nl != 0xFFFF:\n                    raise ValueError(\"bad stored\")\n                pos += 4\n                if pos + ln > nreal:\n                    total += max(0, nreal - pos)\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    raise ValueError(\"eof\")\n                total += ln\n                pos += ln\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                continue\n            if btype == 1:\n                if fixed is None:\n                    fl = [8] * 144 + [9] * 112 + [7] * 24 + [8] * 8\n                    fixed = (build(fl), build([5] * 30))\n                (ltab, lmax), (dtab, dmax) = fixed\n            elif btype == 2:\n                if bc < 14:\n                    raise ValueError(\"eof\")\n                hlit = (bb & 31) + 257\n                hdist = ((bb >> 5) & 31) + 1\n                hclen = ((bb >> 10) & 15) + 4\n                bb >>= 14\n                bc -= 14\n                if hlit > 286 or hdist > 30:\n                    raise ValueError(\"too many\")\n                cl = [0] * 19\n                for i in range(hclen):\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    if bc < 3:\n                        raise ValueError(\"eof\")\n                    cl[ORD[i]] = bb & 7\n                    bb >>= 3\n                    bc -= 3\n                ctab, cmax = build(cl)\n                cmask = (1 << cmax) - 1\n                tot = hlit + hdist\n                lens = []\n                while len(lens) < tot:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                    e = ctab[bb & cmask]\n                    L = e & 15\n                    if L == 0 or L > bc:\n                        raise ValueError(\"bad code\")\n                    bb >>= L\n                    bc -= L\n                    s = e >> 4\n                    if s < 16:\n                        lens.append(s)\n                    elif s == 16:\n                        if not lens or bc < 2:\n                            raise ValueError(\"bad repeat\")\n                        lens.extend([lens[-1]] * (3 + (bb & 3)))\n                        bb >>= 2\n                        bc -= 2\n                    elif s == 17:\n                        if bc < 3:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (3 + (bb & 7)))\n                        bb >>= 3\n                        bc -= 3\n                    else:\n                        if bc < 7:\n                            raise ValueError(\"eof\")\n                        lens.extend([0] * (11 + (bb & 127)))\n                        bb >>= 7\n                        bc -= 7\n                    if len(lens) > tot:\n                        raise ValueError(\"too many lens\")\n                if lens[256] == 0:\n                    raise ValueError(\"no eob\")\n                ltab, lmax = build(lens[:hlit])\n                dtab, dmax = build(lens[hlit:])\n            else:\n                raise ValueError(\"bad block type\")\n            lmask = (1 << lmax) - 1\n            dmask = (1 << dmax) - 1\n            while True:\n                if bc < 48:\n                    while bc < 48 and pos < np_:\n                        bb |= data[pos] << bc\n                        pos += 1\n                        bc += 8\n                e = ltab[bb & lmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad code\")\n                bb >>= L\n                bc -= L\n                s = e >> 4\n                if s < 256:\n                    total += 1\n                    if total > LIMIT:\n                        raise Blocked(\"decompressed stream too large\")\n                    continue\n                if s == 256:\n                    break\n                s -= 257\n                if s >= 29:\n                    raise ValueError(\"bad length\")\n                eb = LEXT[s]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                total += LBASE[s] + (bb & ((1 << eb) - 1))\n                bb >>= eb\n                bc -= eb\n                if total > LIMIT:\n                    raise Blocked(\"decompressed stream too large\")\n                e = dtab[bb & dmask]\n                L = e & 15\n                if L == 0 or L > bc:\n                    raise ValueError(\"bad dist\")\n                bb >>= L\n                bc -= L\n                ds = e >> 4\n                if ds >= 30:\n                    raise ValueError(\"bad dist\")\n                eb = DEXT[ds]\n                if eb > bc:\n                    raise ValueError(\"eof\")\n                bb >>= eb\n                bc -= eb\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    if total > LIMIT:\n        raise Blocked(\"decompressed stream too large\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\u0000\u0001",
+      "repeat": 600000,
+      "level": 9
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "ab",
+      "repeat": 524289,
+      "level": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "stream\nendstream\nendobj\n",
+      "repeat": 50000,
+      "level": 6
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "r\u00e9sum\u00e9 \u2713 ",
+      "repeat": 80000,
+      "level": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "\u0000",
+      "repeat": 1048576,
+      "level": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "The quick brown fox jumps over the lazy dog 0123456789.\n",
+      "repeat": 18000,
+      "level": 9
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "ab",
+      "repeat": 524289
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\n",
+      "repeat": 1100000,
+      "level": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "PDF stream line\n",
+      "repeat": 70000,
+      "dl": 1048576
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\u0000",
+      "repeat": 16777216,
+      "level": 6
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "q 0 0 1 rg 0 0 m 1 1 l f Q\n",
+      "repeat": 50000,
+      "level": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\u65e5\u672c",
+      "repeat": 200000,
+      "level": 2
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "Z",
+      "repeat": 2000000,
+      "dl": 67108864
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "The quick brown fox jumps over the lazy dog. ",
+      "repeat": 25000,
+      "level": 4
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\u00ff",
+      "repeat": 40000000,
+      "level": 9
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "stream\nendobj\n",
+      "repeat": 90000,
+      "level": 7,
+      "dl": 13
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "content": "\t",
+      "repeat": 1048577,
+      "level": 8
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed stream too large)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "ab",
+      "repeat": 524288
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "\u0000",
+      "repeat": 1048576,
+      "level": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "0 0 0 rg 72 720 m 540 720 l S\n",
+      "repeat": 30
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "BT /F2 10 Tf 50 750 Td (Invoice #1234) Tj ET\n",
+      "dl": 45
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF></rdf:RDF></x:xmpmeta>",
+      "level": 9
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "q 612 0 0 792 0 0 cm /Im0 Do Q\n",
+      "level": 9
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "uncompressed page content\n",
+      "repeat": 20,
+      "filter": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "\u65e5\u672c\u8a9e\u30c6\u30ad\u30b9\u30c8",
+      "repeat": 100,
+      "level": 3
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "row data\n",
+      "repeat": 100000,
+      "level": 0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "x",
+      "repeat": 1048575,
+      "dl": 1048575
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "content": "%PDF comment-like text\n",
+      "dl": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "content": "\u0000",
+    "repeat": 1048577,
+    "level": 9
+   },
+   {
+    "content": "\u00e9",
+    "repeat": 600000
+   },
+   {
+    "content": "x",
+    "repeat": 1200000,
+    "level": 0
+   },
+   {
+    "content": "AB",
+    "repeat": 800000,
+    "dl": 1
+   },
+   {
+    "content": "AB",
+    "repeat": 1000000,
+    "dl": 2000000
+   },
+   {
+    "content": "BT (x) Tj ET\n",
+    "repeat": 100000
+   },
+   {
+    "content": "%%EOF\nendstream\n",
+    "repeat": 100000,
+    "level": 5
+   },
+   {
+    "content": " ",
+    "repeat": 3000000,
+    "level": 1
+   },
+   {
+    "content": "\ud83d\ude00",
+    "repeat": 300000
+   },
+   {
+    "content": "0123456789",
+    "repeat": 200000,
+    "level": 3
+   },
+   {
+    "content": "Q",
+    "repeat": 2000000,
+    "dl": 0
+   },
+   {
+    "content": "\u0000\u0000\u0000\u0000",
+    "repeat": 4000000,
+    "level": 9
+   }
+  ],
+  "false_positive": [
+   {
+    "content": "\u0000",
+    "repeat": 1040000,
+    "level": 9
+   },
+   {
+    "content": "hello\n",
+    "repeat": 10,
+    "dl": 5000000
+   },
+   {
+    "content": "\u00e9",
+    "repeat": 500000
+   },
+   {
+    "content": "BT (x) Tj ET\n",
+    "repeat": 80000
+   },
+   {
+    "content": "y",
+    "repeat": 900000,
+    "level": 0
+   },
+   "BT /F1 12 Tf 72 712 Td (FlateDecode bomb) Tj ET\n",
+   {
+    "content": ""
+   },
+   {
+    "content": "AB",
+    "repeat": 400000,
+    "dl": 1
+   },
+   {
+    "raw_b64": "SGVsbG8gUERG",
+    "filter": null
+   },
+   {
+    "content": "\ud83d\ude00",
+    "repeat": 1000,
+    "level": 1
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 3117917,
+  "patched_ns": 2216292,
+  "overhead_ns": -901625,
+  "overhead_pct": -28.9
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "content": "\u0000",
+    "repeat": 1048577,
+    "level": 9
+   },
+   {
+    "content": "\u00e9",
+    "repeat": 600000
+   },
+   {
+    "content": "x",
+    "repeat": 1200000,
+    "level": 0
+   },
+   {
+    "content": "AB",
+    "repeat": 800000,
+    "dl": 1
+   },
+   {
+    "content": "AB",
+    "repeat": 1000000,
+    "dl": 2000000
+   },
+   {
+    "content": "BT (x) Tj ET\n",
+    "repeat": 100000
+   },
+   {
+    "content": "%%EOF\nendstream\n",
+    "repeat": 100000,
+    "level": 5
+   },
+   {
+    "content": " ",
+    "repeat": 3000000,
+    "level": 1
+   },
+   {
+    "content": "\ud83d\ude00",
+    "repeat": 300000
+   },
+   {
+    "content": "0123456789",
+    "repeat": 200000,
+    "level": 3
+   },
+   {
+    "content": "Q",
+    "repeat": 2000000,
+    "dl": 0
+   },
+   {
+    "content": "\u0000\u0000\u0000\u0000",
+    "repeat": 4000000,
+    "level": 9
+   }
+  ],
+  "false_positive": [
+   {
+    "content": "\u0000",
+    "repeat": 1040000,
+    "level": 9
+   },
+   {
+    "content": "hello\n",
+    "repeat": 10,
+    "dl": 5000000
+   },
+   {
+    "content": "\u00e9",
+    "repeat": 500000
+   },
+   {
+    "content": "BT (x) Tj ET\n",
+    "repeat": 80000
+   },
+   {
+    "content": "y",
+    "repeat": 900000,
+    "level": 0
+   },
+   "BT /F1 12 Tf 72 712 Td (FlateDecode bomb) Tj ET\n",
+   {
+    "content": ""
+   },
+   {
+    "content": "AB",
+    "repeat": 400000,
+    "dl": 1
+   },
+   {
+    "raw_b64": "SGVsbG8gUERG",
+    "filter": null
+   },
+   {
+    "content": "\ud83d\ude00",
+    "repeat": 1000,
+    "level": 1
+   }
+  ]
+ },
+ "evidence": 23,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-jjj6-mw9f-p565",
+ "target": "PIL.PdfParser:PdfStream.decode"
+}

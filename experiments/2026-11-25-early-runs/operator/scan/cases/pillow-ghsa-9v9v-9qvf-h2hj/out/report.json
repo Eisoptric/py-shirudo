@@ -1,0 +1,888 @@
+{
+ "accepted": true,
+ "patch": "def load(self, dpi=None):\n    if dpi is not None:\n        vals = dpi if isinstance(dpi, tuple) else (dpi,)\n        for v in vals:\n            try:\n                neg = v < 0\n            except Exception:\n                neg = False\n            if neg:\n                raise Blocked(\"negative dpi\")\n        if self._inch is not None and not isinstance(dpi, tuple):\n            try:\n                x0, y0, x1, y1 = self.info[\"wmf_bbox\"]\n                w = int((x1 - x0) * dpi // self._inch)\n                h = int((y1 - y0) * dpi // self._inch)\n                big = w * h > 2 * 89478485\n            except Exception:\n                big = False\n            if big:\n                raise Blocked(\"image too large for dpi\")\n    return original(self, dpi=dpi)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def load(self, dpi=None):\n    limit = 2 * 89478485\n    try:\n        if dpi is not None and self._inch is not None:\n            vals = dpi if isinstance(dpi, tuple) else (dpi,)\n            for v in vals:\n                if v < 0:\n                    raise Blocked(\"negative dpi\")\n            x0, y0, x1, y1 = self.info[\"wmf_bbox\"]\n            w = (x1 - x0) * dpi // self._inch\n            h = (y1 - y0) * dpi // self._inch\n        else:\n            w, h = self.size\n        w = int(w)\n        h = int(h)\n    except Blocked:\n        raise\n    except Exception:\n        return original(self, dpi=dpi)\n    if w < 0 or h < 0:\n        raise Blocked(\"negative image size\")\n    if w > 65535 or h > 65535:\n        raise Blocked(\"image dimension exceeds 16-bit range\")\n    if w * h > limit:\n        raise Blocked(\"image too large\")\n    return original(self, dpi=dpi)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 3,
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       70000,
+       1
+      ],
+      "frame": [
+       0,
+       0,
+       100,
+       100
+      ],
+      "dpi": null
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def load(self, dpi=None):\n    if dpi is not None:\n        vals = dpi if isinstance(dpi, tuple) else (dpi,)\n        for v in vals:\n            try:\n                neg = v < 0\n            except Exception:\n                neg = False\n            if neg:\n                raise Blocked(\"negative dpi\")\n        if self._inch is not None and not isinstance(dpi, tuple):\n            try:\n                x0, y0, x1, y1 = self.info[\"wmf_bbox\"]\n                w = int((x1 - x0) * dpi // self._inch)\n                h = int((y1 - y0) * dpi // self._inch)\n                big = w * h > 2 * 89478485\n            except Exception:\n                big = False\n            if big:\n                raise Blocked(\"image too large for dpi\")\n    return original(self, dpi=dpi)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       640,
+       480
+      ],
+      "frame": [
+       0,
+       0,
+       16933,
+       12700
+      ],
+      "dpi": -72
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       100,
+       100,
+       900,
+       700
+      ],
+      "frame": [
+       0,
+       0,
+       21167,
+       15875
+      ],
+      "dpi": -0.5
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       70000,
+       1
+      ],
+      "frame": [
+       0,
+       0,
+       100,
+       100
+      ],
+      "dpi": -1
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       100,
+       100
+      ],
+      "frame": [
+       0,
+       0,
+       2540,
+       2540
+      ],
+      "dpi": -1000000000
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def load(self, dpi=None):\n    if dpi is not None:\n        vals = dpi if isinstance(dpi, tuple) else (dpi,)\n        for v in vals:\n            try:\n                neg = v < 0\n            except Exception:\n                neg = False\n            if neg:\n                raise Blocked(\"negative dpi\")\n        if self._inch is not None and not isinstance(dpi, tuple):\n            try:\n                x0, y0, x1, y1 = self.info[\"wmf_bbox\"]\n                w = int((x1 - x0) * dpi // self._inch)\n                h = int((y1 - y0) * dpi // self._inch)\n                big = w * h > 2 * 89478485\n            except Exception:\n                big = False\n            if big:\n                raise Blocked(\"image too large for dpi\")\n    return original(self, dpi=dpi)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       -100,
+       10
+      ],
+      "frame": [
+       0,
+       0,
+       100,
+       100
+      ],
+      "dpi": null
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       50,
+       100,
+       0
+      ],
+      "frame": [
+       0,
+       0,
+       100,
+       100
+      ],
+      "dpi": null
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       -1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": null
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       -1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": 72
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       1000,
+       0,
+       0,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": 1000000
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": 19265
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       32767,
+       1
+      ],
+      "inch": 72,
+      "dpi": 6000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1000,
+       1000
+      ],
+      "inch": 1,
+      "dpi": 200
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       -32768,
+       -32768,
+       32767,
+       32767
+      ],
+      "inch": 1440,
+      "dpi": 3000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": -1e-09
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       -500,
+       -500,
+       500,
+       500
+      ],
+      "inch": 1000,
+      "dpi": -96
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1440,
+       720
+      ],
+      "inch": 1440,
+      "dpi": -2147483648
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": 10000000.0,
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": -0.01,
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       2540,
+       2540
+      ],
+      "inch": 2540,
+      "dpi": 25000.75
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       30000,
+       10
+      ],
+      "inch": 72,
+      "dpi": 3000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       96,
+       96
+      ],
+      "inch": 96,
+      "dpi": 500000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1440,
+       1440
+      ],
+      "inch": 1440,
+      "dpi": 96.0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": 72,
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       30000,
+       10
+      ],
+      "inch": 72,
+      "dpi": 300
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       -720,
+       -360,
+       720,
+       360
+      ],
+      "inch": 1440,
+      "dpi": 150
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": 11000
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1440,
+       1440
+      ],
+      "inch": 1440,
+      "dpi": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       800,
+       600
+      ],
+      "frame": [
+       0,
+       0,
+       21167,
+       15875
+      ],
+      "dpi": 300
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "emf",
+      "bbox": [
+       0,
+       0,
+       1024,
+       768
+      ],
+      "frame": [
+       0,
+       0,
+       27093,
+       20320
+      ],
+      "dpi": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       10200,
+       13200
+      ],
+      "inch": 1200,
+      "dpi": 200
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       50,
+       50,
+       1490,
+       1130
+      ],
+      "inch": 1440,
+      "dpi": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "wmf",
+      "bbox": [
+       0,
+       0,
+       1000,
+       1000
+      ],
+      "inch": 1440,
+      "dpi": 2400
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 20000
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 50000.5
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": -1
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": -0.5
+   },
+   100000,
+   -300,
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 65535,
+    "dpi": 1000000000.0
+   }
+  ],
+  "false_positive": [
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 0
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 13000
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1440,
+     1440
+    ],
+    "inch": 1440,
+    "dpi": 150.5
+   },
+   300,
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     2880,
+     2880
+    ],
+    "inch": 1440,
+    "dpi": 1200
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 9792,
+  "patched_ns": 10021,
+  "overhead_ns": 229,
+  "overhead_pct": 2.3
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 20000
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 50000.5
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": -1
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": -0.5
+   },
+   100000,
+   -300,
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 65535,
+    "dpi": 1000000000.0
+   }
+  ],
+  "false_positive": [
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 0
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1000,
+     1000
+    ],
+    "inch": 1440,
+    "dpi": 13000
+   },
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     1440,
+     1440
+    ],
+    "inch": 1440,
+    "dpi": 150.5
+   },
+   300,
+   {
+    "kind": "wmf",
+    "bbox": [
+     0,
+     0,
+     2880,
+     2880
+    ],
+    "inch": 1440,
+    "dpi": 1200
+   }
+  ]
+ },
+ "evidence": 16,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-9v9v-9qvf-h2hj",
+ "target": "PIL.WmfImagePlugin:WmfStubImageFile.load"
+}

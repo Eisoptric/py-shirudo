@@ -1,0 +1,1296 @@
+{
+ "accepted": true,
+ "patch": "def load(self, fp):\n    start = fp.tell()\n    try:\n        fp.seek(0, 2)\n        file_size = fp.tell()\n        fp.seek(start)\n        big = self._bigtiff\n        head = fp.read(8 if big else 2)\n        over = False\n        if len(head) == (8 if big else 2):\n            (tag_count,) = self._unpack(\"Q\" if big else \"H\", head)\n            esize = 20 if big else 12\n            inline = 8 if big else 4\n            dispatch = self._load_dispatch\n            total = 0\n            for i in range(tag_count):\n                ent = fp.read(esize)\n                if len(ent) != esize:\n                    break\n                tag, typ, count, data = self._unpack(\"HHQ8s\" if big else \"HHL4s\", ent)\n                d = dispatch.get(typ)\n                if d is None:\n                    continue\n                size = count * d[0]\n                if size > inline:\n                    (offset,) = self._unpack(\"Q\" if big else \"L\", data)\n                    if offset >= 2**63:\n                        continue\n                    total += size\n                    if total > file_size:\n                        over = True\n                        break\n    finally:\n        fp.seek(start)\n    if over:\n        raise Blocked(\"IFD tag data larger than stream\")\n    return original(self, fp)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def load(self, fp):\n    start = fp.tell()\n    try:\n        fp.seek(0, 2)\n        file_size = fp.tell()\n        fp.seek(start)\n        big = self._bigtiff\n        head = fp.read(8 if big else 2)\n        over = False\n        if len(head) == (8 if big else 2):\n            (tag_count,) = self._unpack(\"Q\" if big else \"H\", head)\n            esize = 20 if big else 12\n            inline = 8 if big else 4\n            dispatch = self._load_dispatch\n            total = 0\n            for i in range(tag_count):\n                ent = fp.read(esize)\n                if len(ent) != esize:\n                    break\n                tag, typ, count, data = self._unpack(\"HHQ8s\" if big else \"HHL4s\", ent)\n                d = dispatch.get(typ)\n                if d is None:\n                    continue\n                size = count * d[0]\n                if size > inline:\n                    (offset,) = self._unpack(\"Q\" if big else \"L\", data)\n                    if offset >= 2**63:\n                        continue\n                    total += size\n                    if total > file_size:\n                        over = True\n                        break\n    finally:\n        fp.seek(start)\n    if over:\n        raise Blocked(\"IFD tag data larger than stream\")\n    return original(self, fp)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 50000,
+        "type": 7,
+        "count": 300,
+        "offset": 8
+       },
+       {
+        "tag": 50000,
+        "type": 7,
+        "count": 300,
+        "offset": 8
+       }
+      ],
+      "pad": 300
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 270,
+        "type": 2,
+        "count": 12,
+        "data": "48656c6c6f20576f726c6400"
+       },
+       {
+        "tag": 50000,
+        "type": 7,
+        "count": 100000,
+        "offset": 8
+       }
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "endian": "MM",
+      "entries": [
+       {
+        "tag": 40001,
+        "type": 3,
+        "count": 200,
+        "offset": 8
+       },
+       {
+        "tag": 40001,
+        "type": 3,
+        "count": 200,
+        "offset": 20
+       },
+       {
+        "tag": 40001,
+        "type": 3,
+        "count": 200,
+        "offset": 40
+       }
+      ],
+      "pad": 500
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 305,
+        "type": 2,
+        "count": 10,
+        "data": "50696c6c6f7720313000"
+       },
+       {
+        "tag": 50010,
+        "type": 1,
+        "count": 1099511627776,
+        "offset": 16
+       }
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def load(self, fp):\n    start = fp.tell()\n    try:\n        fp.seek(0, 2)\n        file_size = fp.tell()\n        fp.seek(start)\n        big = self._bigtiff\n        head = fp.read(8 if big else 2)\n        over = False\n        if len(head) == (8 if big else 2):\n            (tag_count,) = self._unpack(\"Q\" if big else \"H\", head)\n            esize = 20 if big else 12\n            inline = 8 if big else 4\n            dispatch = self._load_dispatch\n            total = 0\n            for i in range(tag_count):\n                ent = fp.read(esize)\n                if len(ent) != esize:\n                    break\n                tag, typ, count, data = self._unpack(\"HHQ8s\" if big else \"HHL4s\", ent)\n                d = dispatch.get(typ)\n                if d is None:\n                    continue\n                size = count * d[0]\n                if size > inline:\n                    (offset,) = self._unpack(\"Q\" if big else \"L\", data)\n                    if offset >= 2**63:\n                        continue\n                    total += size\n                    if total > file_size:\n                        over = True\n                        break\n    finally:\n        fp.seek(start)\n    if over:\n        raise Blocked(\"IFD tag data larger than stream\")\n    return original(self, fp)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 900,
+        "type": 1,
+        "count": 100,
+        "offset": 9223372036854775808
+       },
+       {
+        "tag": 1000,
+        "type": 1,
+        "count": 300,
+        "offset": 16,
+        "repeat": 4
+       }
+      ],
+      "pad": 700
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (OverflowError)",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 1000,
+        "type": 1,
+        "count": 300,
+        "offset": 16,
+        "repeat": 4
+       },
+       {
+        "tag": 2000,
+        "type": 1,
+        "count": 100,
+        "offset": 18446744073709551615
+       }
+      ],
+      "pad": 700
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (OverflowError)",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 1000,
+        "type": 16,
+        "count": 40,
+        "offset": 8,
+        "repeat": 4
+       }
+      ],
+      "pad": 500
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 50000,
+        "type": 1,
+        "count": 50,
+        "offset": 0
+       },
+       {
+        "tag": 50001,
+        "type": 1,
+        "count": 50,
+        "offset": 50
+       }
+      ],
+      "pad": 62
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 37500,
+        "type": 7,
+        "count": 100,
+        "offset": 0
+       }
+      ],
+      "pad": 48
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 8,
+    "stopped": 8,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 1100,
+        "type": 4,
+        "count": 150,
+        "offset": 8,
+        "repeat": 20
+       }
+      ],
+      "pad": 600
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "endian": "MM",
+      "entries": [
+       {
+        "tag": 4000,
+        "type": 6,
+        "count": 700,
+        "offset": 100,
+        "repeat": 15
+       }
+      ],
+      "pad": 700
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 3000,
+        "type": 4,
+        "count": 200,
+        "offset": 16,
+        "repeat": 10
+       }
+      ],
+      "pad": 700
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 41000,
+        "type": 1,
+        "count": 300,
+        "offset": 8
+       },
+       {
+        "tag": 41001,
+        "type": 1,
+        "count": 300,
+        "offset": 120
+       }
+      ],
+      "pad": 400
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "49492a00080000000300e80307002800000000000000e90307002800000000000000ea030700280000000000000000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "49492a0040000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020011270100003c00000004000000122701003c0000000400000000000000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 65530,
+        "type": 4,
+        "count": 100,
+        "offset": 8,
+        "repeat": 12
+       }
+      ],
+      "pad": 400
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 10000,
+        "type": 1,
+        "count": 40,
+        "offset": 8,
+        "repeat": 300
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "endian": "MM",
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 20000,
+        "type": 13,
+        "count": 200,
+        "offset": 16,
+        "repeat": 6
+       }
+      ],
+      "pad": 800
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (error)",
+     "patched": "raised (error)",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "entries": [
+       {
+        "tag": 30000,
+        "type": 4,
+        "count": 30,
+        "offset": 10,
+        "repeat": 20
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (IFD tag data larger than stream)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 271,
+        "type": 2,
+        "count": 6,
+        "data": "43616e6f6e00"
+       },
+       {
+        "tag": 272,
+        "type": 2,
+        "count": 13,
+        "data": "43616e6f6e20454f5320523500"
+       },
+       {
+        "tag": 306,
+        "type": 2,
+        "count": 20,
+        "data": "323032343a30313a31352031303a33303a303000"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "endian": "MM",
+      "entries": [
+       {
+        "tag": 273,
+        "type": 3,
+        "count": 4,
+        "data": "0100020003000400"
+       },
+       {
+        "tag": 279,
+        "type": 3,
+        "count": 4,
+        "data": "0010001000100010"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 1,
+        "type": 2,
+        "count": 2,
+        "value": "4e000000"
+       },
+       {
+        "tag": 2,
+        "type": 5,
+        "count": 3,
+        "data": "250000000100000014000000010000000000000001000000"
+       },
+       {
+        "tag": 3,
+        "type": 2,
+        "count": 2,
+        "value": "45000000"
+       },
+       {
+        "tag": 4,
+        "type": 5,
+        "count": 3,
+        "data": "7a0000000100000005000000010000000000000001000000"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "bigtiff": true,
+      "entries": [
+       {
+        "tag": 324,
+        "type": 4,
+        "count": 4,
+        "data": "00100000002000000030000000400000"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 34675,
+        "type": 7,
+        "count": 200,
+        "offset": 0
+       }
+      ],
+      "pad": 200
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 50000,
+        "type": 1,
+        "count": 100,
+        "offset": 30
+       },
+       {
+        "tag": 50001,
+        "type": 7,
+        "count": 100,
+        "offset": 130
+       }
+      ],
+      "pad": 220
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 282,
+        "type": 5,
+        "count": 1,
+        "data": "2c01000001000000"
+       },
+       {
+        "tag": 283,
+        "type": 5,
+        "count": 1,
+        "data": "2c01000001000000"
+       },
+       {
+        "tag": 296,
+        "type": 3,
+        "count": 1,
+        "value": "0200"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "49492a000800000003000001030001000000400000000101030001000000400000000201030003000000320000000000000008000800080000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 700,
+        "type": 1,
+        "count": 48,
+        "data": "3c3f787061636b657420626567696e3d22efbbbf222069643d2257354d304d7043656869487a7265537a4e54637a6b"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "endian": "MM",
+      "entries": [
+       {
+        "tag": 274,
+        "type": 3,
+        "count": 1,
+        "value": "0006"
+       },
+       {
+        "tag": 34665,
+        "type": 13,
+        "count": 1,
+        "value": "0000001a"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "entries": [
+       {
+        "tag": 37380,
+        "type": 10,
+        "count": 1,
+        "data": "fdffffff03000000"
+       },
+       {
+        "tag": 37386,
+        "type": 5,
+        "count": 1,
+        "data": "3200000001000000"
+       },
+       {
+        "tag": 41486,
+        "type": 11,
+        "count": 2,
+        "data": "0000803f00000040"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 3,
+      "count": 300,
+      "offset": 8,
+      "repeat": 10
+     }
+    ],
+    "pad": 600
+   },
+   {
+    "entries": [
+     {
+      "tag": 37500,
+      "type": 7,
+      "count": 1000,
+      "offset": 10
+     },
+     {
+      "tag": 37510,
+      "type": 7,
+      "count": 1000,
+      "offset": 10
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 5000,
+      "type": 5,
+      "count": 100,
+      "offset": 20,
+      "repeat": 8
+     }
+    ],
+    "pad": 900
+   },
+   {
+    "entries": [
+     {
+      "tag": 60000,
+      "type": 12,
+      "count": 120,
+      "offset": 0,
+      "repeat": 5
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "entries": [
+     {
+      "tag": 700,
+      "type": 2,
+      "count": 500,
+      "offset": 50,
+      "repeat": 6
+     }
+    ],
+    "pad": 600
+   },
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 1,
+      "count": 600,
+      "offset": 8
+     },
+     {
+      "tag": 1001,
+      "type": 1,
+      "count": 600,
+      "offset": 40
+     },
+     {
+      "tag": 1002,
+      "type": 1,
+      "count": 600,
+      "offset": 80
+     },
+     {
+      "tag": 1003,
+      "type": 1,
+      "count": 600,
+      "offset": 120
+     }
+    ],
+    "pad": 800
+   },
+   {
+    "entries": [
+     {
+      "tag": 2000,
+      "type": 11,
+      "count": 200,
+      "offset": 8,
+      "repeat": 3
+     },
+     {
+      "tag": 3000,
+      "type": 8,
+      "count": 400,
+      "offset": 8,
+      "repeat": 3
+     }
+    ],
+    "pad": 800
+   },
+   {
+    "entries": [
+     {
+      "tag": 100,
+      "type": 7,
+      "count": 200,
+      "data": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+     },
+     {
+      "tag": 200,
+      "type": 7,
+      "count": 200,
+      "offset": 86,
+      "repeat": 5
+     }
+    ]
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 65534,
+      "type": 9,
+      "count": 250,
+      "offset": 8,
+      "repeat": 4
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "bigtiff": true,
+    "entries": [
+     {
+      "tag": 40000,
+      "type": 10,
+      "count": 80,
+      "offset": 24,
+      "repeat": 4
+     }
+    ],
+    "tail": "",
+    "pad": 700
+   }
+  ],
+  "false_positive": [
+   {
+    "entries": [
+     {
+      "tag": 37500,
+      "type": 7,
+      "count": 226,
+      "offset": 0
+     }
+    ],
+    "pad": 200
+   },
+   {
+    "entries": [
+     {
+      "tag": 700,
+      "type": 1,
+      "count": 32,
+      "data": "3c783a786d706d65746120786d6c6e733a783d2261646f62653a6e733a6d6574"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 1,
+      "count": 100,
+      "offset": 8
+     },
+     {
+      "tag": 1001,
+      "type": 1,
+      "count": 100,
+      "offset": 50
+     }
+    ],
+    "pad": 400
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 34675,
+      "type": 7,
+      "count": 64,
+      "data": "000000406170706c021000006d6e74725247422058595a2007e30001000100000000000000000000000000000000000000000000000000000000000000000000"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 273,
+      "type": 4,
+      "count": 4,
+      "data": "00010000000200000003000000040000"
+     },
+     {
+      "tag": 279,
+      "type": 4,
+      "count": 4,
+      "data": "00010000000100000001000000010000"
+     }
+    ]
+   },
+   {
+    "bigtiff": true,
+    "entries": [
+     {
+      "tag": 322,
+      "type": 4,
+      "count": 2,
+      "value": "1000000010000000"
+     },
+     {
+      "tag": 270,
+      "type": 2,
+      "count": 16,
+      "data": "426967544946462074657374000000ff"
+     }
+    ]
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 2,
+      "type": 5,
+      "count": 3,
+      "data": "000000250000000100000014000000010000000000000001"
+     }
+    ]
+   },
+   "4d4d002a00000008000101000003000000010040000000000000",
+   {
+    "entries": [
+     {
+      "tag": 315,
+      "type": 2,
+      "count": 8,
+      "data": "416c69636500ffff"
+     },
+     {
+      "tag": 33432,
+      "type": 2,
+      "count": 10,
+      "data": "28632920323032360000"
+     },
+     {
+      "tag": 305,
+      "type": 2,
+      "count": 8,
+      "data": "47494d5020320000"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 50000,
+      "type": 1,
+      "count": 8,
+      "offset": 40
+     },
+     {
+      "tag": 50001,
+      "type": 7,
+      "count": 8,
+      "offset": 40
+     }
+    ],
+    "pad": 100
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 7995,
+  "patched_ns": 9521,
+  "overhead_ns": 1526,
+  "overhead_pct": 19.1
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 3,
+      "count": 300,
+      "offset": 8,
+      "repeat": 10
+     }
+    ],
+    "pad": 600
+   },
+   {
+    "entries": [
+     {
+      "tag": 37500,
+      "type": 7,
+      "count": 1000,
+      "offset": 10
+     },
+     {
+      "tag": 37510,
+      "type": 7,
+      "count": 1000,
+      "offset": 10
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 5000,
+      "type": 5,
+      "count": 100,
+      "offset": 20,
+      "repeat": 8
+     }
+    ],
+    "pad": 900
+   },
+   {
+    "entries": [
+     {
+      "tag": 60000,
+      "type": 12,
+      "count": 120,
+      "offset": 0,
+      "repeat": 5
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "entries": [
+     {
+      "tag": 700,
+      "type": 2,
+      "count": 500,
+      "offset": 50,
+      "repeat": 6
+     }
+    ],
+    "pad": 600
+   },
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 1,
+      "count": 600,
+      "offset": 8
+     },
+     {
+      "tag": 1001,
+      "type": 1,
+      "count": 600,
+      "offset": 40
+     },
+     {
+      "tag": 1002,
+      "type": 1,
+      "count": 600,
+      "offset": 80
+     },
+     {
+      "tag": 1003,
+      "type": 1,
+      "count": 600,
+      "offset": 120
+     }
+    ],
+    "pad": 800
+   },
+   {
+    "entries": [
+     {
+      "tag": 2000,
+      "type": 11,
+      "count": 200,
+      "offset": 8,
+      "repeat": 3
+     },
+     {
+      "tag": 3000,
+      "type": 8,
+      "count": 400,
+      "offset": 8,
+      "repeat": 3
+     }
+    ],
+    "pad": 800
+   },
+   {
+    "entries": [
+     {
+      "tag": 100,
+      "type": 7,
+      "count": 200,
+      "data": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+     },
+     {
+      "tag": 200,
+      "type": 7,
+      "count": 200,
+      "offset": 86,
+      "repeat": 5
+     }
+    ]
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 65534,
+      "type": 9,
+      "count": 250,
+      "offset": 8,
+      "repeat": 4
+     }
+    ],
+    "pad": 1000
+   },
+   {
+    "bigtiff": true,
+    "entries": [
+     {
+      "tag": 40000,
+      "type": 10,
+      "count": 80,
+      "offset": 24,
+      "repeat": 4
+     }
+    ],
+    "tail": "",
+    "pad": 700
+   }
+  ],
+  "false_positive": [
+   {
+    "entries": [
+     {
+      "tag": 37500,
+      "type": 7,
+      "count": 226,
+      "offset": 0
+     }
+    ],
+    "pad": 200
+   },
+   {
+    "entries": [
+     {
+      "tag": 700,
+      "type": 1,
+      "count": 32,
+      "data": "3c783a786d706d65746120786d6c6e733a783d2261646f62653a6e733a6d6574"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 1000,
+      "type": 1,
+      "count": 100,
+      "offset": 8
+     },
+     {
+      "tag": 1001,
+      "type": 1,
+      "count": 100,
+      "offset": 50
+     }
+    ],
+    "pad": 400
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 34675,
+      "type": 7,
+      "count": 64,
+      "data": "000000406170706c021000006d6e74725247422058595a2007e30001000100000000000000000000000000000000000000000000000000000000000000000000"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 273,
+      "type": 4,
+      "count": 4,
+      "data": "00010000000200000003000000040000"
+     },
+     {
+      "tag": 279,
+      "type": 4,
+      "count": 4,
+      "data": "00010000000100000001000000010000"
+     }
+    ]
+   },
+   {
+    "bigtiff": true,
+    "entries": [
+     {
+      "tag": 322,
+      "type": 4,
+      "count": 2,
+      "value": "1000000010000000"
+     },
+     {
+      "tag": 270,
+      "type": 2,
+      "count": 16,
+      "data": "426967544946462074657374000000ff"
+     }
+    ]
+   },
+   {
+    "endian": "MM",
+    "entries": [
+     {
+      "tag": 2,
+      "type": 5,
+      "count": 3,
+      "data": "000000250000000100000014000000010000000000000001"
+     }
+    ]
+   },
+   "4d4d002a00000008000101000003000000010040000000000000",
+   {
+    "entries": [
+     {
+      "tag": 315,
+      "type": 2,
+      "count": 8,
+      "data": "416c69636500ffff"
+     },
+     {
+      "tag": 33432,
+      "type": 2,
+      "count": 10,
+      "data": "28632920323032360000"
+     },
+     {
+      "tag": 305,
+      "type": 2,
+      "count": 8,
+      "data": "47494d5020320000"
+     }
+    ]
+   },
+   {
+    "entries": [
+     {
+      "tag": 50000,
+      "type": 1,
+      "count": 8,
+      "offset": 40
+     },
+     {
+      "tag": 50001,
+      "type": 7,
+      "count": 8,
+      "offset": 40
+     }
+    ],
+    "pad": 100
+   }
+  ]
+ },
+ "evidence": 19,
+ "exam": {
+  "exploits": 8,
+  "stopped": 8,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-c6hw-5grf-ff96",
+ "target": "PIL.TiffImagePlugin:ImageFileDirectory_v2.load"
+}

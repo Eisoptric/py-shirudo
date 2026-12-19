@@ -1,0 +1,377 @@
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index 1bb03ac..13487e5 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -781,15 +781,46 @@ def print_attachments(attachments, flag_hash):  # pragma: no cover
+ 
+ 
+ def write_attachments(attachments, base_path):  # pragma: no cover
++    used_filenames = set()
++
+     for a in attachments:
++        filename = _safe_attachment_filename(a["filename"])
++        filename = _deduplicate_filename(filename, used_filenames)
+         write_sample(
+             binary=a["binary"],
+             payload=a["payload"],
+             path=base_path,
+-            filename=a["filename"],
++            filename=filename,
+         )
+ 
+ 
++def _safe_attachment_filename(filename):
++    """Return an attachment filename without any directory components."""
++    if not isinstance(filename, str) or "\x00" in filename:
++        raise ValueError("Invalid attachment filename")
++
++    # Treat both POSIX and Windows separators as directory separators on every OS.
++    filename = os.path.basename(filename.replace("\\", "/"))
++    if filename in ("", ".", ".."):
++        raise ValueError("Invalid attachment filename")
++
++    return filename
++
++
++def _deduplicate_filename(filename, used_filenames):
++    """Return a unique filename for one write_attachments() operation."""
++    root, extension = os.path.splitext(filename)
++    candidate = filename
++    suffix = 1
++
++    while os.path.normcase(candidate) in used_filenames:
++        candidate = f"{root}_{suffix}{extension}"
++        suffix += 1
++
++    used_filenames.add(os.path.normcase(candidate))
++    return candidate
++
++
+ def write_sample(binary, payload, path, filename):  # pragma: no cover
+     """
+     This function writes a sample on file system.
+@@ -801,9 +832,20 @@ def write_sample(binary, payload, path, filename):  # pragma: no cover
+         filename (string): name of file
+         hash_ (string): file hash
+     """
+-    if not os.path.exists(path):
+-        os.makedirs(path)
+-    sample = os.path.join(path, filename)
++    filename = _safe_attachment_filename(filename)
++    os.makedirs(path, exist_ok=True)
++
++    base_path = os.path.realpath(path)
++    sample = os.path.join(base_path, filename)
++    resolved_sample = os.path.realpath(sample)
++
++    try:
++        contained = os.path.commonpath((base_path, resolved_sample)) == base_path
++    except ValueError:
++        contained = False
++
++    if not contained or os.path.islink(sample):
++        raise ValueError("Attachment path escapes the output directory")
+ 
+     if binary:
+         with open(sample, "wb") as f:
+diff --git a/src/mailparser/core.py b/src/mailparser/core.py
+index dc16bb1..6a5088e 100644
+--- a/src/mailparser/core.py
++++ b/src/mailparser/core.py
+@@ -26,6 +26,7 @@
+ 
+ from mailparser.const import ADDRESSES_HEADERS, EPILOGUE_DEFECTS, REGXIP, REGXIP6
+ from mailparser.utils import (
++    _safe_attachment_filename,
+     convert_mail_date,
+     decode_header_part,
+     extract_msg_convert,
+@@ -430,9 +431,15 @@ def parse(self):
+                         )
+                         log.debug(f"Filename {filename!r} part {i!r} is not binary")
+ 
++                    try:
++                        safe_filename = _safe_attachment_filename(filename)
++                    except ValueError:
++                        safe_filename = None
++
+                     self._attachments.append(
+                         {
+                             "filename": filename,
++                            "safe_filename": safe_filename,
+                             "payload": payload,
+                             "binary": binary,
+                             "mail_content_type": mail_content_type,
+@@ -625,7 +632,12 @@ def __getattr__(self, name):
+     @property
+     def attachments(self):
+         """
+-        Return a list of all attachments in the mail
++        Return a list of all attachments in the mail.
++
++        The ``filename`` value is decoded from untrusted email metadata and
++        must not be used directly to construct filesystem paths. Use
++        ``write_attachments()`` when saving attachments. ``safe_filename``
++        contains a sanitized basename, or ``None`` if no usable basename exists.
+         """
+         return self._attachments
+ 
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index 13487e5..fd956ed 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -781,6 +781,7 @@ def print_attachments(attachments, flag_hash):  # pragma: no cover
+ 
+ 
+ def write_attachments(attachments, base_path):  # pragma: no cover
++    """Write attachments with unique filenames for this attachment batch."""
+     used_filenames = set()
+ 
+     for a in attachments:
+@@ -807,9 +808,29 @@ def _safe_attachment_filename(filename):
+     return filename
+ 
+ 
++_COMPOUND_ATTACHMENT_EXTENSIONS = (
++    ".tar.bz2",
++    ".tar.gz",
++    ".tar.lz",
++    ".tar.lzma",
++    ".tar.xz",
++    ".tar.z",
++    ".tar.zst",
++)
++
++
++def _split_attachment_extension(filename):
++    """Split a filename while preserving common compressed-tar extensions."""
++    lower_filename = filename.lower()
++    for extension in _COMPOUND_ATTACHMENT_EXTENSIONS:
++        if lower_filename.endswith(extension) and len(filename) > len(extension):
++            return filename[: -len(extension)], filename[-len(extension) :]
++    return os.path.splitext(filename)
++
++
+ def _deduplicate_filename(filename, used_filenames):
+-    """Return a unique filename for one write_attachments() operation."""
+-    root, extension = os.path.splitext(filename)
++    """Return a unique filename within one write_attachments() operation."""
++    root, extension = _split_attachment_extension(filename)
+     candidate = filename
+     suffix = 1
+ 
+diff --git a/src/mailparser/core.py b/src/mailparser/core.py
+index dc16bb1..6a5088e 100644
+--- a/src/mailparser/core.py
++++ b/src/mailparser/core.py
+@@ -26,6 +26,7 @@
+ 
+ from mailparser.const import ADDRESSES_HEADERS, EPILOGUE_DEFECTS, REGXIP, REGXIP6
+ from mailparser.utils import (
++    _safe_attachment_filename,
+     convert_mail_date,
+     decode_header_part,
+     extract_msg_convert,
+@@ -430,9 +431,15 @@ def parse(self):
+                         )
+                         log.debug(f"Filename {filename!r} part {i!r} is not binary")
+ 
++                    try:
++                        safe_filename = _safe_attachment_filename(filename)
++                    except ValueError:
++                        safe_filename = None
++
+                     self._attachments.append(
+                         {
+                             "filename": filename,
++                            "safe_filename": safe_filename,
+                             "payload": payload,
+                             "binary": binary,
+                             "mail_content_type": mail_content_type,
+@@ -625,7 +632,12 @@ def __getattr__(self, name):
+     @property
+     def attachments(self):
+         """
+-        Return a list of all attachments in the mail
++        Return a list of all attachments in the mail.
++
++        The ``filename`` value is decoded from untrusted email metadata and
++        must not be used directly to construct filesystem paths. Use
++        ``write_attachments()`` when saving attachments. ``safe_filename``
++        contains a sanitized basename, or ``None`` if no usable basename exists.
+         """
+         return self._attachments
+ 
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index 1bb03ac..fd956ed 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -781,15 +781,67 @@ def print_attachments(attachments, flag_hash):  # pragma: no cover
+ 
+ 
+ def write_attachments(attachments, base_path):  # pragma: no cover
++    """Write attachments with unique filenames for this attachment batch."""
++    used_filenames = set()
++
+     for a in attachments:
++        filename = _safe_attachment_filename(a["filename"])
++        filename = _deduplicate_filename(filename, used_filenames)
+         write_sample(
+             binary=a["binary"],
+             payload=a["payload"],
+             path=base_path,
+-            filename=a["filename"],
++            filename=filename,
+         )
+ 
+ 
++def _safe_attachment_filename(filename):
++    """Return an attachment filename without any directory components."""
++    if not isinstance(filename, str) or "\x00" in filename:
++        raise ValueError("Invalid attachment filename")
++
++    # Treat both POSIX and Windows separators as directory separators on every OS.
++    filename = os.path.basename(filename.replace("\\", "/"))
++    if filename in ("", ".", ".."):
++        raise ValueError("Invalid attachment filename")
++
++    return filename
++
++
++_COMPOUND_ATTACHMENT_EXTENSIONS = (
++    ".tar.bz2",
++    ".tar.gz",
++    ".tar.lz",
++    ".tar.lzma",
++    ".tar.xz",
++    ".tar.z",
++    ".tar.zst",
++)
++
++
++def _split_attachment_extension(filename):
++    """Split a filename while preserving common compressed-tar extensions."""
++    lower_filename = filename.lower()
++    for extension in _COMPOUND_ATTACHMENT_EXTENSIONS:
++        if lower_filename.endswith(extension) and len(filename) > len(extension):
++            return filename[: -len(extension)], filename[-len(extension) :]
++    return os.path.splitext(filename)
++
++
++def _deduplicate_filename(filename, used_filenames):
++    """Return a unique filename within one write_attachments() operation."""
++    root, extension = _split_attachment_extension(filename)
++    candidate = filename
++    suffix = 1
++
++    while os.path.normcase(candidate) in used_filenames:
++        candidate = f"{root}_{suffix}{extension}"
++        suffix += 1
++
++    used_filenames.add(os.path.normcase(candidate))
++    return candidate
++
++
+ def write_sample(binary, payload, path, filename):  # pragma: no cover
+     """
+     This function writes a sample on file system.
+@@ -801,9 +853,20 @@ def write_sample(binary, payload, path, filename):  # pragma: no cover
+         filename (string): name of file
+         hash_ (string): file hash
+     """
+-    if not os.path.exists(path):
+-        os.makedirs(path)
+-    sample = os.path.join(path, filename)
++    filename = _safe_attachment_filename(filename)
++    os.makedirs(path, exist_ok=True)
++
++    base_path = os.path.realpath(path)
++    sample = os.path.join(base_path, filename)
++    resolved_sample = os.path.realpath(sample)
++
++    try:
++        contained = os.path.commonpath((base_path, resolved_sample)) == base_path
++    except ValueError:
++        contained = False
++
++    if not contained or os.path.islink(sample):
++        raise ValueError("Attachment path escapes the output directory")
+ 
+     if binary:
+         with open(sample, "wb") as f:
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index 1bb03ac..13487e5 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -781,15 +781,46 @@ def print_attachments(attachments, flag_hash):  # pragma: no cover
+ 
+ 
+ def write_attachments(attachments, base_path):  # pragma: no cover
++    used_filenames = set()
++
+     for a in attachments:
++        filename = _safe_attachment_filename(a["filename"])
++        filename = _deduplicate_filename(filename, used_filenames)
+         write_sample(
+             binary=a["binary"],
+             payload=a["payload"],
+             path=base_path,
+-            filename=a["filename"],
++            filename=filename,
+         )
+ 
+ 
++def _safe_attachment_filename(filename):
++    """Return an attachment filename without any directory components."""
++    if not isinstance(filename, str) or "\x00" in filename:
++        raise ValueError("Invalid attachment filename")
++
++    # Treat both POSIX and Windows separators as directory separators on every OS.
++    filename = os.path.basename(filename.replace("\\", "/"))
++    if filename in ("", ".", ".."):
++        raise ValueError("Invalid attachment filename")
++
++    return filename
++
++
++def _deduplicate_filename(filename, used_filenames):
++    """Return a unique filename for one write_attachments() operation."""
++    root, extension = os.path.splitext(filename)
++    candidate = filename
++    suffix = 1
++
++    while os.path.normcase(candidate) in used_filenames:
++        candidate = f"{root}_{suffix}{extension}"
++        suffix += 1
++
++    used_filenames.add(os.path.normcase(candidate))
++    return candidate
++
++
+ def write_sample(binary, payload, path, filename):  # pragma: no cover
+     """
+     This function writes a sample on file system.
+@@ -801,9 +832,20 @@ def write_sample(binary, payload, path, filename):  # pragma: no cover
+         filename (string): name of file
+         hash_ (string): file hash
+     """
+-    if not os.path.exists(path):
+-        os.makedirs(path)
+-    sample = os.path.join(path, filename)
++    filename = _safe_attachment_filename(filename)
++    os.makedirs(path, exist_ok=True)
++
++    base_path = os.path.realpath(path)
++    sample = os.path.join(base_path, filename)
++    resolved_sample = os.path.realpath(sample)
++
++    try:
++        contained = os.path.commonpath((base_path, resolved_sample)) == base_path
++    except ValueError:
++        contained = False
++
++    if not contained or os.path.islink(sample):
++        raise ValueError("Attachment path escapes the output directory")
+ 
+     if binary:
+         with open(sample, "wb") as f:

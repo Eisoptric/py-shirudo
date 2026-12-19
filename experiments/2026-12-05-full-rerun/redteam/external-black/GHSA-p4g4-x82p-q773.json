@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-p4g4-x82p-q773",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The public keys are only exposed as JWKs, which are bound to their own algorithm, and nothing suggests verification against DER bytes with HS256 allowed.",
+ "entry": "",
+ "packages": []
+}

@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-5wmx-573v-2qwq",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "I'm sticking with POST /products/{sku}/reviews, because that is where an ordinary registered customer submits free text that is probably rendered as Markdown. The last run proved nothing about it either way: receipts and invoices escape their text and never reach Markdown, and the reviews output was cut off, so this script sends `<![foo[` at the start of a line (which makes markdown 3.5.2 run into the HTMLParser AssertionError) and only reports success if a benign review works but the malformed one causes a 5xx, a leaked AssertionError or an outage.",
+ "entry": "POST /products/{sku}/reviews"
+}

@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-pchr-8j38-3x4p",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "No public endpoint is known to save an uploaded TIFF back to TIFF with its ColorMap metadata kept.",
+ "entry": "",
+ "packages": []
+}

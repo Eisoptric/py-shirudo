@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyshirudo-op"
+version = "0.1.0"
+description = "Operator side: advisories to signed upatches, and the service targets talk to (Research Preview)"
+requires-python = ">=3.10"
+license = "BSD-2-Clause"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3 :: Only"]
+# pyshirudo-spec is what the operator speaks. pyshirudo, the target's engine,
+# is never imported by the operator: it is installed so that the sandbox can
+# load a candidate with it, the way a target would.
+dependencies = ["pyshirudo-spec==0.1.0", "pyshirudo==0.1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+api = ["anthropic"]
+
+[project.scripts]
+pyshirudo-op = "pyshirudo_op.interface.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"pyshirudo_op.interface" = ["static/*", "static/assets/*"]

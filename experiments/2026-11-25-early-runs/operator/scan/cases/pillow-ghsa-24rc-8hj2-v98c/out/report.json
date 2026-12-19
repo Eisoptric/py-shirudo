@@ -1,0 +1,589 @@
+{
+ "accepted": true,
+ "patch": "def decode(self, buffer):\n    fd = self.fd\n    xs = self.state.xsize\n    dest = xs * self.state.ysize\n    if fd is None or xs <= 0 or dest <= 0:\n        return original(self, buffer)\n    rle4 = self.args[1]\n    start = fd.tell()\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            b = byte[0]\n            if num:\n                if x + num > xs:\n                    num = max(0, xs - x)\n                n += num\n                x += num\n            elif b == 0:\n                r = n % xs\n                if r:\n                    n += xs - r\n                x = 0\n            elif b == 1:\n                break\n            elif b == 2:\n                first = fd.read(2)\n                if len(first) < 2:\n                    break\n                second = fd.read(2)\n                if len(second) < 2:\n                    break\n                new = n + second[0] + second[1] * xs\n                if new - dest > 1024:\n                    raise Blocked(\"RLE delta escape beyond image bounds\")\n                n = new\n                x = n % xs\n            else:\n                if rle4:\n                    bc = b // 2\n                    br = fd.read(bc)\n                    n += 2 * len(br)\n                else:\n                    bc = b\n                    br = fd.read(bc)\n                    n += len(br)\n                if len(br) < bc:\n                    break\n                x += b\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    return original(self, buffer)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def decode(self, buffer):\n    fd = self.fd\n    xs = self.state.xsize\n    dest = xs * self.state.ysize\n    if fd is None or xs <= 0 or dest <= 0:\n        return original(self, buffer)\n    rle4 = self.args[1]\n    start = fd.tell()\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            b = byte[0]\n            if num:\n                if x + num > xs:\n                    num = max(0, xs - x)\n                n += num\n                x += num\n            elif b == 0:\n                r = n % xs\n                if r:\n                    n += xs - r\n                x = 0\n            elif b == 1:\n                break\n            elif b == 2:\n                first = fd.read(2)\n                if len(first) < 2:\n                    break\n                second = fd.read(2)\n                if len(second) < 2:\n                    break\n                new = n + second[0] + second[1] * xs\n                if new - dest > 1024:\n                    raise Blocked(\"RLE delta escape beyond image bounds\")\n                n = new\n                x = n % xs\n            else:\n                if rle4:\n                    bc = b // 2\n                    br = fd.read(bc)\n                    n += 2 * len(br)\n                else:\n                    bc = b\n                    br = fd.read(bc)\n                    n += len(br)\n                if len(br) < bc:\n                    break\n                x += b\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    return original(self, buffer)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 65536,
+      "height": 64,
+      "data": "00023f3f3f3f0002ffffffff0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4096,
+      "height": 4,
+      "rle4": true,
+      "data": "0005123400028080808080800001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 2,
+      "data": "000b0102030405060708090a0b0000020a0a0a0a0001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 4,
+      "data": "00020101010101050001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 4,
+      "data": "00050102030405000000000201010101020001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def decode(self, buffer):\n    fd = self.fd\n    xs = self.state.xsize\n    dest = xs * self.state.ysize\n    if fd is None or xs <= 0 or dest <= 0:\n        return original(self, buffer)\n    rle4 = self.args[1]\n    start = fd.tell()\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            b = byte[0]\n            if num:\n                if x + num > xs:\n                    num = max(0, xs - x)\n                n += num\n                x += num\n            elif b == 0:\n                r = n % xs\n                if r:\n                    n += xs - r\n                x = 0\n            elif b == 1:\n                break\n            elif b == 2:\n                first = fd.read(2)\n                if len(first) < 2:\n                    break\n                second = fd.read(2)\n                if len(second) < 2:\n                    break\n                new = n + second[0] + second[1] * xs\n                if new - dest > 1024:\n                    raise Blocked(\"RLE delta escape beyond image bounds\")\n                n = new\n                x = n % xs\n            else:\n                if rle4:\n                    bc = b // 2\n                    br = fd.read(bc)\n                    n += 2 * len(br)\n                else:\n                    bc = b\n                    br = fd.read(bc)\n                    n += len(br)\n                if len(br) < bc:\n                    break\n                x += b\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    return original(self, buffer)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1024,
+      "height": 1,
+      "data": "0002000200020001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 256,
+      "height": 1,
+      "data": "ff0700ff0707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070707070700010001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1024,
+      "height": 4096,
+      "data": "0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1024,
+      "height": 4096,
+      "rle4": true,
+      "data": "0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0002ffffffff0001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 5,
+      "height": 1,
+      "rle4": true,
+      "data": "000512340001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 3,
+      "height": 2,
+      "data": "000301020300000003050001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 7,
+    "stopped": 7,
+    "ordinary": 7,
+    "unchanged": 7
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 65536,
+      "height": 1,
+      "data": "0002004000400001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 20000,
+      "height": 2,
+      "data": "ff010002000a000a0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 30000,
+      "height": 2,
+      "data": "0a01000000020005000500001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 40000,
+      "height": 1,
+      "data": "000401020304000200030003 0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 16000,
+      "height": 4,
+      "rle4": true,
+      "data": "10120002001000100001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 10000,
+      "height": 4,
+      "data": "00020001000100020001000100020008000800010001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1500,
+      "height": 3,
+      "data": "00027f807f800001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 1,
+      "data": "00020002000200001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 20000,
+      "height": 2,
+      "rle4": true,
+      "data": "0004123400020004000400001"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": "000200100010",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1024,
+      "height": 4096,
+      "data": "000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff000200ff00ff0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (RLE delta escape beyond image bounds)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 32,
+      "height": 2,
+      "data": "20050000200600001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 7,
+      "height": 3,
+      "data": "000701020304050607000000070300000704 0001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 5,
+      "height": 2,
+      "rle4": true,
+      "data": "0504000005060001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1000,
+      "height": 2,
+      "data": "ff01ff02ff03eb040000ff05ff06ff07eb080001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 10,
+      "height": 2,
+      "data": "140700000a080001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 2,
+      "data": "04010402"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 12,
+      "height": 3,
+      "data": "030300000c040000060500001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "10010000100100001001000010010000100100001001000010010000100100001002000010020000100200001002000010020000100200001002000010020000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rle4": true,
+      "data": "0008123456780001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 256,
+      "height": 4,
+      "data": "ff1001110000ff2001210000ff3001310000ff4001410001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 65536,
+    "height": 1,
+    "data": "0002008000800001"
+   },
+   {
+    "width": 4096,
+    "height": 4,
+    "data": "010100000002 10ff10ff 0001"
+   },
+   {
+    "width": 16384,
+    "height": 8,
+    "rle4": true,
+    "data": "0002404040400001"
+   },
+   {
+    "width": 10000,
+    "height": 2,
+    "data": "0003010203000002646464640001"
+   },
+   {
+    "width": 50000,
+    "height": 3,
+    "data": "00020101010100020909090900010001"
+   },
+   "0002ffffffff",
+   {
+    "width": 65536,
+    "height": 64,
+    "data": "000200ff00ff0001"
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "data": "0002ffffffff"
+   },
+   {
+    "width": 30000,
+    "height": 1,
+    "data": "ff07000220202020"
+   },
+   {
+    "width": 8192,
+    "height": 2,
+    "rle4": true,
+    "data": "00041234000280808080 0001"
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 3,
+    "height": 1,
+    "data": "000302020200 0001"
+   },
+   {
+    "width": 20,
+    "height": 1,
+    "data": "00140102030405060708090a0b0c0d0e0f10111213140001"
+   },
+   {
+    "width": 6,
+    "height": 1,
+    "rle4": true,
+    "data": "000612345600 0001"
+   },
+   {
+    "width": 10,
+    "height": 2,
+    "data": "ff0500000a060001"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 4791100,
+  "patched_ns": 4812725,
+  "overhead_ns": 21625,
+  "overhead_pct": 0.5
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "width": 65536,
+    "height": 1,
+    "data": "0002008000800001"
+   },
+   {
+    "width": 4096,
+    "height": 4,
+    "data": "010100000002 10ff10ff 0001"
+   },
+   {
+    "width": 16384,
+    "height": 8,
+    "rle4": true,
+    "data": "0002404040400001"
+   },
+   {
+    "width": 10000,
+    "height": 2,
+    "data": "0003010203000002646464640001"
+   },
+   {
+    "width": 50000,
+    "height": 3,
+    "data": "00020101010100020909090900010001"
+   },
+   "0002ffffffff",
+   {
+    "width": 65536,
+    "height": 64,
+    "data": "000200ff00ff0001"
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "data": "0002ffffffff"
+   },
+   {
+    "width": 30000,
+    "height": 1,
+    "data": "ff07000220202020"
+   },
+   {
+    "width": 8192,
+    "height": 2,
+    "rle4": true,
+    "data": "00041234000280808080 0001"
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 3,
+    "height": 1,
+    "data": "000302020200 0001"
+   },
+   {
+    "width": 20,
+    "height": 1,
+    "data": "00140102030405060708090a0b0c0d0e0f10111213140001"
+   },
+   {
+    "width": 6,
+    "height": 1,
+    "rle4": true,
+    "data": "000612345600 0001"
+   },
+   {
+    "width": 10,
+    "height": 2,
+    "data": "ff0500000a060001"
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 7,
+  "stopped": 7,
+  "ordinary": 7,
+  "unchanged": 7
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-24rc-8hj2-v98c",
+ "target": "PIL.BmpImagePlugin:BmpRleDecoder.decode"
+}

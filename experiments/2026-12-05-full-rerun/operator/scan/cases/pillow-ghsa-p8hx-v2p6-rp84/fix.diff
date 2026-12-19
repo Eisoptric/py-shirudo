@@ -1,0 +1,82 @@
+diff --git a/src/PIL/DcxImagePlugin.py b/src/PIL/DcxImagePlugin.py
+index 0864680d128..64762af2622 100644
+--- a/src/PIL/DcxImagePlugin.py
++++ b/src/PIL/DcxImagePlugin.py
+@@ -76,6 +76,7 @@ def seek(self, frame: int) -> None:
+         self.fp = self._fp
+         self.fp.seek(self._offset[frame])
+         PcxImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+ 
+     def tell(self) -> int:
+         return self.frame
+diff --git a/src/PIL/MicImagePlugin.py b/src/PIL/MicImagePlugin.py
+index f8cf3a76fd9..af2e62f7660 100644
+--- a/src/PIL/MicImagePlugin.py
++++ b/src/PIL/MicImagePlugin.py
+@@ -80,6 +80,7 @@ def seek(self, frame: int) -> None:
+         self.fp = self.ole.openstream(filename)
+ 
+         TiffImagePlugin.TiffImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+ 
+         self.frame = frame
+ 
+diff --git a/src/PIL/MpoImagePlugin.py b/src/PIL/MpoImagePlugin.py
+index 57d0c03f930..41aec322821 100644
+--- a/src/PIL/MpoImagePlugin.py
++++ b/src/PIL/MpoImagePlugin.py
+@@ -162,6 +162,7 @@ def seek(self, frame: int) -> None:
+             raise ValueError(msg)
+         self.fp.seek(self.offset)
+         JpegImagePlugin.JpegImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+         if self.info.get("exif") != original_exif:
+             self._reload_exif()
+ 
+
+From 77521ad5baf3fe4a4a4d80c057235fcc45d314ce Mon Sep 17 00:00:00 2001
+From: Andrew Murray <radarhere@users.noreply.github.com>
+Date: Thu, 17 Sep 2026 19:01:19 +1000
+Subject: [PATCH 2/2] Apply type hint fixes
+
+---
+ Tests/test_file_mic.py | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/PIL/DcxImagePlugin.py b/src/PIL/DcxImagePlugin.py
+index 0864680d128..64762af2622 100644
+--- a/src/PIL/DcxImagePlugin.py
++++ b/src/PIL/DcxImagePlugin.py
+@@ -76,6 +76,7 @@ def seek(self, frame: int) -> None:
+         self.fp = self._fp
+         self.fp.seek(self._offset[frame])
+         PcxImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+ 
+     def tell(self) -> int:
+         return self.frame
+diff --git a/src/PIL/MicImagePlugin.py b/src/PIL/MicImagePlugin.py
+index f8cf3a76fd9..af2e62f7660 100644
+--- a/src/PIL/MicImagePlugin.py
++++ b/src/PIL/MicImagePlugin.py
+@@ -80,6 +80,7 @@ def seek(self, frame: int) -> None:
+         self.fp = self.ole.openstream(filename)
+ 
+         TiffImagePlugin.TiffImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+ 
+         self.frame = frame
+ 
+diff --git a/src/PIL/MpoImagePlugin.py b/src/PIL/MpoImagePlugin.py
+index 57d0c03f930..41aec322821 100644
+--- a/src/PIL/MpoImagePlugin.py
++++ b/src/PIL/MpoImagePlugin.py
+@@ -162,6 +162,7 @@ def seek(self, frame: int) -> None:
+             raise ValueError(msg)
+         self.fp.seek(self.offset)
+         JpegImagePlugin.JpegImageFile._open(self)
++        Image._decompression_bomb_check(self.size)
+         if self.info.get("exif") != original_exif:
+             self._reload_exif()
+ 

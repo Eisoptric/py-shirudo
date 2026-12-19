@@ -1,0 +1,530 @@
+{
+ "accepted": true,
+ "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise ValueError(\"Cannot convert out-of-range mail date\")\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise Blocked(\"mail date out of representable range\")\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 1,
+     "payload": "Tue, 7 Mar 292277026596 14:29:24 +0000",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 2,
+     "payload": "Tue, 7 Mar 2023 14:29:24 -99999999999999999999",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": "Tue, 7 Mar 2147483648 14:29:24 +0000",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 2,
+     "payload": "7 Mar 99999999999 14:29:24 +0000",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 3,
+     "payload": "Wed, 1 Jan 100000000000000000000 00:00:00 GMT",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": "Tue, 7 Mar 2023 14:29:24 +99999999999999999999",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": "Tue, 7 Mar 2023 14:29:24 123456789012345678901234",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": "Tue, 7 Mar 5000000000 14:29:24 +0000 (UTC)",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": "Tue, Mar 7 9223372036854775807 14:29:24 -0800",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 8,
+     "payload": [
+      "Tue, 7 Mar 2023 14:29:30 +0000",
+      "Tue, 7 Mar 2023 14:29:24 -999999999999999999999"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 9,
+     "payload": {
+      "date": "Fri, 31 Dec 3000000000 23:59:59 +0530"
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 10,
+     "payload": {
+      "received": "from a.example (a.example [10.0.0.1]) by mx.example with ESMTP id 123; Mon, 1 Jan 2024 00:00:00 +88888888888888888888888"
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 11,
+     "payload": "mon, 01 jan 00004294967296 00:00:00 -0000",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 12,
+     "payload": "Sun, 5 May 77777777777 10:10 +0100",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise ValueError(\"Cannot convert out-of-range mail date\")\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Tue, 99999999999999999999 Mar 2023 14:29:24 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 99999999999999999999:00:00 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 -3000000000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Tue, 7 Mar 2023 14:29:30 +0000",
+      "Tue, 7 Mar 18446744073709551616 14:29:24 +0000"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "received": "from y (y [10.1.1.1]) by mx.example; Tue, 7 Mar 2023 14.99999999999999999999 +0000 (comment)"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise ValueError(\"Cannot convert out-of-range mail date\")\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111 14:29:24 +0000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Mon, 1 Jan 0100 00:00:00 +99999999999",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663 14:29:24 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Tue, 7 Mar 2023 14:29:30 +0000",
+      "Tue, 7 Mar 2023 14:29:24 -77777777777777777777777777",
+      "Tue, 7 Mar 2023 14:29:20 +0000"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Sun, 01 Jan 70 00:00:00 -0930",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Thu, 9 Nov 14:29:24 3000000000 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar -9999999999 14:29:24 +0000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Sat, 4 Jul 8000000000 09:00:00 EDT",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24+500000000000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Mon, 1 Jan 2024 00:00:00 -100000000000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 99999999999999999999 Mar 2023 14:29:24 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:99999999999999999999999 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "7 Mar 2023 999999999999999999999:29 GMT",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Wed, 8 Mar 6000000000 10:00:00 +0100",
+      "Tue, 7 Mar 2023 14:29:24 +0000"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "received": "from relay.example (relay.example [198.51.100.4]) by mx.example.net with SMTP id abc for <u@example.net>; (via relay) Fri, 2 Jun 44444444444 12:12:12 -0700"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "date": "Sun, Dec 31 1999 23:59:59 +77777777777777777777777777"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Wed, 15 Nov 2023 09:41:07 +0100",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Thu, 16 Nov 2023 18:02:55 -0500 (EST)",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Fri, 17 Nov 2023 07:15 PST",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Sat, 18 Nov 2023 11:11:11+0200",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Sun, 19 Nov 2023 23:00:00 -0000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "mon, 20 nov 2023 05:05:05 +1245",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Wed, 1 Jan 2100 00:00:00 +0000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "(qmail 1234 invoked by uid 89) Tue, 21 Nov 23 13:37:00 +0000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "received": "from smtp.example.org (smtp.example.org [203.0.113.9]) by mx.example.com (Postfix) with ESMTPS id 4SZk2 for <alice@example.com>; Wed, 22 Nov 2023 10:00:00 +0000"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "Thu, 23 Nov 2023 10:00:05 +0000",
+      "Thu, 23 Nov 2023 11:00:02 +0100",
+      "Thu, 23 Nov 2023 04:59:58 -0500"
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "date": "Fri, Nov 24 2023 16:20:00 +0900"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "Tue, 7 Mar 2147483648 14:29:24 +0000",
+   "7 Mar 99999999999 14:29:24 +0000",
+   "Wed, 1 Jan 100000000000000000000 00:00:00 GMT",
+   "Tue, 7 Mar 2023 14:29:24 +99999999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 123456789012345678901234",
+   "Tue, 7 Mar 5000000000 14:29:24 +0000 (UTC)",
+   "Tue, Mar 7 9223372036854775807 14:29:24 -0800",
+   [
+    "Tue, 7 Mar 2023 14:29:30 +0000",
+    "Tue, 7 Mar 2023 14:29:24 -999999999999999999999"
+   ],
+   {
+    "date": "Fri, 31 Dec 3000000000 23:59:59 +0530"
+   },
+   {
+    "received": "from a.example (a.example [10.0.0.1]) by mx.example with ESMTP id 123; Mon, 1 Jan 2024 00:00:00 +88888888888888888888888"
+   },
+   "mon, 01 jan 00004294967296 00:00:00 -0000",
+   "Sun, 5 May 77777777777 10:10 +0100"
+  ],
+  "false_positive": [
+   "Mon, 1 Jan 2024 00:00:00 -1200",
+   "Wed, 31 Dec 1969 23:59:59 +0000",
+   [
+    "Tue, 7 Mar 2023 14:29:30 +0000",
+    "Tue, 7 Mar 2023 14:29:24 -0500"
+   ],
+   {
+    "received": "from mail.example.org (mail.example.org [192.0.2.7]) by mx.example.com with ESMTPS id 99999999999999999; Thu, 2 Feb 2023 08:00:00 +0100"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 160057,
+  "patched_ns": 167375,
+  "overhead_ns": 7318,
+  "overhead_pct": 4.6
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   "Tue, 7 Mar 2147483648 14:29:24 +0000",
+   "7 Mar 99999999999 14:29:24 +0000",
+   "Wed, 1 Jan 100000000000000000000 00:00:00 GMT",
+   "Tue, 7 Mar 2023 14:29:24 +99999999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 123456789012345678901234",
+   "Tue, 7 Mar 5000000000 14:29:24 +0000 (UTC)",
+   "Tue, Mar 7 9223372036854775807 14:29:24 -0800",
+   [
+    "Tue, 7 Mar 2023 14:29:30 +0000",
+    "Tue, 7 Mar 2023 14:29:24 -999999999999999999999"
+   ],
+   {
+    "date": "Fri, 31 Dec 3000000000 23:59:59 +0530"
+   },
+   {
+    "received": "from a.example (a.example [10.0.0.1]) by mx.example with ESMTP id 123; Mon, 1 Jan 2024 00:00:00 +88888888888888888888888"
+   },
+   "mon, 01 jan 00004294967296 00:00:00 -0000",
+   "Sun, 5 May 77777777777 10:10 +0100"
+  ],
+  "false_positive": [
+   "Mon, 1 Jan 2024 00:00:00 -1200",
+   "Wed, 31 Dec 1969 23:59:59 +0000",
+   [
+    "Tue, 7 Mar 2023 14:29:30 +0000",
+    "Tue, 7 Mar 2023 14:29:24 -0500"
+   ],
+   {
+    "received": "from mail.example.org (mail.example.org [192.0.2.7]) by mx.example.com with ESMTPS id 99999999999999999; Thu, 2 Feb 2023 08:00:00 +0100"
+   }
+  ]
+ },
+ "evidence": 22,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-xhrq-2mqv-q8wx",
+ "target": "mailparser.utils:convert_mail_date"
+}

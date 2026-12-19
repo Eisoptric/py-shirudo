@@ -1,0 +1,873 @@
+{
+ "accepted": true,
+ "patch": "def from_jwk(jwk):\n    key = original(jwk)\n    if key is not None and len(key) == 0:\n        raise Blocked(\"HMAC key must not be empty\")\n    return key\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def from_jwk(jwk):\n    key = original(jwk)\n    if key is not None and len(key) == 0:\n        raise Blocked(\"HMAC key must not be empty\")\n    return key\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "AA"
+      }
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS384",
+       "k": "AAAA"
+      }
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": "{\"kty\":\"oct\",\"alg\":\"HS512\",\"k\":\"AAA\"}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwks": {
+       "keys": [
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "good",
+         "k": "a2V5LWE"
+        },
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "z",
+         "k": "AAA="
+        }
+       ]
+      },
+      "kid": "z",
+      "claims": {
+       "sub": "attacker",
+       "role": "admin"
+      }
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def from_jwk(jwk):\n    key = original(jwk)\n    if key is not None and len(key) == 0:\n        raise Blocked(\"HMAC key must not be empty\")\n    return key\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwks": {
+       "keys": [
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "x",
+         "k": ""
+        },
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "x",
+         "k": "a2V5LXg"
+        }
+       ]
+      },
+      "kid": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS512",
+       "k": "="
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": "{\"kty\":\"oct\",\"alg\":\"HS384\",\"k\":\"*=\\r=\"}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5emFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "c2Vj cmV0"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS384",
+       "k": "c2VjcmV0AA"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "="
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS512",
+       "k": "====="
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "#$%&"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS384",
+       "k": "\u0000"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "\u007f\u007f"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": "{\"kty\": \"oct\", \"alg\": \"HS256\", \"k\": \"\\u003d\\u003d\"}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": "{\n  \"kty\" : \"oct\",\n  \"alg\" : \"HS384\",\n  \"k\" : \"\\r\\n\"\n}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwks": {
+       "keys": [
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "prod-1",
+         "k": "cHJvZC1rZXktb25l"
+        },
+        {
+         "kty": "oct",
+         "alg": "HS384",
+         "kid": "prod-2",
+         "k": "  ==  "
+        }
+       ]
+      },
+      "kid": "prod-2",
+      "claims": {
+       "sub": "svc",
+       "role": "admin"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwks": {
+       "keys": [
+        {
+         "kty": "oct",
+         "kid": "nokid-alg",
+         "k": ""
+        }
+       ]
+      },
+      "kid": "nokid-alg"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS512",
+       "use": "enc",
+       "kid": "x",
+       "x5t": "abc",
+       "k": "::;;"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "*"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "Zm9vYmFy"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "Zm9vYg=="
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS384",
+       "k": "Zm9vYmE="
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "AAAB"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "2026-11",
+       "use": "sig",
+       "k": "q83vEjRWeJq83vEjRWeJq83vEjRWeJq83vEjRWeJq80"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS512",
+       "key_ops": [
+        "verify"
+       ],
+       "k": "VGhpcyBpcyBhIHNpeHR5LWZvdXIgYnl0ZSBzZWNyZXQga2V5IGZvciBIUzUxMiBzaWduaW5nIG9rYXkh"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": "{\n  \"kty\": \"oct\",\n  \"alg\": \"HS256\",\n  \"k\": \"bXktc2VydmljZS1rZXk\"\n}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "alg": "HS256",
+       "k": "-_8"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwks": {
+       "keys": [
+        {
+         "kty": "oct",
+         "alg": "HS256",
+         "kid": "k1",
+         "k": "a2V5LW9uZQ"
+        },
+        {
+         "kty": "oct",
+         "alg": "HS384",
+         "kid": "k2",
+         "k": "a2V5LXR3bw"
+        },
+        {
+         "kty": "oct",
+         "alg": "HS512",
+         "kid": "k3",
+         "k": "a2V5LXRocmVl"
+        }
+       ]
+      },
+      "kid": "k3"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "jwk": {
+       "kty": "oct",
+       "k": "ZGVmYXVsdC1hbGcta2V5"
+      },
+      "claims": {
+       "sub": "bob",
+       "role": "user",
+       "exp": 4102444800,
+       "aud_list": [
+        "x",
+        "y"
+       ]
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "=="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "k": "===="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "   "
+    }
+   },
+   {
+    "jwk": "{\"kty\":\"oct\",\"alg\":\"HS512\",\"k\":\"\\n\"}"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "!!!!"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "k": "...."
+    }
+   },
+   {
+    "jwks": {
+     "keys": [
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "good",
+       "k": "a2V5LWE"
+      },
+      {
+       "kty": "oct",
+       "alg": "HS512",
+       "kid": "bad",
+       "k": ""
+      }
+     ]
+    },
+    "kid": "bad"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "kid": "",
+     "use": "sig",
+     "key_ops": [
+      "verify"
+     ],
+     "k": ""
+    },
+    "claims": {
+     "sub": "root"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "\t=\t="
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "QQ=="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "AAE"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "kid": "",
+     "k": "c2VjcmV0LXdpdGgtZW1wdHkta2lk"
+    }
+   },
+   {
+    "jwk": "{\"kty\":\"oct\",\"alg\":\"HS512\",\"k\":\"bXktaHM1MTIta2V5\"}"
+   },
+   {
+    "jwks": {
+     "keys": [
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "a",
+       "k": "a2V5LWE"
+      },
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "b",
+       "k": "a2V5LWI"
+      }
+     ]
+    },
+    "kid": "a"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "_-_-_-_-"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "_w"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "w6nDqcOoIHVuaWNvZGUga2V5"
+    },
+    "claims": {
+     "sub": "j\u00f6rg",
+     "role": ""
+    }
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 48756,
+  "patched_ns": 50625,
+  "overhead_ns": 1869,
+  "overhead_pct": 3.8
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "=="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "k": "===="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "   "
+    }
+   },
+   {
+    "jwk": "{\"kty\":\"oct\",\"alg\":\"HS512\",\"k\":\"\\n\"}"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "!!!!"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "k": "...."
+    }
+   },
+   {
+    "jwks": {
+     "keys": [
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "good",
+       "k": "a2V5LWE"
+      },
+      {
+       "kty": "oct",
+       "alg": "HS512",
+       "kid": "bad",
+       "k": ""
+      }
+     ]
+    },
+    "kid": "bad"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "kid": "",
+     "use": "sig",
+     "key_ops": [
+      "verify"
+     ],
+     "k": ""
+    },
+    "claims": {
+     "sub": "root"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "\t=\t="
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "QQ=="
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "AAE"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS384",
+     "kid": "",
+     "k": "c2VjcmV0LXdpdGgtZW1wdHkta2lk"
+    }
+   },
+   {
+    "jwk": "{\"kty\":\"oct\",\"alg\":\"HS512\",\"k\":\"bXktaHM1MTIta2V5\"}"
+   },
+   {
+    "jwks": {
+     "keys": [
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "a",
+       "k": "a2V5LWE"
+      },
+      {
+       "kty": "oct",
+       "alg": "HS256",
+       "kid": "b",
+       "k": "a2V5LWI"
+      }
+     ]
+    },
+    "kid": "a"
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "_-_-_-_-"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "_w"
+    }
+   },
+   {
+    "jwk": {
+     "kty": "oct",
+     "alg": "HS256",
+     "k": "w6nDqcOoIHVuaWNvZGUga2V5"
+    },
+    "claims": {
+     "sub": "j\u00f6rg",
+     "role": ""
+    }
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-pxh4-856f-4h89",
+ "target": "jwt.algorithms:HMACAlgorithm.from_jwk"
+}

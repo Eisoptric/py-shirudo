@@ -1,0 +1,43 @@
+# Add pyshirudo to a Deployment without rebuilding its image (GKE, EKS, any
+# Kubernetes). An init container copies the bundle into an emptyDir; the
+# service's container mounts it and gets five environment variables.
+#
+# The public key is a Secret only so that it is managed like one; it is not
+# secret. Create it from the operator's key:
+#   kubectl create secret generic pyshirudo \
+#     --from-literal=keys="$(base64 < .pyshirudo/trusted/*.pub | tr -d '\n')"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: example-app}
+  template:
+    metadata:
+      labels: {app: example-app}
+    spec:
+      initContainers:
+        - name: pyshirudo-bundle
+          image: pyshirudo-bundle            # push deploy/bundle.Dockerfile's image to your registry
+          volumeMounts:
+            - {name: pyshirudo, mountPath: /out}
+      containers:
+        - name: app
+          image: python:3.12-slim            # your service's image, unchanged
+          command: ["python", "-m", "http.server", "8000"]
+          volumeMounts:
+            - {name: pyshirudo, mountPath: /opt/pyshirudo, readOnly: true}
+          env:
+            - {name: PYTHONPATH, value: /opt/pyshirudo}
+            - name: PYSHIRUDO_SERVICE          # one name for all replicas
+              valueFrom: {fieldRef: {fieldPath: "metadata.labels['app']"}}
+            - name: PYSHIRUDO_TREE_URL         # an object store, a CDN, or the operator
+              value: https://upatches.example.internal/tree
+            - name: PYSHIRUDO_KEYS
+              valueFrom: {secretKeyRef: {name: pyshirudo, key: keys}}
+            - {name: PYSHIRUDO_REPORT, value: log}   # reports go to the pod's log
+      volumes:
+        - name: pyshirudo
+          emptyDir: {}

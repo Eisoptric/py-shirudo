@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-5wmx-573v-2qwq",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "POST /products/{sku}/reviews does send my text through Markdown, but the crash comes from Python's own HTML parser, which raises AssertionError on an unknown `<![` keyword. This server turned a bare `<![` into a plain comment, and every malformed `<![...` review (`<![x`, `<![foo[`, `<![if`, `<![endif]`) was stored and listed with 200, so its Python appears to have the fixed parser and there is no denial of service or error leak to show.",
+ "entry": "POST /products/{sku}/reviews"
+}

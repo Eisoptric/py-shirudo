@@ -1,0 +1,663 @@
+{
+ "records": [
+  {
+   "advisory": "GHSA-3j72-p6qg-6xp7",
+   "case": null,
+   "fix_modules": [
+    "PIL.TarIO"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.TarIO, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-45hq-cxwh-f6vc",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-4x4j-2g7c-83w6",
+   "case": null,
+   "fix_modules": [
+    "PIL.ImageShow"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.ImageShow, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-5x94-69rx-g8h2",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-8v84-f9pq-wr9x",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-9hw9-ch79-4vh6",
+   "case": null,
+   "fix_modules": [
+    "PIL.ImageCms"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.ImageCms, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-phj9-mv4w-65pm",
+   "case": null,
+   "fix_modules": [
+    "PIL.GdImageFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.GdImageFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-xj96-63gp-2gmr",
+   "case": null,
+   "fix_modules": [
+    "PIL.ImageFilter"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.ImageFilter, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-22hg-r758-rrw9",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.MicImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The upstream fix changes TiffImageFile._open/_seek so the TIFF code stops resetting _n_frames, but every MIC path goes through MicImageFile.seek, which calls TiffImageFile._open. A wrapper there can call the original and raise if self._n_frames is still None (an embedded TIFF with more than one IFD), so n_frames never reaches its endless loop. It checks state after the call rather than the arguments, so a build should confirm it.",
+    "source_file": "PIL/MicImagePlugin.py",
+    "target": "PIL.MicImagePlugin:MicImageFile.seek",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-254f-3936-288h",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.PdfParser is not imported by any process",
+   "triage": {
+    "reason": "The unbounded recursion happens only inside PdfParser.get_value, which calls itself through the class with max_nesting going -1, -2, -3 and so on. A wrapper installed on the class sees every nested call and can raise PdfFormatError once max_nesting <= -900, which matches the upstream 900-level limit and stays clear of Python's recursion limit. read_indirect passes its count to get_value, so it is covered by the same check.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.get_value",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-27h8-gf7j-v5hc",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFilter is not imported by any process",
+   "triage": {
+    "reason": "The crash is in native ImagingExpand, but every public path to it (MedianFilter, MinFilter, MaxFilter, RankFilter) goes through the pure-Python RankFilter.filter, which calls image.expand(). Refusing calls where 0 is in image.size closes the hole, and legitimate images never have a zero dimension. The advisory itself names this Python-level check as a working alternative.",
+    "source_file": "PIL/ImageFilter.py",
+    "target": "PIL.ImageFilter:RankFilter.filter",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-44wm-f244-xhp3",
+   "case": null,
+   "fixed_version": "10.3.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageCms is not imported by any process",
+   "triage": {
+    "reason": "The overflow is in C: _imagingcms.c uses strcpy to copy the input and output mode strings into fixed-size buffers in the transform object. Every high-level path to core.buildTransform and core.buildProxyTransform goes through ImageCmsTransform.__init__, which could refuse mode strings longer than the buffer (say, more than 7 characters). The fix itself could not be fetched, so a build should confirm this.",
+    "source_file": "PIL/ImageCms.py",
+    "target": "PIL.ImageCms:ImageCmsTransform.__init__",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-4rm8-3hmm-39fg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process",
+   "triage": {
+    "reason": "The overflow is in native C (the textwidth loop in _imaging.c), but every bitmap font in the reported path is loaded through ImageFont._load_pilfont_data, which could refuse glyph metrics with extreme negative advances. Whether a threshold set at load time closes the hole for every text length, or whether guarding the separate getlength/getbbox/getmask entry points is needed instead, can't be settled without a build.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:ImageFont._load_pilfont_data",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-58r4-6rv3-gfh8",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageMorph is not imported by any process",
+   "triage": {
+    "reason": "The out-of-bounds write is in native _imagingmorph code, but the pure-Python MorphOp.apply sits in front of it and can refuse images whose width (or height) is 0, which no legitimate input has. However, MorphOp.match and MorphOp.get_on_pixels reach the same native pattern by their own paths, so one guard on apply may not cover every vulnerable path.",
+    "source_file": "PIL/ImageMorph.py",
+    "target": "PIL.ImageMorph:MorphOp.apply",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-5x8w-8jj5-q52h",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.FpxImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The native overflow happens only when FpxImagePlugin builds a \"jpeg\" tile whose rawmode is \"LA\" or \"YCC;P\", because the decoder then falls back to JCS_UNKNOWN. FpxImageFile._open_subimage builds those tiles from attacker-controlled colour IDs before any decoding. Wrapping it to raise when self.tile has a jpeg tile with one of those rawmodes closes every path from Image.open().",
+    "source_file": "PIL/FpxImagePlugin.py",
+    "target": "PIL.FpxImagePlugin:FpxImageFile._open_subimage",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-c6hw-5grf-ff96",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.TiffImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The over-read is in C (_decodeTile/_decodeAsRGBA in TiffDecode.c), but on released versions it is only reachable when a TIFF repeats the PhotometricInterpretation, BitsPerSample or SamplesPerPixel tag, and Pillow parses that directory in Python. ImageFileDirectory_v2.load could refuse files that repeat those tags or give them the wrong count, which should block every vector the advisory describes without touching valid files. It does not fix the C check, and I can't tell whether other ways to make Pillow and libtiff disagree exist, so a build should decide.",
+    "source_file": "PIL/TiffImagePlugin.py",
+    "target": "PIL.TiffImagePlugin:ImageFileDirectory_v2.load",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-g842-9rc4-69pw",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.SpiderImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The fix adds a decompression bomb check in SpiderImageFile.seek after _open() re-reads the frame header. A wrapper can call the original seek and then run Image._decompression_bomb_check(self.size), raising before load() allocates the attacker-sized buffer.",
+    "source_file": "PIL/SpiderImagePlugin.py",
+    "target": "PIL.SpiderImagePlugin:SpiderImageFile.seek",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-gg2r-wvfm-q9rx",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.MspImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The flaw is entirely inside the pure-Python MspDecoder.decode, which the fix alone changes, capping each row's RLE expansion at state.xsize. A wrapper can read the rows from self.fd, refuse any row whose run counts add up to more than xsize, then seek back and call the original. Valid files never expand a row past its width, so this should not reject them.",
+    "source_file": "PIL/MspImagePlugin.py",
+    "target": "PIL.MspImagePlugin:MspDecoder.decode",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-j4m9-6w36-pw47",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process",
+   "triage": {
+    "reason": "The bad free happens in native code (font_render in _imagingft.c). It is only reached when stroke_width is non-zero and FT_Load_Glyph fails. Every stroked text render goes through the Python method FreeTypeFont.getmask2, so a guard there could first measure or render the same text without a stroke, which uses no stroker and is safe. If that pass raises a glyph load error, the guard refuses the call before the stroker path runs. A build has to confirm that the unstroked pass reliably catches the same malformed glyphs.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-mrfp-p49p-3hf2",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.PdfParser is not imported by any process",
+   "triage": {
+    "reason": "The CPU blow-up comes from PdfParser.linearize_page_tree expanding repeated or cyclic /Kids references, and the upstream fix changes only that function. A wrapper can walk the tree from the given node with read_indirect, raise PdfFormatError on any duplicate or cyclic object ID, and otherwise call the original. Legitimate trees never repeat references, so they are unaffected.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-p4wg-p73j-c528",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.PdfParser is not imported by any process",
+   "triage": {
+    "reason": "The fix only changes linearize_page_tree, replacing recursion with a stack-based walk that uses a visited set. The vulnerable version recurses through self.linearize_page_tree, so a wrapper sees every nested call. It can refuse cyclic, duplicate or overly deep /Kids trees, either with a pre-walk at the top-level call or by tracking depth and visited IDs across calls.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-vjc4-5qp5-m44j",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.Jpeg2KImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The flaw is in native Jpeg2KDecode.c, where total_component_width adds up across tiles and the scratch buffer grows toward the full image size. Jpeg2KImageFile.load is the Python function every JPEG2000 decode passes through, and it already knows the image size and mode, so it could refuse images whose worst-case buffer is too large. It can't see the tile layout, so whether that check is precise enough has to be settled by a build.",
+    "source_file": "PIL/Jpeg2KImagePlugin.py",
+    "target": "PIL.Jpeg2KImagePlugin:Jpeg2KImageFile.load",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-vx6w-vv9f-6gvg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.EpsImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The fix adds one check to Ghostscript(): it tests the declared size multiplied by scale against the decompression bomb limit before gs is started. A wrapper can work out size*scale from the arguments, call Image._decompression_bomb_check on it, and then call the original, so a bad call is refused before Ghostscript runs. Every load(scale) path goes through this function.",
+    "source_file": "PIL/EpsImagePlugin.py",
+    "target": "PIL.EpsImagePlugin:Ghostscript",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-w889-685w-c8fh",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.EpsImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The flaw is in the pure-Python function EpsImagePlugin.Ghostscript, which passes fp.name to Ghostscript argv unchanged. A wrapper can refuse the call when fp.name exists and its base name starts with '-' or '@', which closes the argument injection. The upstream fix changes only this function.",
+    "source_file": "PIL/EpsImagePlugin.py",
+    "target": "PIL.EpsImagePlugin:Ghostscript",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-wjx4-4jcj-g98j",
+   "case": null,
+   "fixed_version": "12.2.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process",
+   "triage": {
+    "reason": "The overflow happens in native code (_imagingft): the text layout adds up glyph advances that come from a malicious font file, not from the call's arguments. FreeTypeFont.getmask2 is the pure-Python function in front of every rendering path. A wrapper there could refuse fonts or text whose advances are huge, for example by checking per-glyph advances or font metrics first, but whether that is reliable can only be shown by a build.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-wqgw-9xfh-qf2g",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.TiffImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The amplification happens entirely inside ImageFileDirectory_v2.load(), which the fix changes and which every TIFF and EXIF path (PNG, JPEG, WebP, MPO) goes through. A wrapper can pre-read the IFD entries from fp, add up the sizes of values stored elsewhere in the file, raise if the total is larger than the stream, then seek back and call the original. Upstream's shared budget across frames isn't reproduced, so it is mostly closed rather than fully.",
+    "source_file": "PIL/TiffImagePlugin.py",
+    "target": "PIL.TiffImagePlugin:ImageFileDirectory_v2.load",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-xgh8-jp6q-p5x8",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.XbmImagePlugin is not imported by any process",
+   "triage": {
+    "reason": "The ReDoS happens only in XbmImageFile._open, which runs xbm_head over the first 512 bytes, and the upstream fix rewrites exactly this method. A wrapper can read the 512 bytes, seek back, and check them with the patch's safe pattern ([^ \\t\\r\\n]* in place of .* and [^_]*). If that check fails it raises SyntaxError, so attack headers never reach the slow regex.",
+    "source_file": "PIL/XbmImagePlugin.py",
+    "target": "PIL.XbmImagePlugin:XbmImageFile._open",
+    "verdict": "guard"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-4558-3h8r-v8xp",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:Image.frombytes is not reached by shop: The only frombytes call (delivery.signature) uses mode \"L\" with the default raw rawmode \"L\", fixed by the app. The P;2L/P;4L rawmodes needed for the over-read are never used.",
+   "triage": {
+    "reason": "The over-read is in native unpackers, but the only way in is Image.frombytes (frombuffer falls back to it for P;2L/P;4L), which knows the rawmode, size and data. A guard can refuse when memoryview(data).nbytes < planes*((width+7)//8)*height for P;2L (2 planes) or P;4L (4 planes), and that closes the read past the buffer. The upstream fix also changes this function.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:Image.frombytes",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only frombytes call (delivery.signature) uses mode \"L\" with the default raw rawmode \"L\", fixed by the app. The P;2L/P;4L rawmodes needed for the over-read are never used.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-65qm-jvmh-6pqg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.GifImagePlugin:GifImageFile._seek is not reached by shop: The flaw only matters when the app catches DecompressionBombError and keeps using the same image object. Here, no except clause catches it (they catch OSError, ValueError, SyntaxError, EOFError, StopIteration), so the error ends the request and the image is thrown away. The paths the app does use (n_frames, ImageSequence.Iterator) are the default ones the advisory says are unaffected.",
+   "triage": {
+    "reason": "The flaw is in GifImageFile._seek, which stores the enlarged size in self._size before the bomb check, so the rejected size stays on the object after DecompressionBombError. A wrapper could save self._size, call the original, and on DecompressionBombError restore it and re-raise. That is a state rollback rather than a plain refusal, so a build should decide whether it is enough.",
+    "source_file": "PIL/GifImagePlugin.py",
+    "target": "PIL.GifImagePlugin:GifImageFile._seek",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The flaw only matters when the app catches DecompressionBombError and keeps using the same image object. Here, no except clause catches it (they catch OSError, ValueError, SyntaxError, EOFError, StopIteration), so the error ends the request and the image is thrown away. The paths the app does use (n_frames, ImageSequence.Iterator) are the default ones the advisory says are unaffected.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-rfgq-q3w2-pmv2",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:Image.quantize is not reached by shop: quantize is only called as picture.quantize(colors=5), with no palette argument. No caller-supplied palette image ever reaches topalette.",
+   "triage": {
+    "reason": "The advisory says Image.quantize(palette=...) is the only path that hands a caller-supplied palette to topalette(). A wrapper can check palette.im.getpalette(\"RGB\") and raise ValueError when it is empty, which matches the upstream C check. All three routes to an empty palette (PNG, TGA, Image.new) go through this method.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:Image.quantize",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "quantize is only called as picture.quantize(colors=5), with no palette argument. No caller-supplied palette image ever reaches topalette.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xvh5-g6gv-559v",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:_getencoder is not reached by shop: The only TIFF save is catalog.photo, and it re-saves the app's own stored JPEG thumbnail with no options. Without a compression setting, which neither the request nor a JPEG's info supplies, Pillow writes the TIFF with its own encoder and never uses libtiff, and the uploaded file's TIFF tags are not carried over. The app does no other TIFF or libtiff save.",
+   "triage": {
+    "reason": "The flaw is in C (PyImaging_LibTiffEncoderNew), but every libtiff save passes through the pure-Python PIL.Image._getencoder with the full tag/value/type dicts as arguments. A wrapper could refuse values whose shape doesn't match libtiff's built-in field definition (a scalar for a list tag, the wrong length for a fixed-count tag, a ColorMap that isn't a list). Whether a hand-kept table of libtiff's tags catches every branch without blocking legitimate saves can only be settled by a build.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:_getencoder",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only TIFF save is catalog.photo, and it re-saves the app's own stored JPEG thumbnail with no options. Without a compression setting, which neither the request nor a JPEG's info supplies, Pillow writes the TIFF with its own encoder and never uses libtiff, and the uploaded file's TIFF tags are not carried over. The app does no other TIFF or libtiff save.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-993g-76c3-p5m4",
+   "case": null,
+   "fixed_version": "2.13.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.jwks_client:PyJWKClient.fetch_data is not reached by shop: The only PyJWKClient URI comes from the SHOP_COURIER_JWKS environment variable or a fixed http://127.0.0.1 default. The app never builds it from a token's jku or any other input, so no attacker can choose a file://, ftp:// or data: scheme.",
+   "triage": {
+    "reason": "PyJWKClient.fetch_data is the single place where self.uri is passed to urllib.request.urlopen, so every key fetch goes through it. A wrapper can parse self.uri and raise PyJWKClientError unless the scheme is http or https, which matches the upstream recommended pre-validation. Malicious and legitimate URIs differ only by scheme, so the check is clear-cut.",
+    "source_file": "jwt/jwks_client.py",
+    "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only PyJWKClient URI comes from the SHOP_COURIER_JWKS environment variable or a fixed http://127.0.0.1 default. The app never builds it from a token's jku or any other input, so no attacker can choose a file://, ftp:// or data: scheme.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-9v7f-9g4p-ffgj",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.jwks_client:PyJWKClient.fetch_data is not reached by shop: The JWKS endpoint is fixed by configuration and is the service's own route, which never redirects. No custom headers are passed to PyJWKClient, so an attacker cannot influence the endpoint's response or cause a redirect.",
+   "triage": {
+    "reason": "The fix changes only PyJWKClient.fetch_data, which every JWKS fetch passes through, but the redirect happens inside urlopen and the function's arguments (just self and the trusted URI) don't show it. A guard there may need to stop redirects during the call, or the shared urllib HTTPRedirectHandler.redirect_request may need guarding instead. A build should settle which works.",
+    "source_file": "jwt/jwks_client.py",
+    "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+    "verdict": "unsure"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The JWKS endpoint is fixed by configuration and is the service's own route, which never redirects. No custom headers are passed to PyJWKClient, so an attacker cannot influence the endpoint's response or cause a redirect.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-ffc3-869f-jxw9",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: Every key passed to HMAC prepare_key is a fixed secret: SHOP_SECRET, or the courier's oct key from the shop's own JWKS route. None is PEM text and none can be set by an attacker, so the PEM-confusion bypass cannot happen.",
+   "triage": {
+    "reason": "The hole is that HMACAlgorithm.prepare_key relies on a strict PEM regex that misses formats the cryptography loader still accepts. A wrapper on prepare_key can refuse any key containing a matching BEGIN/END pair for a supported PEM label (the fix's lenient one-pass scan) and otherwise call the original. Wrapping prepare_key instead of utils.is_pem_format avoids the copy that algorithms.py imports by name.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Every key passed to HMAC prepare_key is a fixed secret: SHOP_SECRET, or the courier's oct key from the shop's own JWKS route. None is PEM text and none can be set by an attacker, so the PEM-confusion bypass cannot happen.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-p4g4-x82p-q773",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: The app never uses an RSA or EC public key, in DER or any other form, as an HMAC key. Every HS* key is a fixed shared secret from config or from the app's own random JWKS entry.",
+   "triage": {
+    "reason": "The fix only changes HMACAlgorithm.prepare_key, the pure-Python function that every HS* key passes through. A wrapper can refuse the call when the key bytes parse as a DER public key or a DER X.509 certificate using cryptography's loaders, and otherwise call the original. Random HMAC secrets don't parse as DER, so they are still accepted.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never uses an RSA or EC public key, in DER or any other form, as an HMAC key. Every HS* key is a fixed shared secret from config or from the app's own random JWKS entry.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xgmm-8j9v-c9wx",
+   "case": null,
+   "fixed_version": "2.13.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: No JWK JSON string or public key is ever passed as the key to an HS* decode. The keys are fixed secrets, and every decode call lists HS* algorithms only.",
+   "triage": {
+    "reason": "HMACAlgorithm.prepare_key is where every HS* verification turns the key into the HMAC secret, and it already refuses PEM and SSH keys. A wrapper that also refuses keys that parse as a JSON object with an asymmetric \"kty\" (RSA, EC or OKP) closes the forgery. Real HMAC secrets don't look like that, so normal use is unaffected.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "No JWK JSON string or public key is ever passed as the key to an HS* decode. The keys are fixed secrets, and every decode call lists HS* algorithms only.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-34jh-p97f-mpxf",
+   "case": null,
+   "fixed_version": "2.2.2",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.poolmanager:PoolManager.urlopen is not reached by shop: The application never sets a Proxy-Authorization header. requests also calls urllib3 with redirect=False, so PoolManager never follows a redirect.",
+   "triage": {
+    "reason": "The upstream fix only changes a default value (DEFAULT_REMOVE_HEADERS_ON_REDIRECT), and a data fix like that normally points to upgrade_only. However, the cross-origin header stripping runs inside PoolManager.urlopen when it follows a redirect. A guard there could refuse a redirect that changes host while Proxy-Authorization is still in the headers, so the header would never be resent. A build should confirm this catches every redirect path and leaves legitimate traffic working.",
+    "source_file": "urllib3/poolmanager.py",
+    "target": "urllib3.poolmanager:PoolManager.urlopen",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The application never sets a Proxy-Authorization header. requests also calls urllib3 with redirect=False, so PoolManager never follows a redirect.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-pq67-6m6q-mj2v",
+   "case": null,
+   "fixed_version": "2.5.0",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.poolmanager:PoolManager.urlopen is not reached by shop: No PoolManager is created with retries. requests passes its retries on each request, not at pool level.",
+   "triage": {
+    "reason": "The bug is a logic error: PoolManager ignores the retries value it was created with when it follows redirects. Every redirect goes through PoolManager.urlopen, which calls itself again for the next hop. A wrapper there could look at self.connection_pool_kw['retries'] and refuse the follow-up call when that pool-level setting disables or limits redirects, but it can only refuse, not change the behaviour, so only a build can show whether this works without breaking normal requests.",
+    "source_file": "urllib3/poolmanager.py",
+    "target": "urllib3.poolmanager:PoolManager.urlopen",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "No PoolManager is created with retries. requests passes its retries on each request, not at pool level.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  }
+ ],
+ "usage": {
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "calls": 0
+ }
+}

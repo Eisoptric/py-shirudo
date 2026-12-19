@@ -1,0 +1,22 @@
+{
+ "id": "requests-ghsa-9hjg-9r4m-mvj7",
+ "target": "requests.utils:get_netrc_auth",
+ "fixes": [
+  "GHSA-9hjg-9r4m-mvj7",
+  "CVE-2024-47081",
+  "PYSEC-2026-1872"
+ ],
+ "advisory": "Requests vulnerable to .netrc credentials leak via malicious URLs\n\n### Impact\n\nDue to a URL parsing issue, Requests releases prior to 2.32.4 may leak .netrc credentials to third parties for specific maliciously-crafted URLs.\n\n### Workarounds\nFor older versions of Requests, use of the .netrc file can be disabled with `trust_env=False` on your Requests Session ([docs](https://requests.readthedocs.io/en/latest/api/#requests.Session.trust_env)).\n\n### References\nhttps://github.com/psf/requests/pull/6965\nhttps://seclists.org/fulldisclosure/2025/Jun/2",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/requests/utils.py",
+ "package": "requests",
+ "version": "2.31.0",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

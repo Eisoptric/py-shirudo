@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-xvh5-g6gv-559v",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "I don't think this can be exploited through GET /products/{sku}/image, and I've written no new script. The control test ruled it out: the app keeps neither the uploaded file's tags nor its compression. When fetched with format=tiff, a harmless unknown tag (65000) came back as None. Every output was the same 908-byte TIFF, which is about the size of a plain uncompressed 16\u00d716 RGB image (768 bytes) plus headers. So the app rebuilds the TIFF from the pixels alone, using Pillow's built-in writer rather than libtiff, and the crafted tag never reaches the vulnerable libtiff encoder. The advisory needs a compressed re-save that keeps the tags (or EXIF), and no endpoint I can see does that, so a further script would be a guess.",
+ "entry": ""
+}

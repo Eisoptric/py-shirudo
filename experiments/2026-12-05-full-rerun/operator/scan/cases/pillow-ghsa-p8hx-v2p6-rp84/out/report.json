@@ -1,0 +1,1395 @@
+{
+ "accepted": true,
+ "patch": "def load(self):\n    if self.tile:\n        limit = Image.MAX_IMAGE_PIXELS\n        if limit is not None:\n            w, h = self.size\n            pixels = w * h\n            if pixels > 2 * limit:\n                msg = (\n                    f\"Image size ({pixels} pixels) exceeds limit of {2 * limit} \"\n                    \"pixels, could be decompression bomb DOS attack.\"\n                )\n                raise Blocked(\n                    \"decompression bomb frame after seek\",\n                    instead=Image.DecompressionBombError(msg),\n                )\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def load(self):\n    tile = self.tile\n    if tile and self.format in (\"MPO\", \"DCX\", \"MIC\"):\n        limit = Image.MAX_IMAGE_PIXELS\n        if limit is not None:\n            w, h = self.size\n            pixels = w * h\n            if pixels > 2 * limit:\n                msg = (\n                    f\"Image size ({pixels} pixels) exceeds limit of {2 * limit} \"\n                    \"pixels, could be decompression bomb DOS attack.\"\n                )\n                raise Blocked(\n                    \"decompression bomb frame after seek\",\n                    instead=Image.DecompressionBombError(msg),\n                )\n    return original(self)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 2,
+   "patch": "def load(self):\n    if self.tile:\n        limit = Image.MAX_IMAGE_PIXELS\n        if limit is not None:\n            w, h = self.size\n            pixels = w * h\n            if pixels > 2 * limit:\n                msg = (\n                    f\"Image size ({pixels} pixels) exceeds limit of {2 * limit} \"\n                    \"pixels, could be decompression bomb DOS attack.\"\n                )\n                raise Blocked(\n                    \"decompression bomb frame after seek\",\n                    instead=Image.DecompressionBombError(msg),\n                )\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        8,
+        8
+       ],
+       [
+        34,
+        241
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        16,
+        16
+       ],
+       [
+        200,
+        200
+       ]
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (OSError)",
+     "patched": "raised (OSError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        1,
+        1
+       ],
+       [
+        1024,
+        1024
+       ]
+      ],
+      "mode": "1",
+      "seek": [
+       1,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        8,
+        8
+       ],
+       [
+        300,
+        300
+       ],
+       [
+        8,
+        8
+       ]
+      ],
+      "mode": "L",
+      "seek": [
+       1
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (EOFError)",
+     "patched": "raised (EOFError)",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        64,
+        128
+       ],
+       [
+        64,
+        128
+       ]
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        64,
+        128
+       ],
+       [
+        64,
+        128
+       ]
+      ],
+      "seek": [
+       1,
+       0
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def load(self):\n    if self.tile:\n        limit = Image.MAX_IMAGE_PIXELS\n        if limit is not None:\n            w, h = self.size\n            pixels = w * h\n            if pixels > 2 * limit:\n                msg = (\n                    f\"Image size ({pixels} pixels) exceeds limit of {2 * limit} \"\n                    \"pixels, could be decompression bomb DOS attack.\"\n                )\n                raise Blocked(\n                    \"decompression bomb frame after seek\",\n                    instead=Image.DecompressionBombError(msg),\n                )\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        64,
+        64
+       ],
+       [
+        82,
+        100
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        1024,
+        8
+       ],
+       [
+        1024,
+        9
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        8,
+        8
+       ],
+       [
+        100,
+        100
+       ],
+       [
+        8,
+        8
+       ]
+      ],
+      "seek": [
+       1,
+       0,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        1024,
+        8
+       ],
+       [
+        1024,
+        8
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        1024,
+        8
+       ],
+       [
+        1024,
+        8
+       ]
+      ],
+      "seek": [
+       1,
+       0
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        40,
+        40
+       ],
+       [
+        200,
+        200
+       ]
+      ],
+      "seek": [
+       0
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        3,
+        5
+       ],
+       [
+        129,
+        65
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        16,
+        16
+       ],
+       [
+        512,
+        17
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        500,
+        500
+       ]
+      ],
+      "seek": [
+       7
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        64,
+        100
+       ],
+       [
+        200,
+        200
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        12,
+        12
+       ],
+       [
+        180,
+        180
+       ]
+      ],
+      "seek": [
+       1,
+       1,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        6,
+        6
+       ],
+       [
+        250,
+        250
+       ]
+      ],
+      "seek": [
+       0,
+       1,
+       0
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        33,
+        33
+       ],
+       [
+        1000,
+        1000
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        5,
+        5
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        300,
+        300
+       ]
+      ],
+      "seek": [
+       4,
+       0
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        7,
+        7
+       ],
+       [
+        1024,
+        10
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        8,
+        8
+       ],
+       [
+        100,
+        100
+       ],
+       [
+        120,
+        120
+       ],
+       [
+        150,
+        150
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompression bomb frame after seek)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        32,
+        32
+       ],
+       [
+        64,
+        64
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        2,
+        2
+       ],
+       [
+        1024,
+        4
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        100,
+        40
+       ],
+       [
+        100,
+        40
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        48,
+        48
+       ],
+       [
+        48,
+        48
+       ]
+      ],
+      "mode": "L"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        16,
+        16
+       ],
+       [
+        50,
+        80
+       ]
+      ],
+      "seek": [
+       1,
+       0,
+       1
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        7,
+        3
+       ],
+       [
+        63,
+        65
+       ]
+      ],
+      "mode": "1"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        64,
+        64
+       ]
+      ],
+      "mode": "L"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ],
+       [
+        20,
+        20
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "MPO",
+      "frames": [
+       [
+        40,
+        30
+       ],
+       [
+        40,
+        30
+       ]
+      ],
+      "seek": [
+       1
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "format": "DCX",
+      "frames": [
+       [
+        4,
+        4
+       ],
+       [
+        90,
+        45
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      1,
+      1
+     ],
+     [
+      91,
+      91
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      128,
+      64
+     ],
+     [
+      1024,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      9,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      1024,
+      9
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      10,
+      10
+     ],
+     [
+      400,
+      400
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "seek": [
+     2,
+     0,
+     1
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      20,
+      20
+     ],
+     [
+      256,
+      256
+     ],
+     [
+      20,
+      20
+     ]
+    ],
+    "seek": [
+     1,
+     1
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      90,
+      90
+     ],
+     [
+      100,
+      100
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      2,
+      2
+     ],
+     [
+      1024,
+      1024
+     ],
+     [
+      700,
+      300
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      64,
+      64
+     ],
+     [
+      96,
+      96
+     ]
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      8,
+      8
+     ],
+     [
+      64,
+      64
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      1024,
+      4
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      8,
+      8
+     ],
+     [
+      9,
+      9
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      11,
+      11
+     ],
+     [
+      12,
+      12
+     ],
+     [
+      13,
+      13
+     ],
+     [
+      14,
+      14
+     ],
+     [
+      60,
+      60
+     ]
+    ],
+    "seek": [
+     7
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      64,
+      64
+     ],
+     [
+      64,
+      64
+     ]
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      1024,
+      4
+     ],
+     [
+      1024,
+      4
+     ]
+    ],
+    "seek": [
+     1,
+     0
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      60,
+      60
+     ],
+     [
+      30,
+      30
+     ],
+     [
+      5,
+      5
+     ]
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 46990,
+  "patched_ns": 47062,
+  "overhead_ns": 72,
+  "overhead_pct": 0.2
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      1,
+      1
+     ],
+     [
+      91,
+      91
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      128,
+      64
+     ],
+     [
+      1024,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      9,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      1024,
+      9
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      10,
+      10
+     ],
+     [
+      400,
+      400
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "seek": [
+     2,
+     0,
+     1
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      20,
+      20
+     ],
+     [
+      256,
+      256
+     ],
+     [
+      20,
+      20
+     ]
+    ],
+    "seek": [
+     1,
+     1
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      90,
+      90
+     ],
+     [
+      100,
+      100
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      2,
+      2
+     ],
+     [
+      1024,
+      1024
+     ],
+     [
+      700,
+      300
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      64,
+      64
+     ],
+     [
+      96,
+      96
+     ]
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      8,
+      8
+     ],
+     [
+      64,
+      64
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      1024
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      1024,
+      4
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "mode": "1"
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      8,
+      8
+     ],
+     [
+      9,
+      9
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      11,
+      11
+     ],
+     [
+      12,
+      12
+     ],
+     [
+      13,
+      13
+     ],
+     [
+      14,
+      14
+     ],
+     [
+      60,
+      60
+     ]
+    ],
+    "seek": [
+     7
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      64,
+      64
+     ],
+     [
+      64,
+      64
+     ]
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      1024,
+      4
+     ],
+     [
+      1024,
+      4
+     ]
+    ],
+    "seek": [
+     1,
+     0
+    ]
+   },
+   {
+    "format": "MPO",
+    "frames": [
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   {
+    "format": "DCX",
+    "frames": [
+     [
+      60,
+      60
+     ],
+     [
+      30,
+      30
+     ],
+     [
+      5,
+      5
+     ]
+    ]
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-p8hx-v2p6-rp84",
+ "target": "PIL.ImageFile:ImageFile.load"
+}

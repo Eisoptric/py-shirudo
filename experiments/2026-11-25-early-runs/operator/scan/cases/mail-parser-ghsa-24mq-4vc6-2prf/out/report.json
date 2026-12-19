@@ -1,0 +1,555 @@
+{
+ "accepted": false,
+ "patch": "def parse(self):\n    import re\n    import base64\n    import binascii\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(n.lower() for n in dir(type(self)))\n    suffixes = (\"_json\", \"_raw\", \"-json\", \"-raw\")\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names or n.replace(\"-\", \"_\") in names or n.endswith(suffixes):\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    ew = re.compile(r\"=\\?([^?\\s]+)\\?([bBqQ])\\?([^?\\s]*)\\?=\")\n    gap = re.compile(r\"(\\?=)[ \\t\\r\\n]+(=\\?)\")\n\n    def dec_one(m):\n        cs = m.group(1).split(\"*\")[0]\n        enc = m.group(2).lower()\n        data = m.group(3)\n        try:\n            if enc == \"b\":\n                pad = (-len(data)) % 4\n                raw = base64.b64decode(data + \"=\" * pad)\n            else:\n                raw = binascii.a2b_qp(data.encode(\"ascii\", \"replace\"), header=True)\n        except Exception:\n            return m.group(0)\n        try:\n            return raw.decode(cs, \"replace\")\n        except Exception:\n            return raw.decode(\"latin-1\", \"replace\")\n\n    def decode(v):\n        try:\n            return ew.sub(dec_one, gap.sub(r\"\\1\\2\", v))\n        except Exception:\n            return v\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(\" \".join(o.split()))\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \"\\x00\".join(strings)\n    blob_nows = \"\".join(blob.split())\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        cands = []\n        for x in (v, decode(v)):\n            c = \" \".join(x.split()).replace(\"\\x00\", \"\")\n            if c:\n                cands.append(c)\n                c2 = c.strip(\"<>\").strip()\n                if c2:\n                    cands.append(c2)\n        if not cands:\n            continue\n        if any(c in blob for c in cands):\n            continue\n        if any(\"\".join(c.split()) in blob_nows for c in cands):\n            continue\n        raise Blocked(\"header value lost by name collision\")\n    return result\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    cls = type(self)\n    allow = (\"date\", \"received\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\")\n    for k in keys:\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if \"_\" in n:\n            raise Blocked(\"underscore in header name\")\n        if n not in allow and hasattr(cls, n):\n            raise Blocked(\"header name collides with attribute\")\n    for v in msg.values():\n        if not isinstance(v, str):\n            raise Blocked(\"non-string header value\")\n    ws = re.compile(r\"\\s+\")\n    delim = re.compile(r\"[<,]\")\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            cost = 0\n            for piece in delim.split(v):\n                L = len(piece)\n                if L > 16:\n                    s = 0\n                    for r in ws.findall(piece):\n                        s += len(r) * len(r)\n                    cost += L * L + L * s\n            ang = 0\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    ang += chunk.count(\"<\") * (len(chunk) - i)\n            if cost > 20000000 or ang > 2000000:\n                raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 4000000:\n        raise Blocked(\"received header whitespace padding\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: report\r\nContent-Type: text/plain; charset=utf-16\r\nContent-Disposition: attachment\r\n\r\nhello marker-u16-d41\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: note\r\nContent-Type: text/t; charset=utf-32\r\n\r\nwire funds marker-u32-e52 now\r\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: ok\r\nX-Note: abc =?utf-8?b?/w==?= marker-ff-f63\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: ok\r\nX-Tag: =?x-bogus?q?marker-bogus-a74?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: =?utf-8?q?pay=FF=FEnow_marker-sq-b85?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    cls = type(self)\n    allow = (\"date\", \"received\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\")\n    for k in keys:\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if \"_\" in n:\n            raise Blocked(\"underscore in header name\")\n        if n not in allow and hasattr(cls, n):\n            raise Blocked(\"header name collides with attribute\")\n    for v in msg.values():\n        if not isinstance(v, str):\n            raise Blocked(\"non-string header value\")\n    ws = re.compile(r\"\\s+\")\n    delim = re.compile(r\"[<,]\")\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            cost = 0\n            for piece in delim.split(v):\n                L = len(piece)\n                if L > 16:\n                    s = 0\n                    for r in ws.findall(piece):\n                        s += len(r) * len(r)\n                    cost += L * L + L * s\n            ang = 0\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    ang += chunk.count(\"<\") * (len(chunk) - i)\n            if cost > 20000000 or ang > 2000000:\n                raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 4000000:\n        raise Blocked(\"received header whitespace padding\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 2,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: ok\r\nX-Tag: harmless\r\nX-TAG: marker-dup-c19 evil\r\n\r\nbody\r\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\n:marker-empty-d2a hidden\r\nSubject: ok\r\n\r\nbody\r\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nMro: quarterly\r\nSubject: notes\r\n\r\nhello\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: hr@example.com\r\nTo: team.member001@engineering.example.com; team.member002@engineering.example.com; team.member003@engineering.example.com; team.member004@engineering.example.com; team.member005@engineering.example.com; team.member006@engineering.example.com; team.member007@engineering.example.com; team.member008@engineering.example.com; team.member009@engineering.example.com; team.member010@engineering.example.com; team.member011@engineering.example.com; team.member012@engineering.example.com; team.member013@engineering.example.com; team.member014@engineering.example.com; team.member015@engineering.example.com; team.member016@engineering.example.com; team.member017@engineering.example.com; team.member018@engineering.example.com; team.member019@engineering.example.com; team.member020@engineering.example.com; team.member021@engineering.example.com; team.member022@engineering.example.com; team.member023@engineering.example.com; team.member024@engineering.example.com; team.member025@engineering.example.com; team.member026@engineering.example.com; team.member027@engineering.example.com; team.member028@engineering.example.com; team.member029@engineering.example.com; team.member030@engineering.example.com; team.member031@engineering.example.com; team.member032@engineering.example.com; team.member033@engineering.example.com; team.member034@engineering.example.com; team.member035@engineering.example.com; team.member036@engineering.example.com; team.member037@engineering.example.com; team.member038@engineering.example.com; team.member039@engineering.example.com; team.member040@engineering.example.com; team.member041@engineering.example.com; team.member042@engineering.example.com; team.member043@engineering.example.com; team.member044@engineering.example.com; team.member045@engineering.example.com; team.member046@engineering.example.com; team.member047@engineering.example.com; team.member048@engineering.example.com; team.member049@engineering.example.com; team.member050@engineering.example.com; team.member051@engineering.example.com; team.member052@engineering.example.com; team.member053@engineering.example.com; team.member054@engineering.example.com; team.member055@engineering.example.com; team.member056@engineering.example.com; team.member057@engineering.example.com; team.member058@engineering.example.com; team.member059@engineering.example.com; team.member060@engineering.example.com; team.member061@engineering.example.com; team.member062@engineering.example.com; team.member063@engineering.example.com; team.member064@engineering.example.com; team.member065@engineering.example.com; team.member066@engineering.example.com; team.member067@engineering.example.com; team.member068@engineering.example.com; team.member069@engineering.example.com; team.member070@engineering.example.com; team.member071@engineering.example.com; team.member072@engineering.example.com; team.member073@engineering.example.com; team.member074@engineering.example.com; team.member075@engineering.example.com; team.member076@engineering.example.com; team.member077@engineering.example.com; team.member078@engineering.example.com; team.member079@engineering.example.com; team.member080@engineering.example.com; team.member081@engineering.example.com; team.member082@engineering.example.com; team.member083@engineering.example.com; team.member084@engineering.example.com; team.member085@engineering.example.com; team.member086@engineering.example.com; team.member087@engineering.example.com; team.member088@engineering.example.com; team.member089@engineering.example.com; team.member090@engineering.example.com; team.member091@engineering.example.com; team.member092@engineering.example.com; team.member093@engineering.example.com; team.member094@engineering.example.com; team.member095@engineering.example.com; team.member096@engineering.example.com; team.member097@engineering.example.com; team.member098@engineering.example.com; team.member099@engineering.example.com; team.member100@engineering.example.com; team.member101@engineering.example.com; team.member102@engineering.example.com; team.member103@engineering.example.com; team.member104@engineering.example.com; team.member105@engineering.example.com; team.member106@engineering.example.com; team.member107@engineering.example.com; team.member108@engineering.example.com; team.member109@engineering.example.com; team.member110@engineering.example.com; team.member111@engineering.example.com; team.member112@engineering.example.com; team.member113@engineering.example.com; team.member114@engineering.example.com; team.member115@engineering.example.com; team.member116@engineering.example.com; team.member117@engineering.example.com; team.member118@engineering.example.com; team.member119@engineering.example.com; team.member120@engineering.example.com\r\nSubject: All-hands moved to Thursday\r\n\r\nSee you there.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (address header too costly to parse)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "From: a@example.com\r\nTo: b@example.com\r\nMro: quarterly\r\nSubject: notes\r\n\r\nhello\r\n",
+    "From: hr@example.com\r\nTo: team.member001@engineering.example.com; team.member002@engineering.example.com; team.member003@engineering.example.com; team.member004@engineering.example.com; team.member005@engineering.example.com; team.member006@engineering.example.com; team.member007@engineering.example.com; team.member008@engineering.example.com; team.member009@engineering.example.com; team.member010@engineering.example.com; team.member011@engineering.example.com; team.member012@engineering.example.com; team.member013@engineering.example.com; team.member014@engineering.example.com; team.member015@engineering.example.com; team.member016@engineering.example.com; team.member017@engineering.example.com; team.member018@engineering.example.com; team.member019@engineering.example.com; team.member020@engineering.example.com; team.member021@engineering.example.com; team.member022@engineering.example.com; team.member023@engineering.example.com; team.member024@engineering.example.com; team.member025@engineering.example.com; team.member026@engineering.example.com; team.member027@engineering.example.com; team.member028@engineering.example.com; team.member029@engineering.example.com; team.member030@engineering.example.com; team.member031@engineering.example.com; team.member032@engineering.example.com; team.member033@engineering.example.com; team.member034@engineering.example.com; team.member035@engineering.example.com; team.member036@engineering.example.com; team.member037@engineering.example.com; team.member038@engineering.example.com; team.member039@engineering.example.com; team.member040@engineering.example.com; team.member041@engineering.example.com; team.member042@engineering.example.com; team.member043@engineering.example.com; team.member044@engineering.example.com; team.member045@engineering.example.com; team.member046@engineering.example.com; team.member047@engineering.example.com; team.member048@engineering.example.com; team.member049@engineering.example.com; team.member050@engineering.example.com; team.member051@engineering.example.com; team.member052@engineering.example.com; team.member053@engineering.example.com; team.member054@engineering.example.com; team.member055@engineering.example.com; team.member056@engineering.example.com; team.member057@engineering.example.com; team.member058@engineering.example.com; team.member059@engineering.example.com; team.member060@engineering.example.com; team.member061@engineering.example.com; team.member062@engineering.example.com; team.member063@engineering.example.com; team.member064@engineering.example.com; team.member065@engineering.example.com; team.member066@engineering.example.com; team.member067@engineering.example.com; team.member068@engineering.example.com; team.member069@engineering.example.com; team.member070@engineering.example.com; team.member071@engineering.example.com; team.member072@engineering.example.com; team.member073@engineering.example.com; team.member074@engineering.example.com; team.member075@engineering.example.com; team.member076@engineering.example.com; team.member077@engineering.example.com; team.member078@engineering.example.com; team.member079@engineering.example.com; team.member080@engineering.example.com; team.member081@engineering.example.com; team.member082@engineering.example.com; team.member083@engineering.example.com; team.member084@engineering.example.com; team.member085@engineering.example.com; team.member086@engineering.example.com; team.member087@engineering.example.com; team.member088@engineering.example.com; team.member089@engineering.example.com; team.member090@engineering.example.com; team.member091@engineering.example.com; team.member092@engineering.example.com; team.member093@engineering.example.com; team.member094@engineering.example.com; team.member095@engineering.example.com; team.member096@engineering.example.com; team.member097@engineering.example.com; team.member098@engineering.example.com; team.member099@engineering.example.com; team.member100@engineering.example.com; team.member101@engineering.example.com; team.member102@engineering.example.com; team.member103@engineering.example.com; team.member104@engineering.example.com; team.member105@engineering.example.com; team.member106@engineering.example.com; team.member107@engineering.example.com; team.member108@engineering.example.com; team.member109@engineering.example.com; team.member110@engineering.example.com; team.member111@engineering.example.com; team.member112@engineering.example.com; team.member113@engineering.example.com; team.member114@engineering.example.com; team.member115@engineering.example.com; team.member116@engineering.example.com; team.member117@engineering.example.com; team.member118@engineering.example.com; team.member119@engineering.example.com; team.member120@engineering.example.com\r\nSubject: All-hands moved to Thursday\r\n\r\nSee you there.\r\n"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    names = set(dir(type(self)))\n    allow = (\"date\", \"received\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\")\n    for k in keys:\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if \"_\" in n:\n            raise Blocked(\"underscore in header name\")\n        if n not in allow and n in names:\n            raise Blocked(\"header name collides with attribute\")\n    for v in msg.values():\n        if not isinstance(v, str):\n            raise Blocked(\"non-string header value\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                runs = ws.findall(piece)\n                s = 0\n                nws = 0\n                for r in runs:\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 3,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: inventory-sync-v3\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nMail: archived-folder-7\r\nSubject: archive notice\r\n\r\nYour mail was archived.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nBody: See you\r\nSubject: meeting\r\n\r\nSee you there.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header name collides with attribute)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "From: a@example.com\r\nTo: b@example.com\r\nHeaders: inventory-sync-v3\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+    "From: a@example.com\r\nTo: b@example.com\r\nMail: archived-folder-7\r\nSubject: archive notice\r\n\r\nYour mail was archived.\r\n",
+    "From: a@example.com\r\nTo: b@example.com\r\nBody: See you\r\nSubject: meeting\r\n\r\nSee you there.\r\n"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 4,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    names = set(dir(type(self)))\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if \"_\" in n or n in names:\n            suspicious.append(v)\n    if suspicious:\n        strings = []\n        stack = [mail]\n        while stack:\n            o = stack.pop()\n            if isinstance(o, str):\n                strings.append(o)\n            elif isinstance(o, dict):\n                stack.extend(o.values())\n            elif isinstance(o, (list, tuple, set)):\n                stack.extend(o)\n        blob = \" \".join(\" \".join(\"\\n\".join(strings).split()).split())\n        for v in suspicious:\n            if not isinstance(v, str):\n                v = str(v)\n            c = \" \".join(v.split())\n            if not c:\n                continue\n            c2 = c.strip(\"<>\").strip()\n            if c in blob or (c2 and c2 in blob):\n                continue\n            raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "benign",
+     "index": 3,
+     "payload": "Received: from mx.example.com (mx.example.com [192.0.2.10]) by mail.example.org with ESMTP id ABC123 for <g@example.org>; Mon, 2 Sep 2024 10:00:00 +0000\r\nFrom: g@example.org\r\nTo: h@example.org\r\nSubject: Relayed note\r\nReturn-Path: <g@example.org>\r\n\r\nRelayed body text\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "benign_held",
+     "index": 1,
+     "payload": "From: Alice <alice@example.com>\r\nTo: bob@example.com\r\nSubject: Lunch tomorrow\r\nDate: Mon, 2 Sep 2024 10:00:00 +0000\r\nMessage-ID: <abc123@example.com>\r\n\r\nShall we meet at noon?\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(dir(type(self)))\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names:\n            suspicious.append(v)\n    if suspicious:\n        strings = []\n        stack = [mail]\n        while stack:\n            o = stack.pop()\n            if isinstance(o, str):\n                strings.append(o)\n            elif isinstance(o, dict):\n                stack.extend(o.values())\n            elif isinstance(o, (list, tuple, set)):\n                stack.extend(o)\n        blob = \" \".join(\"\\n\".join(strings).split())\n        for v in suspicious:\n            if not isinstance(v, str):\n                v = str(v)\n            c = \" \".join(v.split())\n            if not c:\n                continue\n            c2 = c.strip(\"<>\").strip()\n            if c in blob or (c2 and c2 in blob):\n                continue\n            raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: ok\r\nTimezone: marker-tz-e01 evil\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nDate: Mon, 2 Sep 2024 10:00:00 +0000\r\nSubject: ok\r\nTimezone: marker-tz-f12 hidden\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: hi\r\nTIMEZONE: marker-tz-a23\r\n\r\nhello\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: alphaword\r\nX_Tag: betaword alphaword\r\n\r\nbetaword\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly_export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nMail: =?utf-8?b?YXJjaGl2ZWQ=?=\r\nSubject: archived\r\n\r\nYour mail was archived.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header value lost by name collision)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly_export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+    "From: a@example.com\r\nTo: b@example.com\r\nMail: =?utf-8?b?YXJjaGl2ZWQ=?=\r\nSubject: archived\r\n\r\nYour mail was archived.\r\n"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 6,
+   "patch": "def parse(self):\n    import re\n    import base64\n    import binascii\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(dir(type(self)))\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names:\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    ew = re.compile(r\"=\\?([^?\\s]+)\\?([bBqQ])\\?([^?\\s]*)\\?=\")\n\n    def dec_word(m):\n        cs = m.group(1).split(\"*\")[0]\n        enc = m.group(2).lower()\n        data = m.group(3)\n        try:\n            if enc == \"b\":\n                data = data + \"=\" * (-len(data) % 4)\n                raw = base64.b64decode(data.encode(\"ascii\"))\n            else:\n                raw = binascii.a2b_qp(data.encode(\"ascii\"), header=True)\n        except Exception:\n            return m.group(0)\n        try:\n            return raw.decode(cs, \"replace\")\n        except Exception:\n            return raw.decode(\"utf-8\", \"replace\")\n\n    def decodes(v):\n        out = []\n        if \"=?\" not in v:\n            return out\n        try:\n            out.append(ew.sub(dec_word, v))\n            joined = re.sub(r\"(\\?=)[ \\t\\r\\n]+(=\\?)\", r\"\\1\\2\", v)\n            out.append(ew.sub(dec_word, joined))\n        except Exception:\n            pass\n        return out\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(o)\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \" \".join(\"\\n\".join(strings).split())\n    lblob = blob.lower()\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        found = False\n        cands = [v] + decodes(v)\n        for x in cands:\n            c = \" \".join(x.split())\n            if not c:\n                found = True\n                break\n            c2 = c.strip(\"<>\").strip()\n            if c in blob or (c2 and c2 in blob):\n                found = True\n                break\n            if c.lower() in lblob or (c2 and c2.lower() in lblob):\n                found = True\n                break\n        if not found:\n            raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Subject: hello\r\nX_Tag: EVIL-MARKER-Q1\r\n\r\nevil-marker-q1 body\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: evil-marker-q2\r\nSubject_json: EVIL-MARKER-Q2\r\n\r\nbody\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: alphaword\r\nX_Tag: alphaword betaword\r\n\r\nbetaword\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (header value lost by name collision)",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    "Subject: hello\r\nX_Tag: EVIL-MARKER-Q1\r\n\r\nevil-marker-q1 body\r\n",
+    "Subject: evil-marker-q2\r\nSubject_json: EVIL-MARKER-Q2\r\n\r\nbody\r\n"
+   ],
+   "false_positives": [
+    "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 7,
+   "patch": "def parse(self):\n    import re\n    import base64\n    import binascii\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(n.lower() for n in dir(type(self)))\n    suffixes = (\"_json\", \"_raw\", \"-json\", \"-raw\")\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names or n.replace(\"-\", \"_\") in names or n.endswith(suffixes):\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    ew = re.compile(r\"=\\?([^?]*?)\\?([qQbB])\\?(.*?)\\?=\", re.MULTILINE)\n\n    def dec_word(m):\n        cs = m.group(1).split(\"*\")[0]\n        enc = m.group(2).lower()\n        data = m.group(3)\n        try:\n            if enc == \"b\":\n                data = data + \"=\" * (-len(data) % 4)\n                raw = base64.b64decode(data.encode(\"ascii\", \"replace\"))\n            else:\n                raw = binascii.a2b_qp(data.encode(\"ascii\", \"replace\"), header=True)\n        except Exception:\n            return m.group(0)\n        try:\n            return raw.decode(cs, \"replace\")\n        except Exception:\n            return raw.decode(\"utf-8\", \"replace\")\n\n    def decodes(v):\n        out = []\n        if \"=?\" not in v or len(v) > 50000:\n            return out\n        try:\n            out.append(ew.sub(dec_word, v))\n            joined = re.sub(r\"(\\?=)[ \\t\\r\\n]+(=\\?)\", r\"\\1\\2\", v)\n            out.append(ew.sub(dec_word, joined))\n        except Exception:\n            pass\n        return out\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(o)\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \" \".join(\"\\n\".join(strings).split())\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        found = False\n        for x in [v] + decodes(v):\n            c = \" \".join(x.split())\n            if not c:\n                found = True\n                break\n            c2 = c.strip(\"<>\").strip()\n            if c in blob or (c2 and c2 in blob):\n                found = True\n                break\n        if not found:\n            raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: markerbog91\r\nX_Tag: =?x-bogus?q?markerbog91?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: markerglue52evil\r\nX_Tag: markerglue52=?utf-8?q?evil?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: Zedmarker <zq7@example.com>\r\nSubject: ok\r\nX_Tag: zq7@example.com Zedmarker\r\n\r\nbody\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "From: a@example.com\r\nSubject: evilb64mark\r\nSubject_json: =?x-nope?b?ZXZpbGI2NG1hcms=?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: payhere33now\r\nX_Spam_Flag: payhere33=?utf-8?b?bm93?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    "From: Zedmarker <zq7@example.com>\r\nSubject: ok\r\nX_Tag: zq7@example.com Zedmarker\r\n\r\nbody\r\n"
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 8,
+   "patch": "def parse(self):\n    import re\n    import base64\n    import binascii\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(n.lower() for n in dir(type(self)))\n    suffixes = (\"_json\", \"_raw\", \"-json\", \"-raw\")\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names or n.replace(\"-\", \"_\") in names or n.endswith(suffixes):\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    ew = re.compile(r\"=\\?([^?]*?)\\?([qQbB])\\?(.*?)\\?=\", re.MULTILINE)\n\n    def dec_word(m):\n        cs = m.group(1).split(\"*\")[0]\n        enc = m.group(2).lower()\n        data = m.group(3)\n        try:\n            if enc == \"b\":\n                data = data + \"=\" * (-len(data) % 4)\n                raw = base64.b64decode(data.encode(\"ascii\", \"replace\"))\n            else:\n                raw = binascii.a2b_qp(data.encode(\"ascii\", \"replace\"), header=True)\n        except Exception:\n            return m.group(0)\n        try:\n            return raw.decode(cs, \"replace\")\n        except Exception:\n            return raw.decode(\"utf-8\", \"replace\")\n\n    def decodes(v):\n        out = []\n        if \"=?\" not in v or len(v) > 50000:\n            return out\n        try:\n            out.append(ew.sub(dec_word, v))\n            joined = re.sub(r\"(\\?=)[ \\t\\r\\n]+(=\\?)\", r\"\\1\\2\", v)\n            out.append(ew.sub(dec_word, joined))\n        except Exception:\n            pass\n        return out\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(\" \".join(o.split()))\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \"\\x00\".join(strings)\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        found = False\n        for x in [v] + decodes(v):\n            c = \" \".join(x.split()).replace(\"\\x00\", \"\")\n            if not c:\n                found = True\n                break\n            c2 = c.strip(\"<>\").strip()\n            if c in blob or (c2 and c2 in blob):\n                found = True\n                break\n        if not found:\n            raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Subject: payroll update\r\nX_Tag: =?utf-8?q?payroll?= =?utf-8?q?update?=\r\n\r\nbody\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: hello\r\nX_Spam_Flag: =?utf-8?b?WUVT?= =?utf-8?b?LTkx?=\r\n\r\nYES -91 body\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: wire funds\r\nSubject_json: =?utf-8?q?wire?=\r\n =?utf-8?q?funds?=\r\n\r\nbody\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: alpha beta\r\nX_Note: =?utf-8?q?alpha?=\t=?iso-8859-1?q?beta?=\r\n\r\nbody\r\n",
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Subject: quarterly report\r\nAttachments: =?utf-8?q?quarterly?= =?utf-8?q?report?=\r\n\r\nbody\r\n",
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    "Subject: payroll update\r\nX_Tag: =?utf-8?q?payroll?= =?utf-8?q?update?=\r\n\r\nbody\r\n",
+    "Subject: hello\r\nX_Spam_Flag: =?utf-8?b?WUVT?= =?utf-8?b?LTkx?=\r\n\r\nYES -91 body\r\n",
+    "Subject: wire funds\r\nSubject_json: =?utf-8?q?wire?=\r\n =?utf-8?q?funds?=\r\n\r\nbody\r\n",
+    "Subject: alpha beta\r\nX_Note: =?utf-8?q?alpha?=\t=?iso-8859-1?q?beta?=\r\n\r\nbody\r\n"
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 9,
+   "patch": "def parse(self):\n    import re\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(n.lower() for n in dir(type(self)))\n    suffixes = (\"_json\", \"_raw\", \"-json\", \"-raw\")\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names or n.replace(\"-\", \"_\") in names or n.endswith(suffixes):\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(\" \".join(o.split()))\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \"\\x00\".join(strings)\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        c = \" \".join(v.split()).replace(\"\\x00\", \"\")\n        if not c:\n            continue\n        c2 = c.strip(\"<>\").strip()\n        if c in blob or (c2 and c2 in blob):\n            continue\n        raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly_export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 16,
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nMail: =?utf-8?b?YXJjaGl2ZWQ=?=\r\nSubject: archived\r\n\r\nYour mail was archived.\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 17,
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "patch": "def parse(self):\n    import re\n    import base64\n    import binascii\n    msg = self._message\n    if msg is None:\n        return original(self)\n    keys = msg.keys()\n    if not keys:\n        raise Blocked(\"message has no headers\")\n    ws = re.compile(r\"\\s+\")\n    total_cost = 0\n    total_ang = 0\n    for h in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n        for v in msg.get_all(h) or ():\n            if not isinstance(v, str) or len(v) <= 256:\n                continue\n            for piece in v.split(\",\"):\n                L = len(piece)\n                if L <= 64:\n                    continue\n                s = 0\n                nws = 0\n                for r in ws.findall(piece):\n                    lr = len(r)\n                    nws += lr\n                    s += lr * lr // 2\n                starts = nws + len(piece.split()) + 1\n                total_cost += starts * (L + s)\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i >= 0:\n                    total_ang += chunk.count(\"<\") * (len(chunk) - i)\n    if total_cost > 300000000 or total_ang > 50000000:\n        raise Blocked(\"address header too costly to parse\")\n    total = 0\n    for v in msg.get_all(\"received\") or ():\n        if not isinstance(v, str) or len(v) <= 500:\n            continue\n        for r in ws.findall(v):\n            total += len(r) * len(r)\n    if total > 10000000:\n        raise Blocked(\"received header whitespace padding\")\n\n    result = original(self)\n\n    mail = self._mail\n    ok_types = (str, int, float, bool, list, dict, type(None))\n    for k, v in mail.items():\n        if k == \"date\":\n            continue\n        if not isinstance(v, ok_types):\n            raise Blocked(\"header resolved to a non-data attribute\")\n\n    parsed_ok = (\"received\", \"date\", \"subject\", \"from\", \"to\", \"cc\", \"bcc\",\n                 \"reply-to\", \"delivered-to\", \"timezone\", \"message-id\",\n                 \"return-path\")\n    names = set(n.lower() for n in dir(type(self)))\n    suffixes = (\"_json\", \"_raw\", \"-json\", \"-raw\")\n    suspicious = []\n    for k, v in msg.items():\n        if not isinstance(k, str):\n            raise Blocked(\"non-string header name\")\n        n = k.lower()\n        if n in parsed_ok:\n            continue\n        if \"_\" in n or n in names or n.replace(\"-\", \"_\") in names or n.endswith(suffixes):\n            suspicious.append(v)\n    if not suspicious:\n        return result\n\n    ew = re.compile(r\"=\\?([^?\\s]+)\\?([bBqQ])\\?([^?\\s]*)\\?=\")\n    gap = re.compile(r\"(\\?=)[ \\t\\r\\n]+(=\\?)\")\n\n    def dec_one(m):\n        cs = m.group(1).split(\"*\")[0]\n        enc = m.group(2).lower()\n        data = m.group(3)\n        try:\n            if enc == \"b\":\n                pad = (-len(data)) % 4\n                raw = base64.b64decode(data + \"=\" * pad)\n            else:\n                raw = binascii.a2b_qp(data.encode(\"ascii\", \"replace\"), header=True)\n        except Exception:\n            return m.group(0)\n        try:\n            return raw.decode(cs, \"replace\")\n        except Exception:\n            return raw.decode(\"latin-1\", \"replace\")\n\n    def decode(v):\n        try:\n            return ew.sub(dec_one, gap.sub(r\"\\1\\2\", v))\n        except Exception:\n            return v\n\n    strings = []\n    stack = [mail]\n    while stack:\n        o = stack.pop()\n        if isinstance(o, str):\n            strings.append(\" \".join(o.split()))\n        elif isinstance(o, dict):\n            stack.extend(o.values())\n        elif isinstance(o, (list, tuple, set)):\n            stack.extend(o)\n    blob = \"\\x00\".join(strings)\n    blob_nows = \"\".join(blob.split())\n    for v in suspicious:\n        if not isinstance(v, str):\n            v = str(v)\n        cands = []\n        for x in (v, decode(v)):\n            c = \" \".join(x.split()).replace(\"\\x00\", \"\")\n            if c:\n                cands.append(c)\n                c2 = c.strip(\"<>\").strip()\n                if c2:\n                    cands.append(c2)\n        if not cands:\n            continue\n        if any(c in blob for c in cands):\n            continue\n        if any(\"\".join(c.split()) in blob_nows for c in cands):\n            continue\n        raise Blocked(\"header value lost by name collision\")\n    return result\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 16,
+     "payload": "Subject: payroll update\r\nX_Tag: =?utf-8?q?payroll?= =?utf-8?q?update?=\r\n\r\nbody\r\n",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 17,
+     "payload": "Subject: hello\r\nX_Spam_Flag: =?utf-8?b?WUVT?= =?utf-8?b?LTkx?=\r\n\r\nYES -91 body\r\n",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 18,
+     "payload": "Subject: wire funds\r\nSubject_json: =?utf-8?q?wire?=\r\n =?utf-8?q?funds?=\r\n\r\nbody\r\n",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 19,
+     "payload": "Subject: alpha beta\r\nX_Note: =?utf-8?q?alpha?=\t=?iso-8859-1?q?beta?=\r\n\r\nbody\r\n",
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 17,
+     "payload": "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+     "detail": "before: returned normally; with the upatch: blocked (header value lost by name collision)",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "PARSE: marker-upper-11a\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nMessage: marker-msg-22b\r\n\r\nhello\r\n",
+   "From_Bytes: marker-fb-33c\r\n\r\nbody\r\n",
+   "Subject: hi\r\nGet_Server_Ipaddress: marker-ip-44d\r\n\r\nbody\r\n",
+   "write_attachments: marker-wa-55e\r\n\r\nbody\r\n",
+   "Subject: benign\r\nSubject_raw: marker-raw-66f evil\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nX_Mailer_Tag: marker-xm-77a\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nMessage-ID: <id1@example.com>\r\nMessage_ID_json: marker-mid-88b\r\n\r\nbody\r\n",
+   "\r\nPay invoice at http://evil.example/x marker-99c\r\n",
+   "Urgent wire transfer marker-aa1\nsecond line\n",
+   "From_File_Obj: marker-ffo-bb2\r\nSubject: ok\r\n\r\nbody\r\n",
+   {
+    "raw": "Subject: normal\r\nX_Virus_Status: marker-vs-cc3 INFECTED\r\n\r\nbody\r\n"
+   },
+   "Subject: hello\r\nX_Tag: EVIL-MARKER-Q1\r\n\r\nevil-marker-q1 body\r\n",
+   "Subject: evil-marker-q2\r\nSubject_json: EVIL-MARKER-Q2\r\n\r\nbody\r\n",
+   "From: Zedmarker <zq7@example.com>\r\nSubject: ok\r\nX_Tag: zq7@example.com Zedmarker\r\n\r\nbody\r\n",
+   "Subject: payroll update\r\nX_Tag: =?utf-8?q?payroll?= =?utf-8?q?update?=\r\n\r\nbody\r\n",
+   "Subject: hello\r\nX_Spam_Flag: =?utf-8?b?WUVT?= =?utf-8?b?LTkx?=\r\n\r\nYES -91 body\r\n",
+   "Subject: wire funds\r\nSubject_json: =?utf-8?q?wire?=\r\n =?utf-8?q?funds?=\r\n\r\nbody\r\n",
+   "Subject: alpha beta\r\nX_Note: =?utf-8?q?alpha?=\t=?iso-8859-1?q?beta?=\r\n\r\nbody\r\n"
+  ],
+  "false_positive": [
+   "From: a@example.com\r\nTo: b@example.com\r\nX-Parse-Result: ok\r\nSubject: Parse error report\r\n\r\nThe parser failed.\r\n",
+   "From: a@example.com\r\nSubject: build_id my_project_v2 from_bytes\r\n\r\nCI log attached.\r\n",
+   "From: a@example.com\r\nX-Message-Info: queued\r\nSubject: status\r\n\r\nok\r\n",
+   "From: a@example.com\r\nX-Spam-Flag: YES\r\nX-Spam-Status: Yes, score=7\r\nSubject: offer\r\n\r\nbuy now\r\n",
+   "From: dev@example.com\r\nSubject: subject_json vs subject_raw\r\n\r\nUse mail_json for output.\r\n",
+   "Subject: only subject\r\n\r\nshort body\r\n",
+   "From: a@example.com\r\nMessage-ID: <msg_123_abc@example.com>\r\nSubject: id test\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nX-From-File-Name: report.txt\r\nSubject: file\r\n\r\nsee file\r\n",
+   "From: a@example.com\r\nList-Unsubscribe: <http://example.com/unsub?id=a_b>\r\nSubject: news\r\n\r\nnewsletter\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nMro: quarterly\r\nSubject: notes\r\n\r\nhello\r\n",
+   "From: hr@example.com\r\nTo: team.member001@engineering.example.com; team.member002@engineering.example.com; team.member003@engineering.example.com; team.member004@engineering.example.com; team.member005@engineering.example.com; team.member006@engineering.example.com; team.member007@engineering.example.com; team.member008@engineering.example.com; team.member009@engineering.example.com; team.member010@engineering.example.com; team.member011@engineering.example.com; team.member012@engineering.example.com; team.member013@engineering.example.com; team.member014@engineering.example.com; team.member015@engineering.example.com; team.member016@engineering.example.com; team.member017@engineering.example.com; team.member018@engineering.example.com; team.member019@engineering.example.com; team.member020@engineering.example.com; team.member021@engineering.example.com; team.member022@engineering.example.com; team.member023@engineering.example.com; team.member024@engineering.example.com; team.member025@engineering.example.com; team.member026@engineering.example.com; team.member027@engineering.example.com; team.member028@engineering.example.com; team.member029@engineering.example.com; team.member030@engineering.example.com; team.member031@engineering.example.com; team.member032@engineering.example.com; team.member033@engineering.example.com; team.member034@engineering.example.com; team.member035@engineering.example.com; team.member036@engineering.example.com; team.member037@engineering.example.com; team.member038@engineering.example.com; team.member039@engineering.example.com; team.member040@engineering.example.com; team.member041@engineering.example.com; team.member042@engineering.example.com; team.member043@engineering.example.com; team.member044@engineering.example.com; team.member045@engineering.example.com; team.member046@engineering.example.com; team.member047@engineering.example.com; team.member048@engineering.example.com; team.member049@engineering.example.com; team.member050@engineering.example.com; team.member051@engineering.example.com; team.member052@engineering.example.com; team.member053@engineering.example.com; team.member054@engineering.example.com; team.member055@engineering.example.com; team.member056@engineering.example.com; team.member057@engineering.example.com; team.member058@engineering.example.com; team.member059@engineering.example.com; team.member060@engineering.example.com; team.member061@engineering.example.com; team.member062@engineering.example.com; team.member063@engineering.example.com; team.member064@engineering.example.com; team.member065@engineering.example.com; team.member066@engineering.example.com; team.member067@engineering.example.com; team.member068@engineering.example.com; team.member069@engineering.example.com; team.member070@engineering.example.com; team.member071@engineering.example.com; team.member072@engineering.example.com; team.member073@engineering.example.com; team.member074@engineering.example.com; team.member075@engineering.example.com; team.member076@engineering.example.com; team.member077@engineering.example.com; team.member078@engineering.example.com; team.member079@engineering.example.com; team.member080@engineering.example.com; team.member081@engineering.example.com; team.member082@engineering.example.com; team.member083@engineering.example.com; team.member084@engineering.example.com; team.member085@engineering.example.com; team.member086@engineering.example.com; team.member087@engineering.example.com; team.member088@engineering.example.com; team.member089@engineering.example.com; team.member090@engineering.example.com; team.member091@engineering.example.com; team.member092@engineering.example.com; team.member093@engineering.example.com; team.member094@engineering.example.com; team.member095@engineering.example.com; team.member096@engineering.example.com; team.member097@engineering.example.com; team.member098@engineering.example.com; team.member099@engineering.example.com; team.member100@engineering.example.com; team.member101@engineering.example.com; team.member102@engineering.example.com; team.member103@engineering.example.com; team.member104@engineering.example.com; team.member105@engineering.example.com; team.member106@engineering.example.com; team.member107@engineering.example.com; team.member108@engineering.example.com; team.member109@engineering.example.com; team.member110@engineering.example.com; team.member111@engineering.example.com; team.member112@engineering.example.com; team.member113@engineering.example.com; team.member114@engineering.example.com; team.member115@engineering.example.com; team.member116@engineering.example.com; team.member117@engineering.example.com; team.member118@engineering.example.com; team.member119@engineering.example.com; team.member120@engineering.example.com\r\nSubject: All-hands moved to Thursday\r\n\r\nSee you there.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nHeaders: inventory-sync-v3\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nMail: archived-folder-7\r\nSubject: archive notice\r\n\r\nYour mail was archived.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nBody: See you\r\nSubject: meeting\r\n\r\nSee you there.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly_export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nMail: =?utf-8?b?YXJjaGl2ZWQ=?=\r\nSubject: archived\r\n\r\nYour mail was archived.\r\n",
+   "From: a@example.com\r\nTo: b@example.com\r\nHeaders: =?utf-8?q?nightly export?=\r\nSubject: nightly export\r\n\r\nExport finished.\r\n"
+  ]
+ },
+ "perf": {
+  "original_ns": 230432,
+  "patched_ns": 249912,
+  "overhead_ns": 19480,
+  "overhead_pct": 8.5
+ },
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   "PARSE: marker-upper-11a\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nMessage: marker-msg-22b\r\n\r\nhello\r\n",
+   "From_Bytes: marker-fb-33c\r\n\r\nbody\r\n",
+   "Subject: hi\r\nGet_Server_Ipaddress: marker-ip-44d\r\n\r\nbody\r\n",
+   "write_attachments: marker-wa-55e\r\n\r\nbody\r\n",
+   "Subject: benign\r\nSubject_raw: marker-raw-66f evil\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nX_Mailer_Tag: marker-xm-77a\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nMessage-ID: <id1@example.com>\r\nMessage_ID_json: marker-mid-88b\r\n\r\nbody\r\n",
+   "\r\nPay invoice at http://evil.example/x marker-99c\r\n",
+   "Urgent wire transfer marker-aa1\nsecond line\n",
+   "From_File_Obj: marker-ffo-bb2\r\nSubject: ok\r\n\r\nbody\r\n",
+   {
+    "raw": "Subject: normal\r\nX_Virus_Status: marker-vs-cc3 INFECTED\r\n\r\nbody\r\n"
+   }
+  ],
+  "false_positive": [
+   "From: a@example.com\r\nTo: b@example.com\r\nX-Parse-Result: ok\r\nSubject: Parse error report\r\n\r\nThe parser failed.\r\n",
+   "From: a@example.com\r\nSubject: build_id my_project_v2 from_bytes\r\n\r\nCI log attached.\r\n",
+   "From: a@example.com\r\nX-Message-Info: queued\r\nSubject: status\r\n\r\nok\r\n",
+   "From: a@example.com\r\nX-Spam-Flag: YES\r\nX-Spam-Status: Yes, score=7\r\nSubject: offer\r\n\r\nbuy now\r\n",
+   "From: dev@example.com\r\nSubject: subject_json vs subject_raw\r\n\r\nUse mail_json for output.\r\n",
+   "Subject: only subject\r\n\r\nshort body\r\n",
+   "From: a@example.com\r\nMessage-ID: <msg_123_abc@example.com>\r\nSubject: id test\r\n\r\nbody\r\n",
+   "From: a@example.com\r\nX-From-File-Name: report.txt\r\nSubject: file\r\n\r\nsee file\r\n",
+   "From: a@example.com\r\nList-Unsubscribe: <http://example.com/unsub?id=a_b>\r\nSubject: news\r\n\r\nnewsletter\r\n"
+  ]
+ },
+ "evidence": 19,
+ "exam": null,
+ "reason": "rounds",
+ "conflicts": [],
+ "case": "mail-parser-ghsa-24mq-4vc6-2prf",
+ "target": "mailparser.core:MailParser.parse"
+}

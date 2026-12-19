@@ -1,0 +1,21 @@
+{
+ "id": "mail-parser-ghsa-fr3h-cpq2-9496",
+ "target": "mailparser.utils:write_sample",
+ "fixes": [
+  "GHSA-fr3h-cpq2-9496",
+  "CVE-2026-129296"
+ ],
+ "advisory": "mail-parser: Path Traversal vulnerability in attachment extraction\n\nA path traversal vulnerability was identified in mail-parser when extracting email attachments using the write_attachments() and write_sample() APIs.\n\nA specially crafted email containing malicious attachment filenames (for example, using directory traversal sequences such as \"../\" or absolute filesystem paths) could cause files to be written outside the intended output directory. Depending on how the library was used and the permissions of the executing process, this could result in arbitrary file overwrite.\n\nThe vulnerability affects mail-parser versions 3.8.0 through 4.5.0.\n\nThe issue has been addressed by introducing comprehensive filename sanitization and path validation before any file is written to disk. The fix includes:\n\n- Sanitization of attachment filenames before writing.\n- Validation that all output paths remain within the intended destination directory.\n- Rejection of symbolic link targets.\n- Normalization of Windows and POSIX path separators.\n- Validation and rejection of invalid or unsafe filenames.\n- Protection applied consistently in both write_attachments() and write_sample() APIs.\n\nUsers are strongly encouraged to upgrade to the patched release.\n\n## Credits\n\nThe vulnerability was responsibly reported by **Niranjan Ganesan** (Security Insights, https://securityinsights.io/, GitHub: @iam-niranjan).\n\nThe vulnerability was analyzed, remediated, and the security fix was implemented by **Fedele Mantuano**, maintainer of mail-parser (LinkedIn: https://www.linkedin.com/in/fmantuano/).\n\nmail-parser would like to thank Niranjan Ganesan for following a coordinated vulnerability disclosure process and for collaborating throughout the remediation and verification of the fix.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/mailparser/utils.py",
+ "package": "mail-parser",
+ "version": "4.5.0",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

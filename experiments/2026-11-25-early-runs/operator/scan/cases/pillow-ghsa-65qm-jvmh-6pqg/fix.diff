@@ -1,0 +1,83 @@
+diff --git a/src/PIL/GifImagePlugin.py b/src/PIL/GifImagePlugin.py
+index 4d2101a8e91..06aeeb8485d 100644
+--- a/src/PIL/GifImagePlugin.py
++++ b/src/PIL/GifImagePlugin.py
+@@ -213,6 +213,7 @@ def _seek(self, frame: int, update_image: bool = True) -> None:
+         palette: ImagePalette.ImagePalette | Literal[False] | None = None
+ 
+         info: dict[str, Any] = {}
++        comment_blocks: list[bytes] = []
+         frame_transparency = None
+         interlace = None
+         frame_dispose_extent = None
+@@ -250,18 +251,12 @@ def _seek(self, frame: int, update_image: bool = True) -> None:
+                     #
+                     # comment extension
+                     #
+-                    comment = b""
+-
+-                    # Read this comment block
++                    if block and comment_blocks:
++                        # If multiple comment blocks in frame, separate with \n
++                        comment_blocks.append(b"\n")
+                     while block:
+-                        comment += block
++                        comment_blocks.append(block)
+                         block = self.data()
+-
+-                    if "comment" in info:
+-                        # If multiple comment blocks in frame, separate with \n
+-                        info["comment"] += b"\n" + comment
+-                    else:
+-                        info["comment"] = comment
+                     s = b""
+                     continue
+                 elif s[0] == 255 and frame == 0 and block is not None:
+@@ -430,8 +425,8 @@ def _rgb(color: int) -> tuple[int, int, int]:
+                 )
+             ]
+ 
+-        if info.get("comment"):
+-            self.info["comment"] = info["comment"]
++        if comment_blocks:
++            self.info["comment"] = b"".join(comment_blocks)
+         for k in ["duration", "extension"]:
+             if k in info:
+                 self.info[k] = info[k]
+@@ -1040,17 +1035,16 @@ def _get_global_header(im: Image.Image, info: dict[str, Any]) -> list[bytes]:
+             + o8(0)
+         )
+     if info.get("comment"):
+-        comment_block = b"!" + o8(254)  # extension intro
++        header.append(b"!" + o8(254))  # extension intro
+ 
+         comment = info["comment"]
+         if isinstance(comment, str):
+             comment = comment.encode()
+         for i in range(0, len(comment), 255):
+             subblock = comment[i : i + 255]
+-            comment_block += o8(len(subblock)) + subblock
++            header.append(o8(len(subblock)) + subblock)
+ 
+-        comment_block += o8(0)
+-        header.append(comment_block)
++        header.append(o8(0))
+     return header
+ 
+ 
+diff --git a/src/PIL/GifImagePlugin.py b/src/PIL/GifImagePlugin.py
+index 48ba0f9deb1..c6b327ef8f5 100644
+--- a/src/PIL/GifImagePlugin.py
++++ b/src/PIL/GifImagePlugin.py
+@@ -286,8 +286,9 @@ def _seek(self, frame: int, update_image: bool = True) -> None:
+                 x0, y0 = i16(s, 0), i16(s, 2)
+                 x1, y1 = x0 + i16(s, 4), y0 + i16(s, 6)
+                 if (x1 > self.size[0] or y1 > self.size[1]) and update_image:
+-                    self._size = max(x1, self.size[0]), max(y1, self.size[1])
+-                    Image._decompression_bomb_check(self._size)
++                    size = max(x1, self.size[0]), max(y1, self.size[1])
++                    Image._decompression_bomb_check(size)
++                    self._size = size
+                 frame_dispose_extent = x0, y0, x1, y1
+                 flags = s[8]
+ 

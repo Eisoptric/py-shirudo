@@ -1,0 +1,69 @@
+{
+  "scope": "Docker Corner Shop, normal business checks and three synthetic policies",
+  "image_id": "sha256:a18251886d465214f47f6df7d63a318556224e0528d115074b300ede7af69cdb",
+  "image_build": {
+    "started": "2026-12-01T13:29:41Z",
+    "finished": "2026-12-01T13:29:42Z"
+  },
+  "observe_generation": 3,
+  "enforce_generation": 4,
+  "withdraw_generation": 7,
+  "policy_labels": [
+    "\u5716\u7247\u5c3a\u5bf8",
+    "\u6307\u5b9a\u5546\u54c1\u7684\u8a55\u8ad6",
+    "\u7b2c\u4e00\u7b46\u793a\u7bc4\u8a02\u55ae"
+  ],
+  "enforce_tree_sha256": "89a8da63713cc0d3b9e2303852403c88f5ac7d0d36c2d4e0b46a226f3b44de03",
+  "observe_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "baseline_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "guarded_http_statuses": [
+    422,
+    422,
+    422
+  ],
+  "restored_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "shop_steps": [
+    "staff signs in",
+    "import the supplier's price list",
+    "storefront lists products",
+    "photo linked from the price list is fetched",
+    "upload a product photo",
+    "upload an animated photo",
+    "upload a photo and crop it",
+    "storefront gets the photo as PNG",
+    "customer registers",
+    "place an order",
+    "invoice renders",
+    "pay by card",
+    "order is paid",
+    "staff edits the receipt wording",
+    "receipt prints",
+    "courier reports the delivery",
+    "recipient's signature is stored",
+    "customer makes an account",
+    "customer sees their own orders",
+    "customer writes a review with a photo",
+    "storefront shows the review",
+    "storefront shows the review's photo",
+    "a customer cannot use the back office",
+    "export sales for the accountant",
+    "support mail becomes a ticket",
+    "its attachment is stored"
+  ],
+  "normal_passed_control": 26,
+  "normal_passed_guarded": 26,
+  "same_process": true,
+  "model_calls": 0
+}

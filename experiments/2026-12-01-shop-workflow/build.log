@@ -1,0 +1,81 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.25kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 387B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 100.66kB 0.0s done
+#4 DONE 0.0s
+
+#5 [1/8] FROM docker.io/library/python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+#5 resolve docker.io/library/python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b 0.0s done
+#5 DONE 0.0s
+
+#6 [3/8] COPY demo/shop/requirements.lock .
+#6 CACHED
+
+#7 [2/8] WORKDIR /app
+#7 CACHED
+
+#8 [4/8] RUN pip install --no-cache-dir --disable-pip-version-check --require-hashes -r requirements.lock
+#8 CACHED
+
+#9 [5/8] COPY spec /opt/pyshirudo/spec
+#9 DONE 0.0s
+
+#10 [6/8] COPY target /opt/pyshirudo/target
+#10 DONE 0.0s
+
+#11 [7/8] RUN pip install --no-cache-dir --disable-pip-version-check /opt/pyshirudo/spec /opt/pyshirudo/target  && rm -rf /opt/pyshirudo
+#11 0.375 Processing /opt/pyshirudo/spec
+#11 0.377   Installing build dependencies: started
+#11 2.467   Installing build dependencies: finished with status 'done'
+#11 2.468   Getting requirements to build wheel: started
+#11 2.602   Getting requirements to build wheel: finished with status 'done'
+#11 2.603   Preparing metadata (pyproject.toml): started
+#11 2.709   Preparing metadata (pyproject.toml): finished with status 'done'
+#11 2.710 Processing /opt/pyshirudo/target
+#11 2.712   Installing build dependencies: started
+#11 3.601   Installing build dependencies: finished with status 'done'
+#11 3.602   Getting requirements to build wheel: started
+#11 3.707   Getting requirements to build wheel: finished with status 'done'
+#11 3.708   Preparing metadata (pyproject.toml): started
+#11 3.811   Preparing metadata (pyproject.toml): finished with status 'done'
+#11 3.812 Building wheels for collected packages: pyshirudo-spec, pyshirudo
+#11 3.814   Building wheel for pyshirudo-spec (pyproject.toml): started
+#11 3.920   Building wheel for pyshirudo-spec (pyproject.toml): finished with status 'done'
+#11 3.920   Created wheel for pyshirudo-spec: filename=pyshirudo_spec-0.0.1-py3-none-any.whl size=13007 sha256=2f2351ce39d31c75d28e8a330a18b3440383b0120503bfa18491cc10acb860b7
+#11 3.920   Stored in directory: /tmp/pip-ephem-wheel-cache-pxy2ilyw/wheels/69/15/41/790c3700d1eaa000decd431fb1c5f59666dc8e29bd941187c1
+#11 3.923   Building wheel for pyshirudo (pyproject.toml): started
+#11 4.038   Building wheel for pyshirudo (pyproject.toml): finished with status 'done'
+#11 4.038   Created wheel for pyshirudo: filename=pyshirudo-0.0.1-py3-none-any.whl size=29159 sha256=24b0fbe9132b5c3eae7292a2040b4fc3fa4c9e0ab069a6a7b39a0b7a1f286717
+#11 4.038   Stored in directory: /tmp/pip-ephem-wheel-cache-pxy2ilyw/wheels/bb/68/5a/7c4af8b75f74c52f1df795cbd282068c0bb2182fbe89acfbbf
+#11 4.040 Successfully built pyshirudo-spec pyshirudo
+#11 4.056 Installing collected packages: pyshirudo-spec, pyshirudo
+#11 4.086 Successfully installed pyshirudo-0.0.1 pyshirudo-spec-0.0.1
+#11 4.087 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#11 DONE 4.1s
+
+#12 [8/8] COPY demo/shop/shop ./shop
+#12 DONE 0.0s
+
+#13 exporting to image
+#13 exporting layers 0.1s done
+#13 exporting manifest sha256:5b36013b5e19de14561b93d28ea63f50046bbe16d292f97c5c6286e3a637cc1c done
+#13 exporting config sha256:7e6aa6fe71c7d17cc72e854aca0c5fb86aefcb25f56ff3b34f5840fff2bc63b3 done
+#13 exporting attestation manifest sha256:e86519687e8df9d82f933ca07fe9418b3157dd866e3c374158a6d8e30005f2a8 done
+#13 exporting manifest list sha256:a008d8d4af5e3ca1847e104602bf0eb1072da5cb859af0bc59ca986a1dcaec87
+#13 exporting manifest list sha256:a008d8d4af5e3ca1847e104602bf0eb1072da5cb859af0bc59ca986a1dcaec87 done
+#13 naming to docker.io/library/pyshirudo:shop-workflow-20261201 done
+#13 unpacking to docker.io/library/pyshirudo:shop-workflow-20261201 0.1s done
+#13 DONE 0.2s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/a30zf3dzuoica6r030xr5auni

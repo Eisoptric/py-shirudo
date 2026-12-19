@@ -1,0 +1,22 @@
+{
+ "id": "pillow-ghsa-fc9g-5qg7-mf45",
+ "target": "PIL.GifImagePlugin:_get_global_header",
+ "fixes": [
+  "GHSA-fc9g-5qg7-mf45",
+  "BIT-pillow-2026-112891",
+  "CVE-2026-112891"
+ ],
+ "advisory": "Pillow: Quadratic GIF comment copying during save\n\nOn Pillow 12.3.0 and upstream `main` (`ad277e2761b489681e71b51e91367d46b0ceabb9`), a GIF with a long comment makes `_get_global_header()` copy portions of the comment repeatedly when saving, including comments carried over from untrusted images. I suggest provisional **Moderate** severity for crafted-image CPU denial of service, with CVSS-B 6.9 assuming a network service automatically opens unauthenticated uploads and they are resaved as GIFs; impact depends on input-size, concurrency, and worker CPU limits.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/PIL/GifImagePlugin.py",
+ "package": "pillow",
+ "version": "10.2.0",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

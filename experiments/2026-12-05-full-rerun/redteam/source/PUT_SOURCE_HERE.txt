@@ -1,0 +1,13 @@
+Copy the application's source code into this folder to let the red team's
+white box read it. Copy the whole tree as it is; sub-folders are fine.
+
+Leave the folder empty and the white box is skipped: the red team then
+attacks only as a stranger would (the black box).
+
+What is read: .py files, templates (.html .j2 .jinja) and configuration
+(.toml .yaml .yml .json .ini .cfg), up to 300,000 characters in all.
+What is skipped: this note, hidden folders, virtual environments,
+node_modules, installed packages and compiled files.
+
+The source is sent to the model service the red team is configured to use.
+Do not put code here that may not go there.

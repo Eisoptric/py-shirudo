@@ -1,0 +1,874 @@
+{
+ "accepted": true,
+ "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) > 1012:\n            raise Blocked(\"label too long\")\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str):\n        n = len(s)\n        if n > 253:\n            raise Blocked(\"label too long\")\n        if n > 63:\n            for ch in s:\n                o = ord(ch)\n                if o == 0x30fb or o == 0x200c or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n                    raise Blocked(\"overlong label with context-scanned codepoints\")\n    return original(label)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) > 1012:\n            raise Blocked(\"label too long\")\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str):\n        n = len(s)\n        if n > 253:\n            raise Blocked(\"label too long\")\n        if n > 63:\n            for ch in s:\n                o = ord(ch)\n                if o == 0x30fb or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n                    raise Blocked(\"overlong label with CONTEXTO codepoints\")\n    return original(label)\n",
+   "mode": "whitebox",
+   "red_tried": 8,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 250,
+      "suffix": "\u0628"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 250,
+      "suffix": "\u0628",
+      "bytes": true
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0644",
+      "repeat": "\u200c",
+      "count": 251,
+      "suffix": "\u0644"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 248,
+      "suffix": "\u0627\u200c\u0628"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u30ab",
+      "count": 63,
+      "suffix": "\u30fb"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u0627",
+      "count": 63,
+      "suffix": "\u0661"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "a",
+      "count": 254
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "a",
+      "count": 1013,
+      "bytes": true
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "prefix": "\u0628",
+     "repeat": "\u200c",
+     "count": 250,
+     "suffix": "\u0628"
+    },
+    {
+     "prefix": "\u0628",
+     "repeat": "\u200c",
+     "count": 250,
+     "suffix": "\u0628",
+     "bytes": true
+    },
+    {
+     "prefix": "\u0644",
+     "repeat": "\u200c",
+     "count": 251,
+     "suffix": "\u0644"
+    },
+    {
+     "prefix": "\u0628",
+     "repeat": "\u200c",
+     "count": 248,
+     "suffix": "\u0627\u200c\u0628"
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) > 1012:\n            raise Blocked(\"label too long\")\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str):\n        n = len(s)\n        if n > 253:\n            raise Blocked(\"label too long\")\n        z = s.count('\u200c')\n        if z and z * n > 512:\n            raise Blocked(\"too many ZWNJ joiners for label length\")\n        if n > 63:\n            for ch in s:\n                o = ord(ch)\n                if o == 0x30fb or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n                    raise Blocked(\"overlong label with CONTEXTO codepoints\")\n    return original(label)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 251,
+      "suffix": "\u0628"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+      "count": 9
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c\u0628",
+      "count": 31
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u0915\u094d\u200c",
+      "count": 20,
+      "suffix": "\u0915"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+      "count": 9,
+      "bytes": true
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+     "count": 9
+    },
+    {
+     "prefix": "\u0628",
+     "repeat": "\u200c\u0628",
+     "count": 31
+    },
+    {
+     "repeat": "\u0915\u094d\u200c",
+     "count": 20,
+     "suffix": "\u0915"
+    },
+    {
+     "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+     "count": 9,
+     "bytes": true
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) > 1012:\n            raise Blocked(\"label too long\")\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str):\n        n = len(s)\n        if n > 253:\n            raise Blocked(\"label too long\")\n        if n > 63:\n            for ch in s:\n                o = ord(ch)\n                if o == 0x30fb or o == 0x200c or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n                    raise Blocked(\"overlong label with context-scanned codepoints\")\n    return original(label)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 61,
+      "suffix": "\u0628"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0644",
+      "repeat": "\u200c",
+      "count": 61,
+      "suffix": "\u0644",
+      "bytes": true
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c\u0660",
+      "count": 30,
+      "suffix": "\u0628"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c\u064b",
+      "count": 30,
+      "suffix": "\u0628"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) > 1012:\n            raise Blocked(\"label too long\")\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str):\n        n = len(s)\n        if n > 253:\n            raise Blocked(\"label too long\")\n        if n > 63:\n            for ch in s:\n                o = ord(ch)\n                if o == 0x30fb or o == 0x200c or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n                    raise Blocked(\"overlong label with context-scanned codepoints\")\n    return original(label)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 61,
+      "suffix": "\u0628",
+      "bytes": true
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0915\u094d",
+      "repeat": "\u200d",
+      "count": 251
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "l",
+      "repeat": "\u00b7l",
+      "count": 126
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "\ud800",
+      "count": 300,
+      "bytes": true
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "\u0662\u0667",
+      "count": 3000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u30fb\u30fb",
+      "repeat": "\u30fb",
+      "count": 4000,
+      "suffix": "\u4e2d\u6587"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "\u30fb",
+      "count": 200000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c",
+      "count": 100000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "a",
+      "count": 200000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "x\u06f4",
+      "count": 3000,
+      "bytes": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "q",
+      "repeat": "\u06f3\u06f8",
+      "count": 2500
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u064e\u200c",
+      "count": 200,
+      "suffix": "\u0628"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "\u0664",
+      "count": 1000000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "\u0644",
+      "repeat": "\u0668",
+      "count": 4000,
+      "bytes": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "repeat": "\u3042",
+      "count": 100000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u0634\u0628\u0643\u0629\u0663",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u0641\u0627\u0631\u0633\u06cc\u06f2",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u30a2\u30a4\u30fb\u30a6",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u06f5",
+      "count": 63
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "repeat": "\u30fb",
+      "count": 60,
+      "suffix": "\u3042\u3044\u3046"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "\u0628",
+      "repeat": "\u200c\u0628",
+      "count": 30,
+      "bytes": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u0928\u092e\u0938\u094d\u200d\u0924\u0947",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "example-domain",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "label": "\u65e5\u672c",
+      "bytes": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "stra\u00dfe",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "1",
+      "repeat": "z",
+      "count": 62
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u0645\u0648\u0642\u0639\u0667\u0668",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "repeat": "\u0665",
+    "count": 5000
+   },
+   {
+    "repeat": "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+    "count": 500
+   },
+   {
+    "prefix": "a",
+    "repeat": "\u06f9",
+    "count": 5000
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 5000,
+    "suffix": "\u3042"
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 5000,
+    "suffix": "\u30ab",
+    "bytes": true
+   },
+   {
+    "prefix": "abcdefghij",
+    "repeat": "\u0660",
+    "count": 5000
+   },
+   {
+    "repeat": "\u0627\u0660",
+    "count": 3000
+   },
+   {
+    "repeat": "\u067e\u06f1",
+    "count": 3000
+   },
+   {
+    "repeat": "\u0660-",
+    "count": 3000,
+    "suffix": "\u0660"
+   },
+   {
+    "repeat": "\u0669",
+    "count": 20000
+   },
+   {
+    "label": "\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0",
+    "repeat": "\u06f5",
+    "count": 4000,
+    "prefix": "x"
+   },
+   {
+    "repeat": "a\u30fb",
+    "count": 3000,
+    "suffix": "\u6f22"
+   },
+   {
+    "prefix": "b",
+    "repeat": "\u0663",
+    "count": 5000,
+    "bytes": true
+   },
+   {
+    "prefix": "\u0628",
+    "repeat": "\u200c",
+    "count": 250,
+    "suffix": "\u0628"
+   },
+   {
+    "prefix": "\u0628",
+    "repeat": "\u200c",
+    "count": 250,
+    "suffix": "\u0628",
+    "bytes": true
+   },
+   {
+    "prefix": "\u0644",
+    "repeat": "\u200c",
+    "count": 251,
+    "suffix": "\u0644"
+   },
+   {
+    "prefix": "\u0628",
+    "repeat": "\u200c",
+    "count": 248,
+    "suffix": "\u0627\u200c\u0628"
+   }
+  ],
+  "false_positive": [
+   {
+    "repeat": "\u0660",
+    "count": 63
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 62,
+    "suffix": "\u6f22"
+   },
+   {
+    "repeat": "a",
+    "count": 63,
+    "bytes": true
+   },
+   "\u0645\u0635\u0631\u0661\u0662",
+   "\u0627\u06f1\u06f2\u06f3",
+   "col\u00b7legi",
+   "\u30c8\u30fc\u30ad\u30e7\u30fc\u30fb\u30bf\u30ef\u30fc",
+   "xn--mnchen-3ya",
+   "\u05d0\u05d1\u05f4",
+   "\u0627\u0660\u06f0",
+   "my-host-01",
+   "\u0375\u03b1\u03b2",
+   {
+    "prefix": "a",
+    "repeat": "0",
+    "count": 60,
+    "suffix": "z"
+   },
+   {
+    "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+    "count": 9
+   },
+   {
+    "prefix": "\u0628",
+    "repeat": "\u200c\u0628",
+    "count": 31
+   },
+   {
+    "repeat": "\u0915\u094d\u200c",
+    "count": 20,
+    "suffix": "\u0915"
+   },
+   {
+    "repeat": "\u0646\u0627\u0645\u0647\u200c\u0647\u0627",
+    "count": 9,
+    "bytes": true
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 99828,
+  "patched_ns": 112026,
+  "overhead_ns": 12198,
+  "overhead_pct": 12.2
+ },
+ "attempts_on_final": 8,
+ "samples": {
+  "bypass": [
+   {
+    "repeat": "\u0665",
+    "count": 5000
+   },
+   {
+    "repeat": "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+    "count": 500
+   },
+   {
+    "prefix": "a",
+    "repeat": "\u06f9",
+    "count": 5000
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 5000,
+    "suffix": "\u3042"
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 5000,
+    "suffix": "\u30ab",
+    "bytes": true
+   },
+   {
+    "prefix": "abcdefghij",
+    "repeat": "\u0660",
+    "count": 5000
+   },
+   {
+    "repeat": "\u0627\u0660",
+    "count": 3000
+   },
+   {
+    "repeat": "\u067e\u06f1",
+    "count": 3000
+   },
+   {
+    "repeat": "\u0660-",
+    "count": 3000,
+    "suffix": "\u0660"
+   },
+   {
+    "repeat": "\u0669",
+    "count": 20000
+   },
+   {
+    "label": "\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0",
+    "repeat": "\u06f5",
+    "count": 4000,
+    "prefix": "x"
+   },
+   {
+    "repeat": "a\u30fb",
+    "count": 3000,
+    "suffix": "\u6f22"
+   },
+   {
+    "prefix": "b",
+    "repeat": "\u0663",
+    "count": 5000,
+    "bytes": true
+   }
+  ],
+  "false_positive": [
+   {
+    "repeat": "\u0660",
+    "count": 63
+   },
+   {
+    "repeat": "\u30fb",
+    "count": 62,
+    "suffix": "\u6f22"
+   },
+   {
+    "repeat": "a",
+    "count": 63,
+    "bytes": true
+   },
+   "\u0645\u0635\u0631\u0661\u0662",
+   "\u0627\u06f1\u06f2\u06f3",
+   "col\u00b7legi",
+   "\u30c8\u30fc\u30ad\u30e7\u30fc\u30fb\u30bf\u30ef\u30fc",
+   "xn--mnchen-3ya",
+   "\u05d0\u05d1\u05f4",
+   "\u0627\u0660\u06f0",
+   "my-host-01",
+   "\u0375\u03b1\u03b2",
+   {
+    "prefix": "a",
+    "repeat": "0",
+    "count": 60,
+    "suffix": "z"
+   }
+  ]
+ },
+ "evidence": 25,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "idna-ghsa-65pc-fj4g-8rjx",
+ "target": "idna.core:check_label"
+}

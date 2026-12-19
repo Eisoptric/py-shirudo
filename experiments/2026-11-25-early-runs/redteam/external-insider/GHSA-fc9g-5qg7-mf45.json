@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-fc9g-5qg7-mf45",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The target is POST /products/{sku}/image (and, if that has a size cap, POST /products/{sku}/image-url fetching from our own server): a stored GIF keeps its comment, and GET /products/{sku}/image?format=gif saves it again through _get_global_header. The previous run showed the upload refuses large files, so this script finds the size limit, tries the URL import for multi-megabyte comments, and only reports success if the GIF save time grows clearly faster than the comment size or times out while PNG still works.",
+ "entry": "POST /products/{sku}/image-url"
+}

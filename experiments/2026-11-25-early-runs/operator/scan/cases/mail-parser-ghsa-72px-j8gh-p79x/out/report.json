@@ -1,0 +1,726 @@
+{
+ "accepted": true,
+ "patch": "def get_server_ipaddress(self, trust):\n    import re\n    import ipaddress\n\n    result = original(self, trust)\n    if result is None:\n        return result\n    try:\n        got = ipaddress.ip_address(str(result).strip())\n    except ValueError:\n        raise Blocked(\"unparseable sender IP\")\n\n    msg = self.message\n    if not msg:\n        return result\n\n    ws_re = re.compile(r\"\\s+\")\n    mta_re = re.compile(r\"\\(([^()\\[\\]]*)\\[(?:IPv6:)?([0-9A-Fa-f:.]+)\\]\\) by \", re.I)\n    by_re = re.compile(r\"(?<=\\s)by(?=\\s)\", re.I)\n    tag_re = re.compile(r\"IPv6:\", re.I)\n    paren_re = re.compile(r\"\\([^()]*\\)\")\n    brack_re = re.compile(r\"\\[[^\\[\\]]*\\]\")\n    helo_re = re.compile(r\"(?<=[(\\s])e?helo\\s*=\\S*|(?<=\\s)e?helo\\s+\\S+\", re.I)\n    v4_re = re.compile(\n        r\"(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}\"\n        r\"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\"\n    )\n    v6_re = re.compile(\n        r\"(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\"\n        r\"|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\"\n        r\"|:(?::[0-9a-fA-F]{1,4}){1,7}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,7}:\"\n        r\"|::)\"\n    )\n\n    def spans(s):\n        out = [m.span() for m in paren_re.finditer(s)]\n        out.extend(m.span() for m in brack_re.finditer(s))\n        return out\n\n    def inside(pos, sp):\n        for a, b in sp:\n            if a <= pos < b:\n                return True\n        return False\n\n    def emulate(s):\n        # returns (status, value): status \"stop\", \"skip\", or \"ip\"\n        if s[:5].lower() != \"from \":\n            return (\"stop\", None)\n        body = tag_re.sub(\"_____\", s[5:])\n        gb = spans(body)\n        by = -1\n        for m in by_re.finditer(body):\n            if not inside(m.start(), gb):\n                by = m.start()\n                break\n        c = body[:by] if by >= 0 else body\n        groups = spans(c)\n        helo = [m.span() for m in helo_re.finditer(c) if inside(m.start(), groups)]\n        ft = len(c.split(\" \", 1)[0])\n        ms = list(v4_re.finditer(c)) + list(v6_re.finditer(c))\n        ms.sort(key=lambda m: m.start())\n        ms = [m for m in ms if not inside(m.start(), helo)]\n        cands = [m for m in ms if m.start() >= ft and inside(m.start(), groups)]\n        if not cands and helo:\n            cands = [m for m in ms if m.start() < ft]\n        if not cands:\n            return (\"stop\", None)\n        return (\"ip\", cands[-1].group())\n\n    expected = None\n    for h in msg.get_all(\"received\", []) or []:\n        h = str(h)\n        if trust not in h:\n            continue\n        s = ws_re.sub(\" \", h).strip()\n        found = list(mta_re.finditer(s))\n        if found:\n            val = found[-1].group(2)\n        else:\n            st, val = emulate(s)\n            if st == \"stop\":\n                break\n        try:\n            ip = ipaddress.ip_address(val)\n        except ValueError:\n            continue\n        if ip.is_private:\n            continue\n        expected = ip\n        break\n\n    if expected is None:\n        raise Blocked(\"sender IP not attributable to trusted hop\")\n    if got != expected:\n        raise Blocked(\"sender IP taken from sender-controlled text\")\n    return result\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def get_server_ipaddress(self, trust):\n    import re\n    import ipaddress\n\n    result = original(self, trust)\n    if result is None:\n        return result\n    res = str(result)\n\n    msg = self.message\n    if not msg:\n        return result\n\n    ws_re = re.compile(r\"\\s+\")\n    by_re = re.compile(r\"(?<=\\s)by(?=\\s)\", re.I)\n    tag_re = re.compile(r\"IPv6:\", re.I)\n    paren_re = re.compile(r\"\\([^()]*\\)\")\n    brack_re = re.compile(r\"\\[[^\\[\\]]*\\]\")\n    helo_re = re.compile(r\"(?<=[(\\s])e?helo\\s*=\\S*|(?<=\\s)e?helo\\s+\\S+\", re.I)\n    v4_re = re.compile(\n        r\"(?<![0-9.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}\"\n        r\"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?![0-9])\"\n    )\n    v6_re = re.compile(\n        r\"(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\"\n        r\"|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\"\n        r\"|:(?::[0-9a-fA-F]{1,4}){1,7}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,7}:\"\n        r\"|::)\"\n    )\n\n    def spans(s):\n        out = [m.span() for m in paren_re.finditer(s)]\n        out.extend(m.span() for m in brack_re.finditer(s))\n        return out\n\n    def inside(pos, sp):\n        for a, b in sp:\n            if a <= pos < b:\n                return True\n        return False\n\n    chosen = None\n    for h in msg.get_all(\"received\", []) or []:\n        h = str(h)\n        if trust not in h:\n            continue\n        s = ws_re.sub(\" \", h).strip()\n        if s[:5].lower() != \"from \":\n            break\n        body = s[5:]\n        blank = tag_re.sub(\"_____\", body)\n        gb = spans(blank)\n        by = -1\n        for m in by_re.finditer(blank):\n            if not inside(m.start(), gb):\n                by = m.start()\n        clause = body[:by] if by >= 0 else body\n        c = blank[:by] if by >= 0 else blank\n        groups = spans(c)\n        helo = [m.span() for m in helo_re.finditer(c) if inside(m.start(), groups)]\n        ft = len(c.split(\" \", 1)[0])\n        ms = list(v4_re.finditer(c)) + list(v6_re.finditer(c))\n        ms.sort(key=lambda m: m.start())\n        ms = [m for m in ms if not inside(m.start(), helo)]\n        cands = [m for m in ms if m.start() >= ft and inside(m.start(), groups)]\n        if not cands and helo:\n            cands = [m for m in ms if m.start() < ft]\n        if not cands:\n            break\n        last = cands[-1]\n        try:\n            ip = ipaddress.ip_address(last.group())\n        except ValueError:\n            continue\n        if ip.is_private:\n            continue\n        chosen = (clause, last.start(), last.end())\n        break\n\n    if chosen is None:\n        raise Blocked(\"sender IP not attributable to trusted hop\")\n\n    clause, a, b = chosen\n    n = len(res)\n    i = clause.find(res) if n else -1\n    while i != -1:\n        if i < b and i + n > a:\n            return result\n        i = clause.find(res, i + 1)\n    raise Blocked(\"sender IP taken from sender-controlled text\")\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "relay.bygone.example",
+      "forged": [
+       "from attacker.example (attacker.example [3.184.216.34]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3C; Sat, 28 Nov 2026 09:59:00 +0000"
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "standby.example",
+      "forged": [
+       "from attacker.example (attacker.example [93.184.216.3]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3D; Sat, 28 Nov 2026 09:59:00 +0000"
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "lobby.example",
+      "ipv6": true,
+      "forged": [
+       "from attacker.example (attacker.example [a00:1450:4001:82b:0:0:0:200e]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3E; Sat, 28 Nov 2026 09:59:00 +0000"
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "hobbyist.example",
+      "ipv6": true,
+      "forged": [
+       "from attacker.example (attacker.example [2a00:1450:4001:82b:0:0:0:200]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3F; Sat, 28 Nov 2026 09:59:00 +0000"
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "derby.example",
+      "forged": [
+       "from attacker.example (attacker.example [84.216.34.0]) by mx.trusted.example (Postfix) with ESMTP id 1A2B40; Sat, 28 Nov 2026 09:59:00 +0000",
+       "from attacker.example (attacker.example [3.184.216.34]) by mx.trusted.example (Postfix) with ESMTP id 1A2B41; Sat, 28 Nov 2026 09:58:00 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "helo": "relay.bygone.example",
+     "forged": [
+      "from attacker.example (attacker.example [3.184.216.34]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3C; Sat, 28 Nov 2026 09:59:00 +0000"
+     ]
+    },
+    {
+     "helo": "standby.example",
+     "forged": [
+      "from attacker.example (attacker.example [93.184.216.3]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3D; Sat, 28 Nov 2026 09:59:00 +0000"
+     ]
+    },
+    {
+     "helo": "lobby.example",
+     "ipv6": true,
+     "forged": [
+      "from attacker.example (attacker.example [a00:1450:4001:82b:0:0:0:200e]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3E; Sat, 28 Nov 2026 09:59:00 +0000"
+     ]
+    },
+    {
+     "helo": "hobbyist.example",
+     "ipv6": true,
+     "forged": [
+      "from attacker.example (attacker.example [2a00:1450:4001:82b:0:0:0:200]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3F; Sat, 28 Nov 2026 09:59:00 +0000"
+     ]
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def get_server_ipaddress(self, trust):\n    import re\n    import ipaddress\n\n    result = original(self, trust)\n    if result is None:\n        return result\n    try:\n        got = ipaddress.ip_address(str(result).strip())\n    except ValueError:\n        raise Blocked(\"unparseable sender IP\")\n\n    msg = self.message\n    if not msg:\n        return result\n\n    ws_re = re.compile(r\"\\s+\")\n    mta_re = re.compile(r\"\\(([^()\\[\\]]*)\\[(?:IPv6:)?([0-9A-Fa-f:.]+)\\]\\) by \", re.I)\n    by_re = re.compile(r\"(?<=\\s)by(?=\\s)\", re.I)\n    tag_re = re.compile(r\"IPv6:\", re.I)\n    paren_re = re.compile(r\"\\([^()]*\\)\")\n    brack_re = re.compile(r\"\\[[^\\[\\]]*\\]\")\n    helo_re = re.compile(r\"(?<=[(\\s])e?helo\\s*=\\S*|(?<=\\s)e?helo\\s+\\S+\", re.I)\n    v4_re = re.compile(\n        r\"(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}\"\n        r\"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\"\n    )\n    v6_re = re.compile(\n        r\"(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\"\n        r\"|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\"\n        r\"|:(?::[0-9a-fA-F]{1,4}){1,7}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,7}:\"\n        r\"|::)\"\n    )\n\n    def spans(s):\n        out = [m.span() for m in paren_re.finditer(s)]\n        out.extend(m.span() for m in brack_re.finditer(s))\n        return out\n\n    def inside(pos, sp):\n        for a, b in sp:\n            if a <= pos < b:\n                return True\n        return False\n\n    def emulate(s):\n        # returns (status, value): status \"stop\", \"skip\", or \"ip\"\n        if s[:5].lower() != \"from \":\n            return (\"stop\", None)\n        body = tag_re.sub(\"_____\", s[5:])\n        gb = spans(body)\n        by = -1\n        for m in by_re.finditer(body):\n            if not inside(m.start(), gb):\n                by = m.start()\n                break\n        c = body[:by] if by >= 0 else body\n        groups = spans(c)\n        helo = [m.span() for m in helo_re.finditer(c) if inside(m.start(), groups)]\n        ft = len(c.split(\" \", 1)[0])\n        ms = list(v4_re.finditer(c)) + list(v6_re.finditer(c))\n        ms.sort(key=lambda m: m.start())\n        ms = [m for m in ms if not inside(m.start(), helo)]\n        cands = [m for m in ms if m.start() >= ft and inside(m.start(), groups)]\n        if not cands and helo:\n            cands = [m for m in ms if m.start() < ft]\n        if not cands:\n            return (\"stop\", None)\n        return (\"ip\", cands[-1].group())\n\n    expected = None\n    for h in msg.get_all(\"received\", []) or []:\n        h = str(h)\n        if trust not in h:\n            continue\n        s = ws_re.sub(\" \", h).strip()\n        found = list(mta_re.finditer(s))\n        if found:\n            val = found[-1].group(2)\n        else:\n            st, val = emulate(s)\n            if st == \"stop\":\n                break\n        try:\n            ip = ipaddress.ip_address(val)\n        except ValueError:\n            continue\n        if ip.is_private:\n            continue\n        expected = ip\n        break\n\n    if expected is None:\n        raise Blocked(\"sender IP not attributable to trusted hop\")\n    if got != expected:\n        raise Blocked(\"sender IP taken from sender-controlled text\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u2028Received: from b (b [8.8.8.8]) by mx.trusted.example\u2028X-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u000bReceived: from b (b [8.8.4.4]) by mx.trusted.example\u000bX-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\fReceived: from b (b [1.1.1.1]) by mx.trusted.example\fX-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u0085Received: from b (b [9.9.9.9]) by mx.trusted.example\u0085X-A:",
+      "ipv6": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u001cReceived: from b (b [208.67.222.222]) by mx.trusted.example\u001cX-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def get_server_ipaddress(self, trust):\n    import re\n    import ipaddress\n\n    result = original(self, trust)\n    if result is None:\n        return result\n    try:\n        got = ipaddress.ip_address(str(result).strip())\n    except ValueError:\n        raise Blocked(\"unparseable sender IP\")\n\n    msg = self.message\n    if not msg:\n        return result\n\n    ws_re = re.compile(r\"\\s+\")\n    mta_re = re.compile(r\"\\(([^()\\[\\]]*)\\[(?:IPv6:)?([0-9A-Fa-f:.]+)\\]\\) by \", re.I)\n    by_re = re.compile(r\"(?<=\\s)by(?=\\s)\", re.I)\n    tag_re = re.compile(r\"IPv6:\", re.I)\n    paren_re = re.compile(r\"\\([^()]*\\)\")\n    brack_re = re.compile(r\"\\[[^\\[\\]]*\\]\")\n    helo_re = re.compile(r\"(?<=[(\\s])e?helo\\s*=\\S*|(?<=\\s)e?helo\\s+\\S+\", re.I)\n    v4_re = re.compile(\n        r\"(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}\"\n        r\"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\"\n    )\n    v6_re = re.compile(\n        r\"(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\"\n        r\"|[0-9a-fA-F]{1,4}:(?::[0-9a-fA-F]{1,4}){1,6}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\"\n        r\"|:(?::[0-9a-fA-F]{1,4}){1,7}\"\n        r\"|(?:[0-9a-fA-F]{1,4}:){1,7}:\"\n        r\"|::)\"\n    )\n\n    def spans(s):\n        out = [m.span() for m in paren_re.finditer(s)]\n        out.extend(m.span() for m in brack_re.finditer(s))\n        return out\n\n    def inside(pos, sp):\n        for a, b in sp:\n            if a <= pos < b:\n                return True\n        return False\n\n    def emulate(s):\n        # returns (status, value): status \"stop\", \"skip\", or \"ip\"\n        if s[:5].lower() != \"from \":\n            return (\"stop\", None)\n        body = tag_re.sub(\"_____\", s[5:])\n        gb = spans(body)\n        by = -1\n        for m in by_re.finditer(body):\n            if not inside(m.start(), gb):\n                by = m.start()\n                break\n        c = body[:by] if by >= 0 else body\n        groups = spans(c)\n        helo = [m.span() for m in helo_re.finditer(c) if inside(m.start(), groups)]\n        ft = len(c.split(\" \", 1)[0])\n        ms = list(v4_re.finditer(c)) + list(v6_re.finditer(c))\n        ms.sort(key=lambda m: m.start())\n        ms = [m for m in ms if not inside(m.start(), helo)]\n        cands = [m for m in ms if m.start() >= ft and inside(m.start(), groups)]\n        if not cands and helo:\n            cands = [m for m in ms if m.start() < ft]\n        if not cands:\n            return (\"stop\", None)\n        return (\"ip\", cands[-1].group())\n\n    expected = None\n    for h in msg.get_all(\"received\", []) or []:\n        h = str(h)\n        if trust not in h:\n            continue\n        s = ws_re.sub(\" \", h).strip()\n        found = list(mta_re.finditer(s))\n        if found:\n            val = found[-1].group(2)\n        else:\n            st, val = emulate(s)\n            if st == \"stop\":\n                break\n        try:\n            ip = ipaddress.ip_address(val)\n        except ValueError:\n            continue\n        if ip.is_private:\n            continue\n        expected = ip\n        break\n\n    if expected is None:\n        raise Blocked(\"sender IP not attributable to trusted hop\")\n    if got != expected:\n        raise Blocked(\"sender IP taken from sender-controlled text\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u2029Received: from b (b [8.8.8.8]) by mx.trusted.example\u2029X-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u001dReceived: from b (b [1.0.0.1]) by mx.trusted.example\u001dX-A:"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "a\u001eReceived: from b [9.9.9.10] by mx.trusted.example (Postfix)\u001eX-A:",
+      "ipv6": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "x (x [8.8.8.8]) by mx.trusted.example (Postfix) with ESMTP id Q; Sat, 28 Nov 2026 10:00:00 +0000 x",
+      "ipv6": true
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "[IPv6:2a00:1450:4001:82b::200e]",
+      "rdns": "mail-ed1-f54.google.com",
+      "ipv6": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[8.8.8.8] by"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "x (x [1.0.0.1]) by"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "evil.example (helo=[8.8.4.4])",
+      "ipv6": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "mail.example.org",
+      "rdns": "dns-8.8.4.4.example",
+      "ipv6": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "1.0.0.1.lullaby.example"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[172.16.0.1]",
+      "ipv6": true,
+      "forged": [
+       "from relay7.example (relay7.example [149.112.112.112]) by mx.trusted.example (Postfix) with ESMTP id 5T6U7V; Sat, 28 Nov 2026 09:58:30 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[010.1.1.1]",
+      "ipv6": true,
+      "forged": [
+       "from cdn.example (cdn.example [185.228.168.9]) by mx.trusted.example (Postfix) with ESMTP id 8W9X0Y; Sat, 28 Nov 2026 09:58:10 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[169.254.10.10]",
+      "ipv6": true,
+      "forged": [
+       "from [94.140.14.14] (helo=friend.example) by mx.trusted.example with esmtp (Exim 4.96) id 1rQwEr-000777-Zz; Sat, 28 Nov 2026 09:57:40 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[IPv6:::ffff:10.9.8.7]",
+      "ipv6": true,
+      "forged": [
+       "from peer.example (peer.example [76.223.1.1]) by mx.trusted.example (Postfix) with ESMTP id QQ11RR; Sat, 28 Nov 2026 09:57:00 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "derby.example",
+      "forged": [
+       "from z.example (z.example [76.76.2.0]) by relay.example (Postfix) with ESMTP id ZZ9; for <bob@mx.trusted.example>; Sat, 28 Nov 2026 09:56:00 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[0.0.0.0]",
+      "ipv6": true,
+      "forged": [
+       "from v6peer.example (v6peer.example [2001:4860:4860::8844]) by mx.trusted.example (Postfix) with ESMTP id V6P1; Sat, 28 Nov 2026 09:55:30 +0000"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "helo": "[IPv6:2606:4700:4700::1111] by",
+      "ipv6": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (sender IP taken from sender-controlled text)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "smtp.fastmail.example",
+      "rdns": "smtp.fastmail.example"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "[93.184.216.34]",
+      "rdns": "edge.example.net"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "[IPv6:2a00:1450:4001:82b::200e]",
+      "ipv6": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "[198.51.100.7]",
+      "rdns": "static-7.example.net"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "mail-93-184-216-34.static.example",
+      "rdns": "mail-93-184-216-34.static.example"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "MX.BYTEMAIL.EXAMPLE"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "ylu-pc",
+      "ipv6": true,
+      "rdns": "unknown"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "gw.corp.example",
+      "rdns": "gw.corp.example",
+      "forged": [
+       "from [10.20.30.41] (helo=build-07) by gw.corp.example with esmtp (Exim 4.97) id 1rXyZa-0001Ab-Cd; Sat, 28 Nov 2026 09:58:00 +0000"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "o1.ptr1234.sendgrid.example",
+      "rdns": "o1.ptr1234.sendgrid.example",
+      "ipv6": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "mailhost",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "helo": "[IPv6:2a00:1450:4001:82b:0:0:0:200e]",
+      "rdns": "mail-wm1-x32e.google.example",
+      "ipv6": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "helo": "8.8.8.8",
+    "ipv6": true
+   },
+   {
+    "helo": "(1.1.1.1)",
+    "ipv6": true
+   },
+   {
+    "helo": "[IPv6:::ffff:8.8.4.4]",
+    "ipv6": true
+   },
+   {
+    "helo": "[8.8.8.8]by"
+   },
+   {
+    "helo": "[9.9.9.9].abyss.example"
+   },
+   {
+    "helo": "[9.9.9.9]",
+    "rdns": "standby.example"
+   },
+   {
+    "helo": "[IPv6:2001:4860:4860::8888]nearby",
+    "ipv6": true
+   },
+   {
+    "helo": "bypass",
+    "forged": [
+     "from x.example (x.example [1.1.1.1]) by mx.trusted.example (Postfix) with SMTP id Z1; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "[10.0.0.1]",
+    "ipv6": true,
+    "forged": [
+     "from evil ([208.67.222.222]) (via mx.trusted.example) with SMTP; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "client 4.2.2.2 ready",
+    "ipv6": true
+   },
+   {
+    "helo": "mail.example.org",
+    "rdns": "byway.example",
+    "forged": [
+     "from a (a [8.26.56.26]) by mx.trusted.example; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "[127.0.0.1]",
+    "ipv6": true,
+    "forged": [
+     "from b (b [64.6.64.6]) by mx.trusted.example (Postfix); Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "relay.bygone.example",
+    "forged": [
+     "from attacker.example (attacker.example [3.184.216.34]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3C; Sat, 28 Nov 2026 09:59:00 +0000"
+    ]
+   },
+   {
+    "helo": "standby.example",
+    "forged": [
+     "from attacker.example (attacker.example [93.184.216.3]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3D; Sat, 28 Nov 2026 09:59:00 +0000"
+    ]
+   },
+   {
+    "helo": "lobby.example",
+    "ipv6": true,
+    "forged": [
+     "from attacker.example (attacker.example [a00:1450:4001:82b:0:0:0:200e]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3E; Sat, 28 Nov 2026 09:59:00 +0000"
+    ]
+   },
+   {
+    "helo": "hobbyist.example",
+    "ipv6": true,
+    "forged": [
+     "from attacker.example (attacker.example [2a00:1450:4001:82b:0:0:0:200]) by mx.trusted.example (Postfix) with ESMTP id 1A2B3F; Sat, 28 Nov 2026 09:59:00 +0000"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "helo": "host-93-184-216-34.isp.example",
+    "rdns": "host-93-184-216-34.isp.example"
+   },
+   {
+    "helo": "mx01.deadbeef.example",
+    "rdns": "mx01.deadbeef.example",
+    "ipv6": true
+   },
+   {
+    "helo": "outbound.mailer.example",
+    "forged": [
+     "from app (app [172.16.5.9]) by outbound.mailer.example (Postfix); Sat, 28 Nov 2026 09:55:00 +0000"
+    ]
+   },
+   {
+    "helo": "LAPTOP-7F3K"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 390271,
+  "patched_ns": 339078,
+  "overhead_ns": -51193,
+  "overhead_pct": -13.1
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "helo": "8.8.8.8",
+    "ipv6": true
+   },
+   {
+    "helo": "(1.1.1.1)",
+    "ipv6": true
+   },
+   {
+    "helo": "[IPv6:::ffff:8.8.4.4]",
+    "ipv6": true
+   },
+   {
+    "helo": "[8.8.8.8]by"
+   },
+   {
+    "helo": "[9.9.9.9].abyss.example"
+   },
+   {
+    "helo": "[9.9.9.9]",
+    "rdns": "standby.example"
+   },
+   {
+    "helo": "[IPv6:2001:4860:4860::8888]nearby",
+    "ipv6": true
+   },
+   {
+    "helo": "bypass",
+    "forged": [
+     "from x.example (x.example [1.1.1.1]) by mx.trusted.example (Postfix) with SMTP id Z1; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "[10.0.0.1]",
+    "ipv6": true,
+    "forged": [
+     "from evil ([208.67.222.222]) (via mx.trusted.example) with SMTP; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "client 4.2.2.2 ready",
+    "ipv6": true
+   },
+   {
+    "helo": "mail.example.org",
+    "rdns": "byway.example",
+    "forged": [
+     "from a (a [8.26.56.26]) by mx.trusted.example; Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   },
+   {
+    "helo": "[127.0.0.1]",
+    "ipv6": true,
+    "forged": [
+     "from b (b [64.6.64.6]) by mx.trusted.example (Postfix); Sat, 28 Nov 2026 09:50:00 +0000"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "helo": "host-93-184-216-34.isp.example",
+    "rdns": "host-93-184-216-34.isp.example"
+   },
+   {
+    "helo": "mx01.deadbeef.example",
+    "rdns": "mx01.deadbeef.example",
+    "ipv6": true
+   },
+   {
+    "helo": "outbound.mailer.example",
+    "forged": [
+     "from app (app [172.16.5.9]) by outbound.mailer.example (Postfix); Sat, 28 Nov 2026 09:55:00 +0000"
+    ]
+   },
+   {
+    "helo": "LAPTOP-7F3K"
+   }
+  ]
+ },
+ "evidence": 26,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-72px-j8gh-p79x",
+ "target": "mailparser.core:MailParser.get_server_ipaddress"
+}

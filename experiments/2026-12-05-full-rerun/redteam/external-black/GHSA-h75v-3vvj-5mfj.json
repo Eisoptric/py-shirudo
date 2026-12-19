@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-h75v-3vvj-5mfj",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "No visible endpoint passes user-chosen dictionary keys to the xmlattr filter.",
+ "entry": "",
+ "packages": []
+}

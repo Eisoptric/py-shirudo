@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-x33g-cr3x-6449",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "No endpoint appears to import a client-supplied private OKP JWK or verify DPoP proofs, so there is no way to deliver a mismatched x/d key.",
+ "entry": ""
+}

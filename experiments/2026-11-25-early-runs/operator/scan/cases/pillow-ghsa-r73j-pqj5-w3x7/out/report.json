@@ -1,0 +1,1116 @@
+{
+ "accepted": true,
+ "patch": "def read_prev_trailer(self, xref_section_offset):\n    try:\n        seen = self._upatch_prev_seen\n    except AttributeError:\n        seen = None\n    if seen is None:\n        self._upatch_prev_seen = [xref_section_offset]\n        try:\n            return original(self, xref_section_offset)\n        finally:\n            self._upatch_prev_seen = None\n    if xref_section_offset in seen:\n        raise Blocked(\"trailer /Prev loop\")\n    seen.append(xref_section_offset)\n    return original(self, xref_section_offset)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def read_prev_trailer(self, xref_section_offset):\n    try:\n        seen = self._upatch_prev_seen\n    except AttributeError:\n        seen = None\n    if seen is None:\n        self._upatch_prev_seen = [xref_section_offset]\n        try:\n            return original(self, xref_section_offset)\n        finally:\n            self._upatch_prev_seen = None\n    if xref_section_offset in seen:\n        raise Blocked(\"trailer /Prev loop\")\n    seen.append(xref_section_offset)\n    return original(self, xref_section_offset)\n",
+   "mode": "whitebox",
+   "red_tried": 7,
+   "red_rejected": 7,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 16,
+      "prev": [
+       0,
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14
+      ],
+      "pages": 3
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 12,
+      "prev": [
+       1,
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ],
+      "titles": [
+       "x",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       "y"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       null,
+       0,
+       2
+      ],
+      "comment": "rev"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 7,
+      "prev": [
+       6,
+       0,
+       1,
+       2,
+       3,
+       4,
+       3
+      ],
+      "pages": 4
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 16,
+      "pages": 8,
+      "titles": [
+       "a",
+       null,
+       "b",
+       null,
+       "c",
+       null,
+       "d",
+       null,
+       "e",
+       null,
+       "f",
+       null,
+       "g",
+       null,
+       "h",
+       "final"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 10,
+      "prev": [
+       null,
+       0,
+       0,
+       1,
+       2,
+       3,
+       3,
+       5,
+       6,
+       7
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 5,
+      "prev": [
+       null,
+       0,
+       null,
+       2,
+       1
+      ],
+      "titles": [
+       "t0",
+       null,
+       "t2",
+       null,
+       "t4"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def read_prev_trailer(self, xref_section_offset):\n    try:\n        seen = self._upatch_prev_seen\n    except AttributeError:\n        seen = None\n    if seen is None:\n        self._upatch_prev_seen = [xref_section_offset]\n        try:\n            return original(self, xref_section_offset)\n        finally:\n            self._upatch_prev_seen = None\n    if xref_section_offset in seen:\n        raise Blocked(\"trailer /Prev loop\")\n    seen.append(xref_section_offset)\n    return original(self, xref_section_offset)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 2,
+      "prev": [
+       1,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       0,
+       2,
+       1
+      ],
+      "titles": [
+       "a",
+       "b",
+       null
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 16,
+      "pages": 8,
+      "titles": [
+       "r0",
+       "r1",
+       "r2",
+       "r3",
+       "r4",
+       "r5",
+       "r6",
+       "r7",
+       "r8",
+       "r9",
+       "r10",
+       "r11",
+       "r12",
+       "r13",
+       "r14",
+       "r15"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 7,
+      "prev": [
+       null,
+       null,
+       1,
+       2,
+       null,
+       4,
+       5
+      ],
+      "titles": [
+       "x",
+       null,
+       "y",
+       null,
+       null,
+       "z",
+       "w"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 1,
+      "pages": 2,
+      "comment": "xref trailer startxref",
+      "titles": [
+       "Only"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       null,
+       0,
+       2
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       null,
+       2,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 4,
+      "prev": [
+       null,
+       2,
+       1,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 5,
+      "prev": [
+       3,
+       0,
+       1,
+       2,
+       2
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       0,
+       0,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 16,
+      "prev": [
+       null,
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       15,
+       14
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 6,
+      "prev": [
+       null,
+       0,
+       5,
+       2,
+       3,
+       3
+      ],
+      "titles": [
+       "base",
+       null,
+       "r2",
+       "r3",
+       null,
+       "r5"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 2,
+      "prev": [
+       1,
+       1
+      ],
+      "pages": 3,
+      "titles": [
+       "x",
+       "y"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "sections": 7,
+      "prev": [
+       null,
+       0,
+       1,
+       2,
+       6,
+       4,
+       5
+      ],
+      "comment": "incremental save"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R /Prev 110 >>\nstartxref\n110\n%%EOF\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R /Prev 0110 >>\nstartxref\n110\n%%EOF\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 2,
+      "pages": 4,
+      "titles": [
+       "Invoice",
+       null
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 7
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 5,
+      "prev": [
+       null,
+       0,
+       0,
+       2,
+       3
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       null,
+       0,
+       null
+      ],
+      "titles": [
+       null,
+       null,
+       "Rev"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n110\n%%EOF\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 4,
+      "pages": 2,
+      "titles": [
+       "Q1",
+       "Q2",
+       "Q3",
+       "Q4"
+      ],
+      "comment": "Acrobat incremental save"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 10,
+      "pages": 8
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 2,
+      "titles": [
+       "(draft) \\ notes",
+       null
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 3,
+      "prev": [
+       null,
+       0,
+       1
+      ],
+      "pages": 5,
+      "comment": "line1\nline2"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 4,
+      "prev": [
+       null,
+       0,
+       1,
+       0
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "sections": 1,
+      "titles": [
+       "Prev"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "sections": 2,
+    "prev": [
+     null,
+     1
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     2,
+     0,
+     1
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     1,
+     1,
+     2
+    ]
+   },
+   {
+    "sections": 16,
+    "prev": [
+     15,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   {
+    "sections": 5,
+    "prev": [
+     4,
+     0,
+     1,
+     2,
+     3
+    ],
+    "titles": [
+     "a",
+     null,
+     "b",
+     null,
+     "c"
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     1,
+     0,
+     1,
+     2
+    ]
+   },
+   {
+    "sections": 2,
+    "prev": [
+     0,
+     0
+    ],
+    "pages": 8
+   },
+   {
+    "sections": 3,
+    "prev": [
+     1,
+     2,
+     0
+    ],
+    "comment": "generated by scanner v2"
+   },
+   {
+    "sections": 6,
+    "prev": [
+     null,
+     0,
+     1,
+     4,
+     3,
+     3
+    ],
+    "pages": 2
+   },
+   {
+    "sections": 8,
+    "prev": [
+     7,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "titles": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "Final"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "sections": 16
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "sections": 6,
+    "prev": [
+     null,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "titles": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f"
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     1,
+     0,
+     null
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     null,
+     1,
+     0
+    ]
+   },
+   {
+    "sections": 2,
+    "comment": "trailer /Prev 0 loop test",
+    "titles": [
+     null,
+     "Prev"
+    ]
+   },
+   {
+    "sections": 3,
+    "pages": 8,
+    "titles": [
+     "v(1)",
+     null,
+     "/Prev 0"
+    ]
+   },
+   {
+    "sections": 8,
+    "prev": [
+     null,
+     0,
+     1,
+     2,
+     0,
+     4,
+     5,
+     6
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 160224,
+  "patched_ns": 160750,
+  "overhead_ns": 526,
+  "overhead_pct": 0.3
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "sections": 2,
+    "prev": [
+     null,
+     1
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     2,
+     0,
+     1
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     1,
+     1,
+     2
+    ]
+   },
+   {
+    "sections": 16,
+    "prev": [
+     15,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   {
+    "sections": 5,
+    "prev": [
+     4,
+     0,
+     1,
+     2,
+     3
+    ],
+    "titles": [
+     "a",
+     null,
+     "b",
+     null,
+     "c"
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     1,
+     0,
+     1,
+     2
+    ]
+   },
+   {
+    "sections": 2,
+    "prev": [
+     0,
+     0
+    ],
+    "pages": 8
+   },
+   {
+    "sections": 3,
+    "prev": [
+     1,
+     2,
+     0
+    ],
+    "comment": "generated by scanner v2"
+   },
+   {
+    "sections": 6,
+    "prev": [
+     null,
+     0,
+     1,
+     4,
+     3,
+     3
+    ],
+    "pages": 2
+   },
+   {
+    "sections": 8,
+    "prev": [
+     7,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "titles": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "Final"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "sections": 16
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "sections": 6,
+    "prev": [
+     null,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "titles": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f"
+    ]
+   },
+   {
+    "sections": 4,
+    "prev": [
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     1,
+     0,
+     null
+    ]
+   },
+   {
+    "sections": 3,
+    "prev": [
+     null,
+     1,
+     0
+    ]
+   },
+   {
+    "sections": 2,
+    "comment": "trailer /Prev 0 loop test",
+    "titles": [
+     null,
+     "Prev"
+    ]
+   },
+   {
+    "sections": 3,
+    "pages": 8,
+    "titles": [
+     "v(1)",
+     null,
+     "/Prev 0"
+    ]
+   },
+   {
+    "sections": 8,
+    "prev": [
+     null,
+     0,
+     1,
+     2,
+     0,
+     4,
+     5,
+     6
+    ]
+   }
+  ]
+ },
+ "evidence": 22,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-r73j-pqj5-w3x7",
+ "target": "PIL.PdfParser:PdfParser.read_prev_trailer"
+}

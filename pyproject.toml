@@ -1,0 +1,4 @@
+# Each published package has its own pyproject.toml. This config runs the public suite.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests/support", "spec/src", "target/src", "op/src"]

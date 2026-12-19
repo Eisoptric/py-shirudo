@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-9v7f-9g4p-ffgj",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "This needs control over the response of the configured JWKS endpoint, which is the application's own and which I cannot make redirect.",
+ "entry": ""
+}

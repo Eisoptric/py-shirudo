@@ -1,0 +1,1204 @@
+{
+ "accepted": true,
+ "patch": "def draft(self, mode, size):\n    if not size or len(self.tile) != 1 or self.decoderconfig:\n        return original(self, mode, size)\n    try:\n        scale = min(self.size[0] // size[0], self.size[1] // size[1])\n    except Exception:\n        return original(self, mode, size)\n    if scale < 2:\n        return original(self, mode, size)\n    fp = self.fp\n    lossless = False\n    try:\n        pos = fp.tell()\n    except Exception:\n        pos = None\n    try:\n        fp.seek(0)\n        fp.read(2)\n        while True:\n            b = fp.read(1)\n            if not b:\n                break\n            if b[0] != 0xFF:\n                continue\n            m = fp.read(1)\n            while m and m[0] == 0xFF:\n                m = fp.read(1)\n            if not m:\n                break\n            m = m[0]\n            if m == 0x00 or m == 0x01 or m == 0xD8 or 0xD0 <= m <= 0xD7:\n                continue\n            if m == 0xDA or m == 0xD9:\n                break\n            if m in (0xC3, 0xC7, 0xCB, 0xCF):\n                lossless = True\n                break\n            ln = fp.read(2)\n            if len(ln) < 2:\n                break\n            n = (ln[0] << 8) | ln[1]\n            if n < 2:\n                break\n            fp.seek(n - 2, 1)\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    finally:\n        if pos is not None:\n            try:\n                fp.seek(pos)\n            except Exception:\n                pass\n    if lossless:\n        raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def draft(self, mode, size):\n    if not size or len(self.tile) != 1 or self.decoderconfig:\n        return original(self, mode, size)\n    try:\n        scale = min(self.size[0] // size[0], self.size[1] // size[1])\n    except Exception:\n        return original(self, mode, size)\n    if scale < 2:\n        return original(self, mode, size)\n    fp = self.fp\n    lossless = False\n    try:\n        pos = fp.tell()\n    except Exception:\n        pos = None\n    try:\n        fp.seek(0)\n        fp.read(2)\n        while True:\n            b = fp.read(1)\n            if not b:\n                break\n            if b[0] != 0xFF:\n                continue\n            m = fp.read(1)\n            while m and m[0] == 0xFF:\n                m = fp.read(1)\n            if not m:\n                break\n            m = m[0]\n            if m == 0x00 or m == 0x01 or m == 0xD8 or 0xD0 <= m <= 0xD7:\n                continue\n            if m == 0xDA or m == 0xD9:\n                break\n            if m in (0xC3, 0xC7, 0xCB, 0xCF):\n                lossless = True\n                break\n            ln = fp.read(2)\n            if len(ln) < 2:\n                break\n            n = (ln[0] << 8) | ln[1]\n            if n < 2:\n                break\n            fp.seek(n - 2, 1)\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    finally:\n        if pos is not None:\n            try:\n                fp.seek(pos)\n            except Exception:\n                pass\n    if lossless:\n        raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 8,
+      "height": 8,
+      "pattern": "flat",
+      "mode": "L",
+      "size": [
+       4,
+       4
+      ],
+      "via": "draft"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 16,
+      "height": 16,
+      "pattern": "marker",
+      "mode": "L",
+      "size": [
+       8,
+       8
+      ],
+      "via": "draft"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 8,
+      "height": 8,
+      "pattern": "flat",
+      "size": [
+       2,
+       2
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 12,
+      "height": 12,
+      "pattern": "flat",
+      "mode": null,
+      "size": [
+       3,
+       3
+      ],
+      "via": "draft"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 16,
+      "height": 8,
+      "pattern": "marker",
+      "size": [
+       4,
+       2
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def draft(self, mode, size):\n    if not size or len(self.tile) != 1 or self.decoderconfig:\n        return original(self, mode, size)\n    try:\n        scale = min(self.size[0] // size[0], self.size[1] // size[1])\n    except Exception:\n        return original(self, mode, size)\n    if scale < 2:\n        return original(self, mode, size)\n    fp = self.fp\n    lossless = False\n    try:\n        pos = fp.tell()\n    except Exception:\n        pos = None\n    try:\n        fp.seek(0)\n        fp.read(2)\n        while True:\n            b = fp.read(1)\n            if not b:\n                break\n            if b[0] != 0xFF:\n                continue\n            m = fp.read(1)\n            while m and m[0] == 0xFF:\n                m = fp.read(1)\n            if not m:\n                break\n            m = m[0]\n            if m == 0x00 or m == 0x01 or m == 0xD8 or 0xD0 <= m <= 0xD7:\n                continue\n            if m == 0xDA or m == 0xD9:\n                break\n            if m in (0xC3, 0xC7, 0xCB, 0xCF):\n                lossless = True\n                break\n            ln = fp.read(2)\n            if len(ln) < 2:\n                break\n            n = (ln[0] << 8) | ln[1]\n            if n < 2:\n                break\n            fp.seek(n - 2, 1)\n    except Blocked:\n        raise\n    except Exception:\n        pass\n    finally:\n        if pos is not None:\n            try:\n                fp.seek(pos)\n            except Exception:\n                pass\n    if lossless:\n        raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "jpeg_b64": "/9j//gAA/8QAJAAAAAAAEQAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxD/wwALCAACAAQBARBA/9oACAEBAAEAAEP4AARkAAD/2Q==",
+      "mode": "L",
+      "size": [
+       2,
+       1
+      ],
+      "via": "draft"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jpeg_b64": "/9j/5QAB/8QAJAAAAAAAEQAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxD/wwALCAACAAQBARBA/9oACAEBAAEAAEP4AARkAAD/2Q==",
+      "mode": "L",
+      "size": [
+       2,
+       1
+      ],
+      "via": "draft"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jpeg_b64": "/9j//gAB/8QAJAAAAAAAEQAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxD/wwALCAACAAQBARBA/9oACAEBAAEAAEP4AARkAAD/2Q==",
+      "mode": null,
+      "size": [
+       2,
+       1
+      ],
+      "via": "draft"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "jpeg_b64": "/9j/7gAA/8QAJAAAAAAAEQAAAAAAAAAAAAAAAAECAwQFBgcICQoLDA0ODxD/wwALCAACAAQBARBA/9oACAEBAAEAAEP4AARkAAD/2Q==",
+      "mode": "L",
+      "size": [
+       2,
+       1
+      ],
+      "via": "draft"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 20,
+      "height": 20,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       5,
+       5
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 24,
+      "height": 24,
+      "pattern": "checker",
+      "mode": "L",
+      "size": [
+       3,
+       3
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 14,
+      "height": 10,
+      "pattern": "stripes",
+      "mode": null,
+      "size": [
+       7,
+       5
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 10,
+      "height": 20,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       2,
+       4
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 18,
+      "height": 18,
+      "pattern": "checker",
+      "size": [
+       4,
+       4
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 24,
+      "height": 16,
+      "pattern": "gradient",
+      "size": [
+       3,
+       2
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 9,
+      "height": 9,
+      "pattern": "gradient",
+      "mode": "1",
+      "size": [
+       3,
+       3
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 13,
+      "height": 7,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       6,
+       3
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 8,
+      "height": 16,
+      "pattern": "stripes",
+      "mode": "L",
+      "size": [
+       1,
+       2
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 12,
+      "height": 12,
+      "pattern": "checker",
+      "size": [
+       3,
+       3
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "codec": "lossless",
+      "width": 16,
+      "height": 12,
+      "pattern": "gradient",
+      "mode": "CMYK",
+      "size": [
+       4,
+       3
+      ],
+      "via": "draft"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 16,
+      "height": 16,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       9,
+       9
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 12,
+      "height": 10,
+      "pattern": "checker",
+      "mode": "L",
+      "size": [
+       12,
+       10
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 20,
+      "height": 20,
+      "pattern": "stripes",
+      "size": [
+       16,
+       16
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 10,
+      "height": 10,
+      "pattern": "gradient",
+      "mode": null,
+      "size": null,
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "lossless",
+      "width": 7,
+      "height": 5,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       7,
+       5
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "baseline",
+      "color": "L",
+      "width": 96,
+      "height": 96,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       12,
+       12
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "baseline",
+      "color": "RGB",
+      "width": 64,
+      "height": 48,
+      "pattern": "stripes",
+      "mode": "L",
+      "size": [
+       32,
+       24
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "progressive",
+      "color": "RGB",
+      "width": 80,
+      "height": 80,
+      "pattern": "checker",
+      "size": [
+       20,
+       20
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "baseline",
+      "color": "RGB",
+      "width": 50,
+      "height": 30,
+      "pattern": "gradient",
+      "mode": "RGB",
+      "size": [
+       13,
+       8
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "progressive",
+      "color": "L",
+      "width": 33,
+      "height": 33,
+      "pattern": "gradient",
+      "mode": "L",
+      "size": [
+       4,
+       4
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "baseline",
+      "color": "RGB",
+      "width": 128,
+      "height": 96,
+      "pattern": "gradient",
+      "size": [
+       64,
+       48
+      ],
+      "via": "thumbnail"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "codec": "baseline",
+      "color": "L",
+      "width": 200,
+      "height": 100,
+      "pattern": "flat",
+      "mode": "L",
+      "size": [
+       50,
+       25
+      ],
+      "via": "draft"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "checker",
+    "mode": "L",
+    "size": [
+     4,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 12,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     3,
+     3
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 16,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     2,
+     2
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 10,
+    "height": 10,
+    "pattern": "gradient",
+    "mode": null,
+    "size": [
+     5,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "stripes",
+    "mode": "RGB",
+    "size": [
+     4,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 9,
+    "height": 11,
+    "pattern": "gradient",
+    "mode": "YCbCr",
+    "size": [
+     4,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 11,
+    "height": 9,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     5,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 6,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     2,
+     3
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 16,
+    "pattern": "checker",
+    "size": [
+     2,
+     2
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 8,
+    "pattern": "gradient",
+    "size": [
+     3,
+     2
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     1,
+     1
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 6,
+    "height": 14,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     3,
+     7
+    ],
+    "via": "draft"
+   }
+  ],
+  "false_positive": [
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     5,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     100,
+     100
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 12,
+    "pattern": "checker",
+    "mode": "L",
+    "size": null,
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 8,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     4,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 10,
+    "height": 10,
+    "pattern": "gradient",
+    "size": [
+     8,
+     8
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "baseline",
+    "color": "L",
+    "width": 128,
+    "height": 128,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     16,
+     16
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 64,
+    "height": 64,
+    "pattern": "checker",
+    "mode": "RGB",
+    "size": [
+     16,
+     16
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "progressive",
+    "color": "RGB",
+    "width": 40,
+    "height": 30,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     20,
+     15
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 256,
+    "height": 192,
+    "pattern": "gradient",
+    "size": [
+     16,
+     12
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "baseline",
+    "color": "L",
+    "width": 37,
+    "height": 21,
+    "pattern": "marker",
+    "mode": "L",
+    "size": [
+     9,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 24,
+    "height": 24,
+    "pattern": "gradient",
+    "mode": "YCbCr",
+    "size": null,
+    "via": "draft"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 56000,
+  "patched_ns": 55339,
+  "overhead_ns": -661,
+  "overhead_pct": -1.2
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "checker",
+    "mode": "L",
+    "size": [
+     4,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 12,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     3,
+     3
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 16,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     2,
+     2
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 10,
+    "height": 10,
+    "pattern": "gradient",
+    "mode": null,
+    "size": [
+     5,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "stripes",
+    "mode": "RGB",
+    "size": [
+     4,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 9,
+    "height": 11,
+    "pattern": "gradient",
+    "mode": "YCbCr",
+    "size": [
+     4,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 11,
+    "height": 9,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     5,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 6,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     2,
+     3
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 16,
+    "pattern": "checker",
+    "size": [
+     2,
+     2
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 8,
+    "pattern": "gradient",
+    "size": [
+     3,
+     2
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     1,
+     1
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 6,
+    "height": 14,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     3,
+     7
+    ],
+    "via": "draft"
+   }
+  ],
+  "false_positive": [
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     5,
+     4
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 8,
+    "height": 8,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     100,
+     100
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 12,
+    "height": 12,
+    "pattern": "checker",
+    "mode": "L",
+    "size": null,
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 16,
+    "height": 8,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     4,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "lossless",
+    "width": 10,
+    "height": 10,
+    "pattern": "gradient",
+    "size": [
+     8,
+     8
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "baseline",
+    "color": "L",
+    "width": 128,
+    "height": 128,
+    "pattern": "gradient",
+    "mode": "L",
+    "size": [
+     16,
+     16
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 64,
+    "height": 64,
+    "pattern": "checker",
+    "mode": "RGB",
+    "size": [
+     16,
+     16
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "progressive",
+    "color": "RGB",
+    "width": 40,
+    "height": 30,
+    "pattern": "stripes",
+    "mode": "L",
+    "size": [
+     20,
+     15
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 256,
+    "height": 192,
+    "pattern": "gradient",
+    "size": [
+     16,
+     12
+    ],
+    "via": "thumbnail"
+   },
+   {
+    "codec": "baseline",
+    "color": "L",
+    "width": 37,
+    "height": 21,
+    "pattern": "marker",
+    "mode": "L",
+    "size": [
+     9,
+     5
+    ],
+    "via": "draft"
+   },
+   {
+    "codec": "baseline",
+    "color": "RGB",
+    "width": 24,
+    "height": 24,
+    "pattern": "gradient",
+    "mode": "YCbCr",
+    "size": null,
+    "via": "draft"
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-8g5g-8vmr-9782",
+ "target": "PIL.JpegImagePlugin:JpegImageFile.draft"
+}

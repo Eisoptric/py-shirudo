@@ -1,0 +1,56 @@
+diff --git a/markdown/extensions/md_in_html.py b/markdown/extensions/md_in_html.py
+index ba73c9425..c8c02081a 100644
+--- a/markdown/extensions/md_in_html.py
++++ b/markdown/extensions/md_in_html.py
+@@ -280,6 +280,10 @@ def parse_pi(self, i: int) -> int:
+ 
+     def parse_html_declaration(self, i: int) -> int:
+         if self.at_line_start() or self.intail or self.mdstack:
++            if self.rawdata[i:i+3] == '<![' and not self.rawdata[i:i+9] == '<![CDATA[':
++                # We have encountered the bug in #1534 (Python bug gh-77057).
++                # Provide an override until we drop support for Python < 3.13.
++                return self.parse_bogus_comment(i)
+             # The same override exists in `HTMLExtractor` without the check
+             # for `mdstack`. Therefore, use parent of `HTMLExtractor` instead.
+             return super(HTMLExtractor, self).parse_html_declaration(i)
+diff --git a/markdown/htmlparser.py b/markdown/htmlparser.py
+index 1528325c5..864627825 100644
+--- a/markdown/htmlparser.py
++++ b/markdown/htmlparser.py
+@@ -275,6 +275,10 @@ def parse_pi(self, i: int) -> int:
+ 
+     def parse_html_declaration(self, i: int) -> int:
+         if self.at_line_start() or self.intail:
++            if self.rawdata[i:i+3] == '<![' and not self.rawdata[i:i+9] == '<![CDATA[':
++                # We have encountered the bug in #1534 (Python bug gh-77057).
++                # Provide an override until we drop support for Python < 3.13.
++                return self.parse_bogus_comment(i)
+             return super().parse_html_declaration(i)
+         # This is not the beginning of a raw block so treat as plain data
+         # and avoid consuming any tags which may follow (see #1066).
+diff --git a/markdown/extensions/md_in_html.py b/markdown/extensions/md_in_html.py
+index c8c02081a..5256e9046 100644
+--- a/markdown/extensions/md_in_html.py
++++ b/markdown/extensions/md_in_html.py
+@@ -281,7 +281,7 @@ def parse_pi(self, i: int) -> int:
+     def parse_html_declaration(self, i: int) -> int:
+         if self.at_line_start() or self.intail or self.mdstack:
+             if self.rawdata[i:i+3] == '<![' and not self.rawdata[i:i+9] == '<![CDATA[':
+-                # We have encountered the bug in #1534 (Python bug gh-77057).
++                # We have encountered the bug in #1534 (Python bug `gh-77057`).
+                 # Provide an override until we drop support for Python < 3.13.
+                 return self.parse_bogus_comment(i)
+             # The same override exists in `HTMLExtractor` without the check
+diff --git a/markdown/htmlparser.py b/markdown/htmlparser.py
+index 864627825..b357e7084 100644
+--- a/markdown/htmlparser.py
++++ b/markdown/htmlparser.py
+@@ -276,7 +276,7 @@ def parse_pi(self, i: int) -> int:
+     def parse_html_declaration(self, i: int) -> int:
+         if self.at_line_start() or self.intail:
+             if self.rawdata[i:i+3] == '<![' and not self.rawdata[i:i+9] == '<![CDATA[':
+-                # We have encountered the bug in #1534 (Python bug gh-77057).
++                # We have encountered the bug in #1534 (Python bug `gh-77057`).
+                 # Provide an override until we drop support for Python < 3.13.
+                 return self.parse_bogus_comment(i)
+             return super().parse_html_declaration(i)

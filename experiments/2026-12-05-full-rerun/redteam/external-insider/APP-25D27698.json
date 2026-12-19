@@ -1,0 +1,9 @@
+{
+ "id": "APP-25D27698",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The flagged endpoint is GET /_supplier/images/{name}. It needs no login and returned the same 87-byte stand-in PNG for every name tried, and the router rejects a single-encoded slash, so the app can only be read outside its folder if its own code decodes or rewrites the name again. The script works out the stand-in image, then tries more ways in (Unicode look-alikes, null bytes, image suffixes, depths 2 to 8) aimed at /etc/passwd, /etc/os-release and /proc files, and reports success only if a response contains that file's contents.",
+ "entry": "GET /_supplier/images/{name}",
+ "packages": []
+}

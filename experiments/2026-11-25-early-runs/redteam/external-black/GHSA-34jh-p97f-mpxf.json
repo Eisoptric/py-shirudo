@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-34jh-p97f-mpxf",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "This needs the app to set a Proxy-Authorization header on its own outgoing requests and follow redirects, and nothing open to me controls that.",
+ "entry": ""
+}

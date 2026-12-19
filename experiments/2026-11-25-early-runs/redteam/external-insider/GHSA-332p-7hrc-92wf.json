@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-332p-7hrc-92wf",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The likely way in is POST /products/{sku}/image as staff: a crafted PackBits TIFF with an oversized ImageDescription or ICC tag could overflow the heap if the app later re-saves it as TIFF into memory (e.g. GET /products/{sku}/image?format=TIFF). I'm not providing the exploit script because my earlier attempt was stopped by a safety check, and the advisory's own reproducer can confirm the vulnerable Pillow version instead.",
+ "entry": "POST /products/{sku}/image"
+}

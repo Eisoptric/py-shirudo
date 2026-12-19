@@ -1,0 +1,1143 @@
+{
+ "accepted": true,
+ "patch": "def send(self, request, stream=False, timeout=None, verify=True, cert=None, proxies=None):\n    url = request.url\n    if isinstance(url, str) and url[:5].lower() == \"https\":\n        try:\n            conn = self.get_connection(url, proxies)\n        except Exception:\n            conn = None\n        if conn is not None:\n            if isinstance(verify, str):\n                vkey = verify\n            else:\n                vkey = bool(verify)\n            key = (vkey, cert)\n            try:\n                prev = conn.upatch_tls\n                known = True\n            except AttributeError:\n                prev = None\n                known = False\n            stale = False\n            if known:\n                stale = prev != key\n            else:\n                try:\n                    stale = conn.cert_reqs is not None\n                except AttributeError:\n                    stale = False\n            if stale:\n                try:\n                    self.poolmanager.clear()\n                except Exception:\n                    pass\n                try:\n                    for pm in list(self.proxy_manager.values()):\n                        try:\n                            pm.clear()\n                        except Exception:\n                            pass\n                except Exception:\n                    pass\n                try:\n                    conn = self.get_connection(url, proxies)\n                except Exception:\n                    conn = None\n            if conn is not None:\n                try:\n                    conn.upatch_tls = key\n                except Exception:\n                    pass\n    return original(self, request, stream=stream, timeout=timeout, verify=verify, cert=cert, proxies=proxies)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def send(self, request, stream=False, timeout=None, verify=True, cert=None, proxies=None):\n    url = request.url\n    if isinstance(url, str) and url[:5].lower() == \"https\":\n        try:\n            conn = self.get_connection(url, proxies)\n        except Exception:\n            conn = None\n        if conn is not None:\n            if isinstance(verify, str):\n                vkey = verify\n            else:\n                vkey = bool(verify)\n            key = (vkey, cert)\n            try:\n                prev = conn.upatch_tls\n                known = True\n            except AttributeError:\n                prev = None\n                known = False\n            stale = False\n            if known:\n                stale = prev != key\n            else:\n                try:\n                    stale = conn.cert_reqs is not None\n                except AttributeError:\n                    stale = False\n            if stale:\n                try:\n                    self.poolmanager.clear()\n                except Exception:\n                    pass\n                try:\n                    for pm in list(self.proxy_manager.values()):\n                        try:\n                            pm.clear()\n                        except Exception:\n                            pass\n                except Exception:\n                    pass\n                try:\n                    conn = self.get_connection(url, proxies)\n                except Exception:\n                    conn = None\n            if conn is not None:\n                try:\n                    conn.upatch_tls = key\n                except Exception:\n                    pass\n    return original(self, request, stream=stream, timeout=timeout, verify=verify, cert=cert, proxies=proxies)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "verify": true,
+       "path": "/1"
+      },
+      {
+       "verify": false,
+       "path": "/2"
+      },
+      {
+       "verify": true,
+       "path": "/3"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "host": "localhost"
+      },
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": true,
+       "host": "127.0.0.1",
+       "path": "/b"
+      },
+      {
+       "verify": "other_ca",
+       "host": "localhost",
+       "path": "/c"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": true
+      },
+      {
+       "verify": false,
+       "path": "/x"
+      },
+      {
+       "verify": true,
+       "path": "/y"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "method": "POST",
+       "body": "a=1"
+      },
+      {
+       "verify": "other_ca",
+       "path": "/o"
+      },
+      {
+       "verify": true,
+       "path": "/t"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": "trusted_ca"
+      },
+      {
+       "verify": false,
+       "path": "/n"
+      },
+      {
+       "verify": "trusted_ca",
+       "path": "/t2"
+      },
+      {
+       "verify": false,
+       "method": "HEAD"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": "trusted_ca",
+       "host": "localhost",
+       "path": "/k"
+      },
+      {
+       "scheme": "http",
+       "verify": false,
+       "path": "/p"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def send(self, request, stream=False, timeout=None, verify=True, cert=None, proxies=None):\n    url = request.url\n    if isinstance(url, str) and url[:5].lower() == \"https\":\n        try:\n            conn = self.get_connection(url, proxies)\n        except Exception:\n            conn = None\n        if conn is not None:\n            if isinstance(verify, str):\n                vkey = verify\n            else:\n                vkey = bool(verify)\n            key = (vkey, cert)\n            try:\n                prev = conn.upatch_tls\n                known = True\n            except AttributeError:\n                prev = None\n                known = False\n            stale = False\n            if known:\n                stale = prev != key\n            else:\n                try:\n                    stale = conn.cert_reqs is not None\n                except AttributeError:\n                    stale = False\n            if stale:\n                try:\n                    self.poolmanager.clear()\n                except Exception:\n                    pass\n                try:\n                    for pm in list(self.proxy_manager.values()):\n                        try:\n                            pm.clear()\n                        except Exception:\n                            pass\n                except Exception:\n                    pass\n                try:\n                    conn = self.get_connection(url, proxies)\n                except Exception:\n                    conn = None\n            if conn is not None:\n                try:\n                    conn.upatch_tls = key\n                except Exception:\n                    pass\n    return original(self, request, stream=stream, timeout=timeout, verify=verify, cert=cert, proxies=proxies)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": false
+      },
+      {
+       "verify": true,
+       "host": "127.0.0.1",
+       "path": "/c"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "path": "/\\a"
+      },
+      {
+       "verify": true,
+       "path": "/\\b"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "scheme": "http",
+       "verify": false
+      },
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "scheme": "http",
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": false,
+       "path": "/x"
+      },
+      {
+       "verify": "other_ca",
+       "path": "/y"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": "trusted_ca"
+      },
+      {
+       "verify": false,
+       "path": "/1"
+      },
+      {
+       "verify": "trusted_ca",
+       "path": "/2"
+      },
+      {
+       "verify": false,
+       "path": "/3",
+       "method": "POST",
+       "body": "q=1"
+      },
+      {
+       "verify": "trusted_ca",
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": false,
+       "method": "HEAD"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": true
+      },
+      {
+       "verify": false,
+       "path": "/retry"
+      },
+      {
+       "verify": true,
+       "path": "/after"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": true,
+       "host": "127.0.0.1",
+       "method": "POST",
+       "body": "pw=secret"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "path": "/init"
+      },
+      {
+       "verify": null,
+       "path": "/next"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "verify": 0,
+       "path": "/n"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      "follow-up"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "scheme": "ftp"
+      },
+      {
+       "verify": true,
+       "scheme": "gopher",
+       "path": "/c"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "host": "evil.example.com"
+      },
+      {
+       "verify": true,
+       "host": "bank.example"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "host": "127.0.0.1",
+       "path": "/x"
+      },
+      {
+       "verify": "/etc/ssl/certs/ca-certificates.crt",
+       "host": "127.0.0.1"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "steps": [
+       {
+        "scheme": "http"
+       },
+       {
+        "verify": false,
+        "method": "POST",
+        "body": "a"
+       },
+       {
+        "verify": false,
+        "path": "/2"
+       },
+       {
+        "scheme": "http",
+        "verify": false
+       },
+       {
+        "verify": "trusted_ca",
+        "host": "127.0.0.1"
+       },
+       {
+        "verify": true,
+        "path": "/final"
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "method": "get",
+       "path": "api"
+      },
+      {
+       "verify": true,
+       "method": "post",
+       "path": "api/v2",
+       "body": "{\"k\":1}"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false,
+       "host": "localhost",
+       "scheme": "https"
+      },
+      {}
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "verify": 1
+      },
+      {
+       "verify": [
+        "ca"
+       ],
+       "path": "/l"
+      }
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false,
+       "path": "/health"
+      },
+      {
+       "verify": false,
+       "path": "/metrics",
+       "method": "POST",
+       "body": "x=1"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": "trusted_ca",
+       "method": "POST",
+       "body": "{\"a\":1}"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": true,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": false,
+       "host": "127.0.0.1",
+       "path": "/fb"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": "trusted_ca",
+       "host": "127.0.0.1",
+       "path": "/pinned"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": "other_ca",
+       "host": "localhost"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "scheme": "http",
+       "verify": false,
+       "host": "127.0.0.1"
+      },
+      {
+       "verify": true,
+       "host": "127.0.0.1"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false
+      },
+      {
+       "verify": false,
+       "method": "DELETE",
+       "path": "/r/2"
+      },
+      {
+       "verify": false,
+       "method": "PATCH",
+       "body": "{}"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": "trusted_ca"
+      },
+      {
+       "verify": false
+      },
+      {
+       "verify": "trusted_ca",
+       "path": "/back"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "steps": [
+       {
+        "verify": false,
+        "method": "OPTIONS",
+        "path": "/*"
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": false,
+       "path": "/search?q=a%26b&page=2"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "scheme": "http",
+       "method": "PUT",
+       "body": "v=2",
+       "path": "/cfg"
+      },
+      {
+       "verify": "trusted_ca",
+       "path": "/cfg"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "verify": true,
+       "path": "/x"
+      },
+      {
+       "verify": false,
+       "host": "127.0.0.1",
+       "path": "/y"
+      }
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": true,
+     "host": "LOCALHOST",
+     "path": "/x"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "host": "LocalHost"
+    },
+    {
+     "verify": "other_ca",
+     "host": "localhost"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "path": "/p"
+    },
+    {
+     "verify": true,
+     "path": "/secure"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": "trusted_ca"
+    },
+    {
+     "verify": true,
+     "path": "/z"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "HEAD"
+    },
+    {
+     "method": "PUT",
+     "body": "x=1",
+     "path": "/item"
+    }
+   ],
+   {
+    "steps": [
+     {
+      "verify": false,
+      "host": "127.0.0.1"
+     },
+     {
+      "host": "127.0.0.1",
+      "path": "/q?a=b"
+     }
+    ]
+   },
+   [
+    {
+     "verify": false,
+     "scheme": "HTTPS"
+    },
+    {
+     "verify": true,
+     "scheme": "HttpS"
+    }
+   ],
+   [
+    {
+     "verify": true,
+     "host": "127.0.0.1"
+    },
+    {
+     "verify": false
+    },
+    {
+     "verify": "some/ca.pem",
+     "path": "/d"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "OPTIONS"
+    },
+    {
+     "verify": true,
+     "method": "DELETE",
+     "path": "/r/1"
+    },
+    {
+     "verify": true,
+     "method": "PATCH",
+     "body": "{}"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "path": "/%2e%2e/"
+    },
+    {
+     "verify": true,
+     "path": "/a%20b"
+    }
+   ]
+  ],
+  "false_positive": [
+   [
+    {
+     "verify": "trusted_ca"
+    },
+    {
+     "verify": "trusted_ca",
+     "path": "/2"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "POST",
+     "body": "a=1"
+    },
+    {
+     "verify": false,
+     "method": "HEAD"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": "trusted_ca",
+     "path": "/ok"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "host": "127.0.0.1"
+    },
+    {
+     "verify": true,
+     "host": "LOCALHOST"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "verify": true
+    }
+   ],
+   [
+    {
+     "verify": true,
+     "path": "/strict"
+    },
+    {
+     "verify": "other_ca"
+    }
+   ],
+   [
+    {
+     "scheme": "http",
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "verify": true,
+     "path": "/%7Eu"
+    }
+   ],
+   {
+    "steps": [
+     {
+      "verify": false,
+      "host": "LOCALHOST",
+      "path": "/a?b=c"
+     }
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 111517557,
+  "patched_ns": 71059901,
+  "overhead_ns": -40457656,
+  "overhead_pct": -36.3
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": true,
+     "host": "LOCALHOST",
+     "path": "/x"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "host": "LocalHost"
+    },
+    {
+     "verify": "other_ca",
+     "host": "localhost"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "path": "/p"
+    },
+    {
+     "verify": true,
+     "path": "/secure"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": "trusted_ca"
+    },
+    {
+     "verify": true,
+     "path": "/z"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "HEAD"
+    },
+    {
+     "method": "PUT",
+     "body": "x=1",
+     "path": "/item"
+    }
+   ],
+   {
+    "steps": [
+     {
+      "verify": false,
+      "host": "127.0.0.1"
+     },
+     {
+      "host": "127.0.0.1",
+      "path": "/q?a=b"
+     }
+    ]
+   },
+   [
+    {
+     "verify": false,
+     "scheme": "HTTPS"
+    },
+    {
+     "verify": true,
+     "scheme": "HttpS"
+    }
+   ],
+   [
+    {
+     "verify": true,
+     "host": "127.0.0.1"
+    },
+    {
+     "verify": false
+    },
+    {
+     "verify": "some/ca.pem",
+     "path": "/d"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "OPTIONS"
+    },
+    {
+     "verify": true,
+     "method": "DELETE",
+     "path": "/r/1"
+    },
+    {
+     "verify": true,
+     "method": "PATCH",
+     "body": "{}"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "path": "/%2e%2e/"
+    },
+    {
+     "verify": true,
+     "path": "/a%20b"
+    }
+   ]
+  ],
+  "false_positive": [
+   [
+    {
+     "verify": "trusted_ca"
+    },
+    {
+     "verify": "trusted_ca",
+     "path": "/2"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "method": "POST",
+     "body": "a=1"
+    },
+    {
+     "verify": false,
+     "method": "HEAD"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "verify": "trusted_ca",
+     "path": "/ok"
+    }
+   ],
+   [
+    {
+     "verify": false,
+     "host": "127.0.0.1"
+    },
+    {
+     "verify": true,
+     "host": "LOCALHOST"
+    }
+   ],
+   [
+    {
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "verify": true
+    }
+   ],
+   [
+    {
+     "verify": true,
+     "path": "/strict"
+    },
+    {
+     "verify": "other_ca"
+    }
+   ],
+   [
+    {
+     "scheme": "http",
+     "verify": false
+    },
+    {
+     "scheme": "http",
+     "verify": true,
+     "path": "/%7Eu"
+    }
+   ],
+   {
+    "steps": [
+     {
+      "verify": false,
+      "host": "LOCALHOST",
+      "path": "/a?b=c"
+     }
+    ]
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "requests-ghsa-9wx4-h78v-vm56",
+ "target": "requests.adapters:HTTPAdapter.send"
+}

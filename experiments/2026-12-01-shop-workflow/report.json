@@ -1,0 +1,64 @@
+{
+  "scope": "Docker Corner Shop, normal business checks and a synthetic image-width policy",
+  "image_id": "sha256:a008d8d4af5e3ca1847e104602bf0eb1072da5cb859af0bc59ca986a1dcaec87",
+  "image_build": {
+    "started": "2026-12-01T12:31:44Z",
+    "finished": "2026-12-01T12:31:49Z"
+  },
+  "observe_generation": 1,
+  "enforce_generation": 2,
+  "withdraw_generation": 3,
+  "enforce_tree_sha256": "b7579246125d1896ee364144a934a0be6747df5899a699338023f7ee13ea2fe3",
+  "observe_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "baseline_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "guarded_http_statuses": [
+    422,
+    422,
+    422
+  ],
+  "restored_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "shop_steps": [
+    "staff signs in",
+    "import the supplier's price list",
+    "storefront lists products",
+    "photo linked from the price list is fetched",
+    "upload a product photo",
+    "upload an animated photo",
+    "upload a photo and crop it",
+    "storefront gets the photo as PNG",
+    "customer registers",
+    "place an order",
+    "invoice renders",
+    "pay by card",
+    "order is paid",
+    "staff edits the receipt wording",
+    "receipt prints",
+    "courier reports the delivery",
+    "recipient's signature is stored",
+    "customer makes an account",
+    "customer sees their own orders",
+    "customer writes a review with a photo",
+    "storefront shows the review",
+    "storefront shows the review's photo",
+    "a customer cannot use the back office",
+    "export sales for the accountant",
+    "support mail becomes a ticket",
+    "its attachment is stored"
+  ],
+  "normal_passed_control": 26,
+  "normal_passed_guarded": 26,
+  "same_process": true,
+  "model_calls": 0
+}

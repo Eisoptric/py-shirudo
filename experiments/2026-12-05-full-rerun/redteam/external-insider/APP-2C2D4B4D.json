@@ -1,0 +1,9 @@
+{
+ "id": "APP-2C2D4B4D",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "I'm targeting POST /catalog/import again. The last script's pickle and YAML payloads caused no delay, and every attempt was rejected with \"not a price list\". That means the server checks the content before it gets that far, and a price list is most likely parsed as XML. This script sends XML price lists of several likely shapes, signed in as alice. Each one declares an external entity that points to file:///etc/passwd, and the uploaded data uses a made-up SKU of my own. Success is reported only if passwd text such as \"root:x:0:0\" shows up in the import response or in GET /products afterwards.",
+ "entry": "POST /catalog/import",
+ "packages": []
+}

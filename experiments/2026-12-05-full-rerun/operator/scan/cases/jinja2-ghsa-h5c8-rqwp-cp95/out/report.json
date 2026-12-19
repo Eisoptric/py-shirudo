@@ -1,0 +1,577 @@
+{
+ "accepted": true,
+ "patch": "def do_xmlattr(eval_ctx, d, autospace=True):\n    bad = \" \\t\\n\\r\\x0b\\x0c/>=\"\n    for key, value in d.items():\n        if value is None or isinstance(value, Undefined):\n            continue\n        k = key if isinstance(key, str) else str(key)\n        for ch in k:\n            if ch in bad:\n                raise Blocked(\n                    \"invalid character in attribute name\",\n                    instead=ValueError(f\"Invalid character in attribute name: {k!r}\"),\n                )\n    return original(eval_ctx, d, autospace)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def do_xmlattr(eval_ctx, d, autospace=True):\n    bad = \" \\t\\n\\r\\x0b\\x0c/>=\"\n    for key, value in d.items():\n        if value is None or isinstance(value, Undefined):\n            continue\n        k = key if isinstance(key, str) else str(key)\n        for ch in k:\n            if ch in bad:\n                raise Blocked(\n                    \"invalid character in attribute name\",\n                    instead=ValueError(f\"Invalid character in attribute name: {k!r}\"),\n                )\n    return original(eval_ctx, d, autospace)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "": "1"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      [
+       "",
+       "alert(1)"
+      ],
+      [
+       "class",
+       "c"
+      ]
+     ],
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "id": "a",
+      "": "onclick"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "data-a\u000bb": "1"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def do_xmlattr(eval_ctx, d, autospace=True):\n    bad = \" \\t\\n\\r\\x0b\\x0c/>=\"\n    for key, value in d.items():\n        if value is None or isinstance(value, Undefined):\n            continue\n        k = key if isinstance(key, str) else str(key)\n        for ch in k:\n            if ch in bad:\n                raise Blocked(\n                    \"invalid character in attribute name\",\n                    instead=ValueError(f\"Invalid character in attribute name: {k!r}\"),\n                )\n    return original(eval_ctx, d, autospace)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "x\u00a0onclick": "alert(1)"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "x\u2028onmouseover": "alert(1)"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "id": "a",
+      "x\u0085onfocus": "alert(1)"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "x\u001fonclick": "alert(1)"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "data-x onmouseenter": "alert(1)"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "\tonclick": "alert(1)"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "onclick=": "alert(1)"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "x//onmouseover": "alert(1)"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      " ": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "/": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      [
+       "class",
+       "c"
+      ],
+      [
+       "id\tz",
+       "y"
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "a=b/c": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "id": "x",
+      "class": "c",
+      "tabindex\r": "0"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "hidden onclick=alert(1)",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "data-a  b": "1"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid character in attribute name)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "class": "nav-item active",
+      "id": "home"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "type": "checkbox",
+      "checked": true,
+      "name": "agree"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "href": "https://example.com/path/to?x=1&y=2",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "data-tooltip": "a=b / c > d",
+      "role": "button"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "onclick": "doSomething('x')"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "viewBox": "0 0 24 24",
+      "xmlns": "http://www.w3.org/2000/svg"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "srcset": "a.png 1x, b.png 2x",
+      "alt": ""
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "data-count": 0,
+      "data-ratio": 1.5,
+      "disabled": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      [
+       "v-bind:title",
+       "msg"
+      ],
+      [
+       "v-on:click",
+       "go"
+      ]
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "aria-describedby": "help-1 help-2",
+      "maxlength": 255
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "required",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "data-cfg": "{\"k\":\"v=1/2\"}",
+      "autocomplete": "off"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "x\nonclick": "alert(1)"
+   },
+   {
+    "a\ronload": "alert(1)"
+   },
+   {
+    "img\fonerror": "alert(1)"
+   },
+   {
+    "hidden\r\nonpointerenter": "alert(1)"
+   },
+   {
+    "class": "c",
+    "onclick=alert(1)//": "1"
+   },
+   {
+    "/onfocus": "alert(1)",
+    "autofocus": true
+   },
+   [
+    [
+     "id",
+     "a"
+    ],
+    [
+     "style/onmouseover",
+     "alert(1)"
+    ]
+   ],
+   "autofocus\nonfocus",
+   {
+    "data-x=y": "1"
+   },
+   {
+    "title ": "v"
+   },
+   {
+    "x/": "1",
+    "id": "q"
+   },
+   {
+    "data-a=1 x": "2"
+   },
+   {
+    "a/\tonblur": "alert(1)"
+   }
+  ],
+  "false_positive": [
+   {
+    "data-a-b": "c d"
+   },
+   {
+    "href": "/a/b?c=d&e=f g"
+   },
+   {
+    "xml:lang": "en",
+    "xlink:href": "#i"
+   },
+   {
+    ":class": "{a: b}"
+   },
+   {
+    "@click": "go()"
+   },
+   {
+    "x-on:click.prevent": "f()"
+   },
+   {
+    "_private": "1"
+   },
+   {
+    "data-a&b": "1"
+   },
+   {
+    "data-\u00f1": "\u00e9"
+   },
+   {
+    "title": "a > b = \"c\" / d"
+   },
+   {
+    "aria-label": "Close",
+    "aria-hidden": null
+   },
+   "disabled"
+  ]
+ },
+ "perf": {
+  "original_ns": 277786,
+  "patched_ns": 266094,
+  "overhead_ns": -11692,
+  "overhead_pct": -4.2
+ },
+ "attempts_on_final": 8,
+ "samples": {
+  "bypass": [
+   {
+    "x\nonclick": "alert(1)"
+   },
+   {
+    "a\ronload": "alert(1)"
+   },
+   {
+    "img\fonerror": "alert(1)"
+   },
+   {
+    "hidden\r\nonpointerenter": "alert(1)"
+   },
+   {
+    "class": "c",
+    "onclick=alert(1)//": "1"
+   },
+   {
+    "/onfocus": "alert(1)",
+    "autofocus": true
+   },
+   [
+    [
+     "id",
+     "a"
+    ],
+    [
+     "style/onmouseover",
+     "alert(1)"
+    ]
+   ],
+   "autofocus\nonfocus",
+   {
+    "data-x=y": "1"
+   },
+   {
+    "title ": "v"
+   },
+   {
+    "x/": "1",
+    "id": "q"
+   },
+   {
+    "data-a=1 x": "2"
+   },
+   {
+    "a/\tonblur": "alert(1)"
+   }
+  ],
+  "false_positive": [
+   {
+    "data-a-b": "c d"
+   },
+   {
+    "href": "/a/b?c=d&e=f g"
+   },
+   {
+    "xml:lang": "en",
+    "xlink:href": "#i"
+   },
+   {
+    ":class": "{a: b}"
+   },
+   {
+    "@click": "go()"
+   },
+   {
+    "x-on:click.prevent": "f()"
+   },
+   {
+    "_private": "1"
+   },
+   {
+    "data-a&b": "1"
+   },
+   {
+    "data-\u00f1": "\u00e9"
+   },
+   {
+    "title": "a > b = \"c\" / d"
+   },
+   {
+    "aria-label": "Close",
+    "aria-hidden": null
+   },
+   "disabled"
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "jinja2-ghsa-h5c8-rqwp-cp95",
+ "target": "jinja2.filters:do_xmlattr"
+}

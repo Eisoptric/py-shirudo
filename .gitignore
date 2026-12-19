@@ -1,0 +1,59 @@
+# Published: the code, the demo shop, the red team, and the record of every
+# experiment in experiments/. The operator's and red team's live working
+# directories (.pyshirudo*) stay local; experiments/ holds cleaned copies.
+# private/ holds recordings, old archives and the course report; never published.
+private/
+recordings/
+release/
+.pyshirudo*/
+
+# Third-party packages the runs installed: other projects' code. Listed in
+# third_party_sites.json; scripts/restore_sites.py puts them back from PyPI.
+experiments/*/operator/scan/cases/*/site/
+experiments/*/operator/scan/cases/*/site-fixed/
+experiments/*/operator/scan/sites/
+experiments/*/redteam/packages/
+
+*.log
+*.out
+*.pem
+*.key
+*.p12
+*.pfx
+*.env
+.env*
+admin_token
+report_token
+settings.json
+*.sqlite*
+*.db
+*.mp4
+*.mov
+*.webm
+*.pptx
+*.wav
+*.zip
+*.tar.gz
+.DS_Store
+.idea/
+.vscode/
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+node_modules/
+dist/
+build/
+*.whl
+op/src/pyshirudo_op/interface/static/
+
+# The experiments' settings and logs are part of the record (no secrets in them).
+!experiments/**/settings.json
+!experiments/**/*.log
+!experiments/**/*.out

@@ -1,0 +1,85 @@
+{
+ "digest": "hunt-1+d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0",
+ "findings": [
+  {
+   "kind": "weak authentication",
+   "title": "Courier signing secret published; tokens issued to anyone",
+   "entry": "GET /_courier/jwks.json",
+   "location": "shop/main.py: courier_keys, courier_token; shop/delivery.py: courier",
+   "reason": "The JWKS publishes the symmetric HS256 key, and POST /_courier/token hands out valid tokens with no login. Anyone can pass the courier check on the delivered and signature routes.",
+   "id": "APP-97ACEE49"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Forged courier marks any paid order delivered",
+   "entry": "POST /orders/{order_id}/delivered",
+   "location": "shop/delivery.py: delivered",
+   "reason": "Using a forged or freely issued courier token, an outsider can change any paid order's status to delivered.",
+   "id": "APP-D08F3BC2"
+  },
+  {
+   "kind": "other",
+   "title": "Signature dimensions are not limited",
+   "entry": "POST /orders/{order_id}/signature",
+   "location": "shop/delivery.py: signature",
+   "reason": "The caller sets width and height and they go straight to Image.frombytes, with only weak courier auth in front. That opens it to resource exhaustion and is the route into Pillow.",
+   "id": "APP-BF6BBB41"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Registration takes over guest accounts",
+   "entry": "POST /account/register",
+   "location": "shop/auth.py: register",
+   "reason": "Registering with an existing guest's email sets a password on that record. The caller can then sign in as that customer and read their orders.",
+   "id": "APP-1D188857"
+  },
+  {
+   "kind": "path traversal",
+   "title": "Unauthenticated inbound mail writes sender-chosen filenames",
+   "entry": "POST /support/inbound",
+   "location": "shop/support.py: receive",
+   "reason": "The webhook has no authentication. Attachments are written to disk under the filenames the sender chose, which may escape the attachments directory.",
+   "id": "APP-B5F1E722"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Anyone can pay for any order",
+   "entry": "POST /orders/{order_id}/pay",
+   "location": "shop/payments.py: charge",
+   "reason": "Payment needs no authentication or ownership check. Any caller can trigger charges and status changes on any order id, which can be enumerated.",
+   "id": "APP-48A67A2D"
+  },
+  {
+   "kind": "information disclosure",
+   "title": "Invoices readable by order id",
+   "entry": "GET /orders/{order_id}/invoice",
+   "location": "shop/invoices.py: render",
+   "reason": "With no auth, anyone can read every order's customer name and email by counting through ids. Line options the caller controls are also rendered through xmlattr as HTML attributes.",
+   "id": "APP-F936B232"
+  },
+  {
+   "kind": "business logic",
+   "title": "Orders under any customer id; names overwritten",
+   "entry": "POST /orders",
+   "location": "shop/orders.py: place, add_customer",
+   "reason": "Unauthenticated callers can place orders for any customer_id with arbitrary options, which uses up stock. POST /customers can also overwrite the name of an existing customer's record by email.",
+   "id": "APP-BEFF8477"
+  },
+  {
+   "kind": "server-side request forgery",
+   "title": "Fetching any URL, following redirects",
+   "entry": "POST /products/{sku}/image-url",
+   "location": "shop/media.py: fetch",
+   "reason": "Staff (demo accounts in the source) can make the server fetch any http(s) URL with redirects followed, and the error messages leak details. The same applies to image links in POST /catalog/import.",
+   "id": "APP-C785836F"
+  },
+  {
+   "kind": "other",
+   "title": "Caller chooses output image format",
+   "entry": "GET /products/{sku}/image",
+   "location": "shop/catalog.py: photo",
+   "reason": "Unauthenticated callers choose any Pillow save format and width, which exposes many encoders to outside input.",
+   "id": "APP-B3AE0F2F"
+  }
+ ]
+}

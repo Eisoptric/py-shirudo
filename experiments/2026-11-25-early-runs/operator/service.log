@@ -1,0 +1,2 @@
+{"ts": 1795622350.97, "pid": 76044, "event": "warning", "detail": "accepting UNSIGNED trees (PYSHIRUDO_ALLOW_UNSIGNED=1)"}
+{"ts": 1795622350.979, "pid": 76044, "event": "engine_started", "source": "<repo>/.pyshirudo/tree", "interval": 5.0, "verifier": "unsigned", "trusted_keys": []}

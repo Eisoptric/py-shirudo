@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-4x4j-2g7c-83w6",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "ImageShow's WindowsViewer only runs on Windows desktops, never from a web request in a Linux container, and the file path is not mine to set.",
+ "entry": ""
+}

@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-xvh5-g6gv-559v",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "This needs an uploaded compressed TIFF to be saved back out as TIFF, but the only TIFF conversion I can see (GET /products/{sku}/image?format=) works on staff-uploaded product images, not on anything I can upload.",
+ "entry": ""
+}

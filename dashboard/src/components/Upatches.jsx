@@ -1,0 +1,38 @@
+import { useLang } from "../i18n.jsx";
+import { short } from "../api.js";
+import Badge from "./Badge.jsx";
+
+export default function Upatches({ tree, now, onOpen, onAct, busy }) {
+  const { t, span } = useLang();
+  if (!tree.upatches.length) return <p className="empty">{t("no_upatches")}</p>;
+  return (
+    <table className="table">
+      <thead>
+        <tr><th>{t("col_upatch")}</th><th>{t("col_target")}</th><th>{t("col_mode")}</th>
+          <th className="num">{t("col_hosts")}</th><th className="num">{t("col_hits")}</th>
+          <th>{t("col_soak")}</th><th></th></tr>
+      </thead>
+      <tbody>
+        {tree.upatches.map((u) => (
+          <tr key={u.id}>
+            <td><button className="link" onClick={() => onOpen(u.id)}>{short(u.id)}</button>
+              <div className="sub">{u.fixes.filter((f) => f.startsWith("CVE")).join(" ") || u.fixes[0]}</div></td>
+            <td><code>{u.target}</code></td>
+            <td><Badge tone={u.mode === "enforce" ? "bad" : "wait"}>{t(u.mode === "enforce" ? "mode_enforce" : "mode_observe")}</Badge>
+              {u.not_loaded.length > 0 && <Badge tone="warn">{u.not_loaded.join(", ")}</Badge>}</td>
+            <td className="num">{u.loaded_on}</td>
+            <td className="num">{u.hits > 0 ? <b>{u.hits}</b> : 0}</td>
+            <td>{u.mode === "observe"
+              ? (u.enforce_at ? t("enforce_in", { t: span(u.enforce_at - now) }) : t("enforce_manual"))
+              : "—"}</td>
+            <td className="actions">
+              {u.mode === "observe" &&
+                <button disabled={busy} onClick={() => onAct(u.id, "promote")}>{t("promote")}</button>}
+              <button className="quiet" disabled={busy} onClick={() => onAct(u.id, "withdraw")}>{t("withdraw")}</button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

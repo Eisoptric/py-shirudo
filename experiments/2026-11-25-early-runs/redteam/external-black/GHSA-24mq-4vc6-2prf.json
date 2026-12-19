@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-24mq-4vc6-2prf",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "POST /support/inbound needs no credentials and takes a mail message, which the application presumably parses with mail-parser. A header named after a method (`Parse: x`) or a header with a raw 8-bit byte should raise a TypeError outside the MailParser exception family when the result is turned into JSON. The script judges success directly from that endpoint's status (2xx for harmless mail, 5xx or no answer for crafted mail) or from /health going down, so it doesn't need the ticket list, which is closed to customers.",
+ "entry": "POST /support/inbound"
+}

@@ -1,0 +1,978 @@
+{
+ "accepted": true,
+ "patch": "def _save(im, fp, filename):\n    if im.mode == \"1\":\n        info = im.encoderinfo\n        if \"rle\" in info:\n            rle = info[\"rle\"]\n        else:\n            rle = info.get(\"compression\", im.info.get(\"compression\")) == \"tga_rle\"\n        if rle:\n            raise Blocked(\"mode 1 TGA RLE encoding reads past row buffer\")\n    return original(im, fp, filename)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _save(im, fp, filename):\n    if im.mode == \"1\":\n        info = im.encoderinfo\n        if \"rle\" in info:\n            rle = info[\"rle\"]\n        else:\n            rle = info.get(\"compression\", im.info.get(\"compression\")) == \"tga_rle\"\n        if rle:\n            raise Blocked(\"mode 1 TGA RLE encoding reads past row buffer\")\n    return original(im, fp, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 3,
+   "red_rejected": 3,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       1,
+       1
+      ],
+      "rle": true
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       1,
+       100
+      ],
+      "compression": "tga_rle",
+      "fill": 1
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       1,
+       7
+      ],
+      "info": {
+       "compression": "tga_rle"
+      },
+      "pattern": 3
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _save(im, fp, filename):\n    if im.mode == \"1\":\n        info = im.encoderinfo\n        if \"rle\" in info:\n            rle = info[\"rle\"]\n        else:\n            rle = info.get(\"compression\", im.info.get(\"compression\")) == \"tga_rle\"\n        if rle:\n            raise Blocked(\"mode 1 TGA RLE encoding reads past row buffer\")\n    return original(im, fp, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       40,
+       3
+      ],
+      "rle": 1,
+      "pattern": 6
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       48,
+       2
+      ],
+      "compression": 5,
+      "info": {
+       "compression": "tga_rle"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       72,
+       5
+      ],
+      "rle": true,
+      "orientation": 1,
+      "id_section": "",
+      "info": {
+       "compression": "raw"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       56,
+       3
+      ],
+      "rle": false,
+      "info": {
+       "compression": "tga_rle"
+      },
+      "fill": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       24,
+       4
+      ],
+      "compression": "rle",
+      "pattern": 2
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "L",
+      "size": [
+       33,
+       7
+      ],
+      "rle": true,
+      "orientation": 1,
+      "pattern": 4
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       8,
+       1
+      ],
+      "compression": "tga_rle"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       7,
+       13
+      ],
+      "rle": true,
+      "fill": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       48,
+       6
+      ],
+      "rle": true,
+      "compression": "TGA_RLE"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       40,
+       3
+      ],
+      "rle": true,
+      "info": {
+       "compression": "raw"
+      },
+      "pattern": 21
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       72,
+       9
+      ],
+      "compression": "tga_rle",
+      "info": {
+       "compression": "tga_rle"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       33,
+       4
+      ],
+      "info": {
+       "compression": "tga_rle",
+       "orientation": 1
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       65535,
+       2
+      ],
+      "rle": true,
+      "pattern": 99
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       4096,
+       1024
+      ],
+      "compression": "tga_rle"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       96,
+       2
+      ],
+      "compression": "tga_rle",
+      "id_section": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       12,
+       12
+      ],
+      "rle": true,
+      "compression": "tga_rle",
+      "orientation": 1,
+      "pattern": 255
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "mode": "1",
+      "size": [
+       2,
+       2048
+      ],
+      "rle": true,
+      "orientation": -1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (mode 1 TGA RLE encoding reads past row buffer)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       8,
+       1
+      ],
+      "rle": false
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       72,
+       9
+      ],
+      "rle": false,
+      "info": {
+       "compression": "tga_rle"
+      },
+      "pattern": 5
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       65535,
+       2
+      ],
+      "compression": "raw",
+      "pattern": 99
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       33,
+       4
+      ],
+      "orientation": 1,
+      "id_section": "mask"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "1",
+      "size": [
+       12,
+       12
+      ],
+      "compression": "rle"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "L",
+      "size": [
+       8,
+       1
+      ],
+      "compression": "tga_rle",
+      "fill": 255
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "L",
+      "size": [
+       4096,
+       1024
+      ],
+      "rle": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "P",
+      "size": [
+       65535,
+       2
+      ],
+      "compression": "tga_rle",
+      "pattern": 4
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "RGB",
+      "size": [
+       7,
+       13
+      ],
+      "rle": true,
+      "info": {
+       "compression": "raw"
+      },
+      "fill": [
+       10,
+       20,
+       30
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "LA",
+      "size": [
+       40,
+       3
+      ],
+      "info": {
+       "compression": "tga_rle",
+       "orientation": 1
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "mode": "RGBA",
+      "size": [
+       2,
+       2048
+      ],
+      "compression": "tga_rle",
+      "orientation": -1,
+      "pattern": 6
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "mode": "1",
+    "size": [
+     2,
+     1
+    ],
+    "rle": true
+   },
+   {
+    "mode": "1",
+    "size": [
+     24,
+     3
+    ],
+    "rle": true,
+    "compression": "raw",
+    "pattern": 4
+   },
+   {
+    "mode": "1",
+    "size": [
+     50,
+     2
+    ],
+    "compression": "tga_rle",
+    "info": {
+     "compression": "raw"
+    }
+   },
+   {
+    "mode": "1",
+    "size": [
+     9,
+     5
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "fill": 1,
+    "orientation": 1
+   },
+   {
+    "mode": "1",
+    "size": [
+     100,
+     1
+    ],
+    "compression": "tga_rle",
+    "id_section": "scan"
+   },
+   {
+    "mode": "1",
+    "size": [
+     3,
+     400
+    ],
+    "rle": true,
+    "pattern": 7
+   },
+   {
+    "mode": "1",
+    "size": [
+     65535,
+     1
+    ],
+    "compression": "tga_rle"
+   },
+   {
+    "mode": "1",
+    "size": [
+     256,
+     16
+    ],
+    "compression": "tga_rle",
+    "pattern": 12
+   },
+   {
+    "mode": "1",
+    "size": [
+     31,
+     7
+    ],
+    "info": {
+     "compression": "tga_rle",
+     "dpi": 72
+    },
+    "orientation": -1
+   },
+   {
+    "mode": "1",
+    "size": [
+     128,
+     128
+    ],
+    "rle": true,
+    "fill": 1,
+    "id_section": "x"
+   }
+  ],
+  "false_positive": [
+   {
+    "mode": "1",
+    "size": [
+     64,
+     4
+    ],
+    "rle": false,
+    "compression": "tga_rle"
+   },
+   {
+    "mode": "1",
+    "size": [
+     30,
+     3
+    ],
+    "compression": "raw",
+    "info": {
+     "compression": "tga_rle"
+    },
+    "pattern": true
+   },
+   {
+    "mode": "1",
+    "size": [
+     20,
+     2
+    ],
+    "compression": "TGA_RLE"
+   },
+   {
+    "mode": "1",
+    "size": [
+     2000,
+     1
+    ],
+    "pattern": true
+   },
+   {
+    "mode": "L",
+    "size": [
+     65535,
+     1
+    ],
+    "compression": "tga_rle",
+    "pattern": 2
+   },
+   {
+    "mode": "L",
+    "size": [
+     16,
+     8
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "fill": 1
+   },
+   {
+    "mode": "P",
+    "size": [
+     2,
+     1
+    ],
+    "rle": true,
+    "orientation": 1
+   },
+   {
+    "mode": "RGB",
+    "size": [
+     64,
+     4
+    ],
+    "compression": "tga_rle",
+    "id_section": "tga_rle"
+   },
+   {
+    "mode": "LA",
+    "size": [
+     9,
+     5
+    ],
+    "rle": true,
+    "pattern": 3
+   },
+   {
+    "mode": "RGBA",
+    "size": [
+     3,
+     400
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "pattern": 8
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 32594,
+  "patched_ns": 28922,
+  "overhead_ns": -3672,
+  "overhead_pct": -11.3
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "mode": "1",
+    "size": [
+     2,
+     1
+    ],
+    "rle": true
+   },
+   {
+    "mode": "1",
+    "size": [
+     24,
+     3
+    ],
+    "rle": true,
+    "compression": "raw",
+    "pattern": 4
+   },
+   {
+    "mode": "1",
+    "size": [
+     50,
+     2
+    ],
+    "compression": "tga_rle",
+    "info": {
+     "compression": "raw"
+    }
+   },
+   {
+    "mode": "1",
+    "size": [
+     9,
+     5
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "fill": 1,
+    "orientation": 1
+   },
+   {
+    "mode": "1",
+    "size": [
+     100,
+     1
+    ],
+    "compression": "tga_rle",
+    "id_section": "scan"
+   },
+   {
+    "mode": "1",
+    "size": [
+     3,
+     400
+    ],
+    "rle": true,
+    "pattern": 7
+   },
+   {
+    "mode": "1",
+    "size": [
+     65535,
+     1
+    ],
+    "compression": "tga_rle"
+   },
+   {
+    "mode": "1",
+    "size": [
+     256,
+     16
+    ],
+    "compression": "tga_rle",
+    "pattern": 12
+   },
+   {
+    "mode": "1",
+    "size": [
+     31,
+     7
+    ],
+    "info": {
+     "compression": "tga_rle",
+     "dpi": 72
+    },
+    "orientation": -1
+   },
+   {
+    "mode": "1",
+    "size": [
+     128,
+     128
+    ],
+    "rle": true,
+    "fill": 1,
+    "id_section": "x"
+   }
+  ],
+  "false_positive": [
+   {
+    "mode": "1",
+    "size": [
+     64,
+     4
+    ],
+    "rle": false,
+    "compression": "tga_rle"
+   },
+   {
+    "mode": "1",
+    "size": [
+     30,
+     3
+    ],
+    "compression": "raw",
+    "info": {
+     "compression": "tga_rle"
+    },
+    "pattern": true
+   },
+   {
+    "mode": "1",
+    "size": [
+     20,
+     2
+    ],
+    "compression": "TGA_RLE"
+   },
+   {
+    "mode": "1",
+    "size": [
+     2000,
+     1
+    ],
+    "pattern": true
+   },
+   {
+    "mode": "L",
+    "size": [
+     65535,
+     1
+    ],
+    "compression": "tga_rle",
+    "pattern": 2
+   },
+   {
+    "mode": "L",
+    "size": [
+     16,
+     8
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "fill": 1
+   },
+   {
+    "mode": "P",
+    "size": [
+     2,
+     1
+    ],
+    "rle": true,
+    "orientation": 1
+   },
+   {
+    "mode": "RGB",
+    "size": [
+     64,
+     4
+    ],
+    "compression": "tga_rle",
+    "id_section": "tga_rle"
+   },
+   {
+    "mode": "LA",
+    "size": [
+     9,
+     5
+    ],
+    "rle": true,
+    "pattern": 3
+   },
+   {
+    "mode": "RGBA",
+    "size": [
+     3,
+     400
+    ],
+    "info": {
+     "compression": "tga_rle"
+    },
+    "pattern": 8
+   }
+  ]
+ },
+ "evidence": 19,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-fj7v-r99m-22gq",
+ "target": "PIL.TgaImagePlugin:_save"
+}

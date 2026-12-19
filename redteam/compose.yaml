@@ -1,0 +1,38 @@
+# The red team as a Compose project of its own. It is not part of the
+# service's stack and needs nothing of it running here: give it the
+# service's addresses on the board's Settings tab (plain_url, guarded_url),
+# or an image to start copies of.
+#
+# Run it from the folder that holds what it is to read (the dependency
+# lock, a traffic script, the red team's own folder):
+#
+#   docker compose -f path/to/redteam/compose.yaml run --rm redteam
+#
+# The board needs a terminal, so it is `run`, not `up`.
+#
+# The red team starts its containers through the machine's own Docker
+# (the socket below). Whoever can use that socket can do anything on the
+# machine: run this only where you would run the red team itself.
+name: pyshirudo-redteam
+
+services:
+  redteam:
+    build: .
+    image: pyshirudo-redteam
+    stdin_open: true
+    tty: true
+    # The same path inside as outside: the folders the red team hands to
+    # Docker (scripts, packages, the lock) must mean the same to both.
+    working_dir: ${PWD}
+    volumes:
+      - ${PWD}:${PWD}
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TERM: ${TERM:-xterm-256color}
+      PYSHIRUDO_REDTEAM_HOME: ${PWD}/.pyshirudo-redteam
+      # Files the red team writes for its containers go where Docker can see them.
+      PYSHIRUDO_REDTEAM_SHARED: ${PWD}/.pyshirudo-redteam/shared
+      TMPDIR: ${PWD}/.pyshirudo-redteam/shared
+      # The key of an OpenAI-compatible model service (backend "openai"), passed
+      # through from the shell that starts this. It is not written anywhere.
+      PYSHIRUDO_API_KEY: ${PYSHIRUDO_API_KEY:-}

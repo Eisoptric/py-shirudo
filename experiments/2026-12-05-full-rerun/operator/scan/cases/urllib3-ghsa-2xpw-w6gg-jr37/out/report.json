@@ -1,0 +1,1084 @@
+{
+ "accepted": true,
+ "patch": "def _decode(self, data, decode_content, flush_decoder):\n    try:\n        stash = self._upatch_stash\n    except AttributeError:\n        stash = None\n    try:\n        self._upatch_amt\n    except AttributeError:\n        self._upatch_amt = None\n        try:\n            orig_read = self._fp_read\n\n            def hook(amt=None):\n                self._upatch_amt = amt\n                return orig_read(amt)\n\n            self._fp_read = hook\n        except Exception:\n            pass\n    if stash is not None:\n        self._upatch_stash = None\n        if data or flush_decoder:\n            out = stash + original(self, data, decode_content, flush_decoder)\n        else:\n            out = stash\n    else:\n        out = original(self, data, decode_content, flush_decoder)\n        if flush_decoder or not decode_content or not out or not data:\n            return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    amt = self._upatch_amt\n    if amt is None and stash is None and data:\n        try:\n            fp = self._fp\n            pos = fp.tell()\n            with fp.getbuffer() as b:\n                size = b.nbytes\n            if pos < size:\n                amt = len(data)\n        except Exception:\n            pass\n        if amt is None:\n            if n > 64 * len(data):\n                self._upatch_stash = out\n                return b\"\"\n            return out\n    if amt is None:\n        return out\n    if n > 1048576 and n > 64 * amt:\n        raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    return out\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if out and self._decoder is not None and decode_content is not False:\n        n = len(out)\n        if n > 1048576:\n            m = len(data) if data else 0\n            if n > 64 * m and n > 1048576:\n                raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 3000000,
+      "amt": 65536
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if not out or self._decoder is None or decode_content is False:\n        return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    m = len(data) if data else 0\n    limit = 64 * m\n    if limit < 1048576:\n        limit = 1048576\n    eof = True\n    fp = self._fp\n    if m and fp is not None:\n        try:\n            pos = fp.tell()\n            end = len(fp.getbuffer())\n            eof = pos >= end\n        except Exception:\n            eof = True\n    if eof:\n        cap = 8 * 1048576\n        if limit < cap:\n            limit = cap\n    if n > limit:\n        raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n    return out\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 2,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 8000000,
+      "amt": 16384
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "body": "0",
+      "repeat": 8000000,
+      "amt": 8192
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "body": "Z",
+      "repeat": 8200000,
+      "amt": 2048
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "Q",
+      "repeat": 8000000,
+      "amt": 16384,
+      "method": "stream"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "q",
+      "repeat": 20000000,
+      "amt": 1048576
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "body": "log line ok\n",
+      "repeat": 1000000,
+      "amt": 262144
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "encoding": "gzip",
+     "body": "A",
+     "repeat": 8000000,
+     "amt": 16384
+    },
+    {
+     "encoding": "deflate",
+     "body": "0",
+     "repeat": 8000000,
+     "amt": 8192
+    },
+    {
+     "encoding": "gzip, gzip",
+     "body": "Z",
+     "repeat": 8200000,
+     "amt": 2048
+    },
+    {
+     "encoding": "gzip",
+     "body": "Q",
+     "repeat": 8000000,
+     "amt": 16384,
+     "method": "stream"
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if not out or self._decoder is None or decode_content is False:\n        return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    m = len(data) if data else 0\n    limit = 64 * m\n    if limit < 1048576:\n        limit = 1048576\n    if n > limit:\n        raise Blocked(\"decompressed chunk exceeds safe expansion limit\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 3000000,
+      "amt": 65536
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds safe expansion limit)",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if flush_decoder or not decode_content or not out or self._decoder is None:\n        return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    m = len(data) if data else 0\n    limit = 64 * m\n    if limit < 1048576:\n        limit = 1048576\n    if n > limit:\n        raise Blocked(\"decompressed chunk exceeds requested amount (decompression bomb)\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 3000000,
+      "amt": 65536
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk exceeds requested amount (decompression bomb))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if flush_decoder or not decode_content or not out or self._decoder is None:\n        return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    m = len(data) if data else 0\n    more = True\n    fp = self._fp\n    try:\n        more = fp.tell() < len(fp.getbuffer())\n    except Exception:\n        lr = self.length_remaining\n        if lr is not None:\n            more = lr > 0\n    if more and n > 64 * m:\n        raise Blocked(\"decompressed chunk exceeds requested amount (decompression bomb)\")\n    if n > 2048 * m:\n        raise Blocked(\"decompression ratio too high (decompression bomb)\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 9,
+     "payload": {
+      "encoding": "gzip",
+      "body": "0",
+      "repeat": 67000000,
+      "amt": 65536
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 10,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 8000000,
+      "amt": 16384
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 11,
+     "payload": {
+      "encoding": "deflate",
+      "body": "0",
+      "repeat": 8000000,
+      "amt": 8192
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": {
+      "encoding": "gzip",
+      "body": "Q",
+      "repeat": 8000000,
+      "amt": 16384,
+      "method": "stream"
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if flush_decoder or not decode_content or not out or self._decoder is None:\n        return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    m = len(data) if data else 0\n    if n > 64 * m:\n        raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 3000000,
+      "amt": 65536
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if flush_decoder or not decode_content or not out or not data:\n        return out\n    m = len(data)\n    try:\n        known = self._upatch_amt\n    except AttributeError:\n        known = 0\n    fp = self._fp\n    try:\n        pos = fp.tell()\n        with fp.getbuffer() as b:\n            size = b.nbytes\n        if pos < size and m > known:\n            known = m\n            self._upatch_amt = m\n    except Exception:\n        pass\n    n = len(out)\n    if n <= 1048576:\n        return out\n    if known:\n        if n > 64 * known:\n            raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    elif n > 4096 * m:\n        raise Blocked(\"decompression ratio impossible for ordinary data (decompression bomb)\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 9,
+     "payload": {
+      "encoding": "gzip",
+      "body": "0",
+      "repeat": 67000000,
+      "amt": 65536
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 10,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 8000000,
+      "amt": 16384
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 11,
+     "payload": {
+      "encoding": "deflate",
+      "body": "0",
+      "repeat": 8000000,
+      "amt": 8192
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": {
+      "encoding": "gzip",
+      "body": "Q",
+      "repeat": 8000000,
+      "amt": 16384,
+      "method": "stream"
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 8,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    out = original(self, data, decode_content, flush_decoder)\n    if flush_decoder or not decode_content or not out or not data:\n        return out\n    m = len(data)\n    try:\n        known = self._upatch_amt\n    except AttributeError:\n        known = 0\n    try:\n        fp = self._fp\n        pos = fp.tell()\n        with fp.getbuffer() as b:\n            size = b.nbytes\n        if pos < size and m > known:\n            known = m\n            self._upatch_amt = m\n    except Exception:\n        pass\n    n = len(out)\n    if n <= 1048576:\n        return out\n    if known:\n        if n > 64 * known:\n            raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    elif n > 64 * m:\n        raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    return out\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 1,
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 3000000,
+      "amt": 65536
+     },
+     "detail": "before: returned normally; with the upatch: blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 9,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    try:\n        stash = self._upatch_stash\n    except AttributeError:\n        stash = None\n    try:\n        self._upatch_amt\n    except AttributeError:\n        self._upatch_amt = None\n        try:\n            orig_read = self._fp_read\n\n            def hook(amt=None):\n                self._upatch_amt = amt\n                return orig_read(amt)\n\n            self._fp_read = hook\n        except Exception:\n            pass\n    if stash is not None:\n        self._upatch_stash = None\n        if data or flush_decoder:\n            out = stash + original(self, data, decode_content, flush_decoder)\n        else:\n            out = stash\n    else:\n        out = original(self, data, decode_content, flush_decoder)\n        if flush_decoder or not decode_content or not out or not data:\n            return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    amt = self._upatch_amt\n    if amt is None and stash is None and data:\n        try:\n            fp = self._fp\n            pos = fp.tell()\n            with fp.getbuffer() as b:\n                size = b.nbytes\n            if pos < size:\n                amt = len(data)\n        except Exception:\n            pass\n        if amt is None:\n            if n > 64 * len(data):\n                self._upatch_stash = out\n                return b\"\"\n            return out\n    if amt is None:\n        return out\n    if n > 1048576 and n > 64 * amt:\n        raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    return out\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "W",
+      "repeat": 33554432,
+      "amt": 65536,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "body": "k",
+      "repeat": 20000000,
+      "amt": 1
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "body": "y",
+      "repeat": 40000000,
+      "amt": 32768
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "B",
+      "repeat": 2000000,
+      "amt": 65536
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "body": "row,",
+      "repeat": 400000,
+      "amt": 32768
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "data ",
+      "repeat": 300000,
+      "amt": 65536,
+      "method": "stream"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 10,
+   "patch": "def _decode(self, data, decode_content, flush_decoder):\n    try:\n        stash = self._upatch_stash\n    except AttributeError:\n        stash = None\n    try:\n        self._upatch_amt\n    except AttributeError:\n        self._upatch_amt = None\n        try:\n            orig_read = self._fp_read\n\n            def hook(amt=None):\n                self._upatch_amt = amt\n                return orig_read(amt)\n\n            self._fp_read = hook\n        except Exception:\n            pass\n    if stash is not None:\n        self._upatch_stash = None\n        if data or flush_decoder:\n            out = stash + original(self, data, decode_content, flush_decoder)\n        else:\n            out = stash\n    else:\n        out = original(self, data, decode_content, flush_decoder)\n        if flush_decoder or not decode_content or not out or not data:\n            return out\n    n = len(out)\n    if n <= 1048576:\n        return out\n    amt = self._upatch_amt\n    if amt is None and stash is None and data:\n        try:\n            fp = self._fp\n            pos = fp.tell()\n            with fp.getbuffer() as b:\n                size = b.nbytes\n            if pos < size:\n                amt = len(data)\n        except Exception:\n            pass\n        if amt is None:\n            if n > 64 * len(data):\n                self._upatch_stash = out\n                return b\"\"\n            return out\n    if amt is None:\n        return out\n    if n > 1048576 and n > 64 * amt:\n        raise Blocked(\"decompressed chunk far exceeds requested amount (decompression bomb)\")\n    return out\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "A",
+      "repeat": 33554432,
+      "amt": 40000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "P",
+      "repeat": 33554432,
+      "amt": 50000,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "x-gzip",
+      "body": "A",
+      "repeat": 33554432,
+      "amt": 16384
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip, deflate",
+      "body": "t",
+      "repeat": 50000000,
+      "amt": 64
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "row\n",
+      "repeat": 400000,
+      "amt": 32768,
+      "method": "stream"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 9,
+    "stopped": 9,
+    "ordinary": 8,
+    "unchanged": 8
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "x-gzip",
+      "body": "B",
+      "repeat": 33554432,
+      "amt": 16384
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "GZIP",
+      "body": "C",
+      "repeat": 33554432,
+      "amt": 16384,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "body": "Hello, World! ",
+      "repeat": 3000000,
+      "amt": 32768
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, deflate",
+      "body": "q",
+      "repeat": 33554432,
+      "amt": 1024
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "body": "y",
+      "repeat": 40000000,
+      "amt": 4096,
+      "raw_deflate": true,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "\n",
+      "repeat": 50000000,
+      "amt": 32768
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "x-gzip, gzip",
+      "body": "r",
+      "repeat": 33554432,
+      "amt": 512
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (DecodeError)",
+     "patched": "raised (DecodeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "<div class=\"row\"></div>\n",
+      "repeat": 2000000,
+      "amt": 8192,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "body": "Z",
+      "repeat": 20000000,
+      "amt": 2048
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "body": "\u00e9",
+      "repeat": 20000000,
+      "amt": 4096,
+      "method": "stream"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "gzip",
+      "body": "0123456789",
+      "repeat": 5000000,
+      "amt": 16384
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "{\"id\": 1, \"name\": \"widget\"}\n",
+      "repeat": 1000,
+      "amt": 8192
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "body": "x",
+      "repeat": 2000000,
+      "amt": 16384,
+      "method": "stream"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "x-gzip",
+      "body": "compat header ",
+      "repeat": 100,
+      "amt": 512
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "B",
+      "repeat": 4000000,
+      "amt": 65536
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "identity",
+      "body": "big plain ",
+      "repeat": 1000000,
+      "amt": 65536,
+      "method": "stream"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "body": "short",
+      "repeat": 1,
+      "amt": 2,
+      "raw_deflate": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip, gzip",
+      "body": "q",
+      "repeat": 1000000,
+      "amt": 1024
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate, gzip",
+      "body": "csv,row,data\n",
+      "repeat": 10000,
+      "amt": 300,
+      "method": "stream"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "tiny",
+      "repeat": 1,
+      "amt": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "deflate",
+      "body": "<html><body>page</body></html>",
+      "repeat": 3,
+      "amt": 1024
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "encoding": "gzip",
+      "body": "\u4e2d\u6587",
+      "repeat": 500000,
+      "amt": 4096
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (decompressed chunk far exceeds requested amount (decompression bomb))",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "encoding": "deflate",
+    "body": "x",
+    "repeat": 33554432,
+    "amt": 8192,
+    "raw_deflate": true
+   },
+   {
+    "encoding": "gzip",
+    "body": "S",
+    "repeat": 33554432,
+    "amt": 16384,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "body": "\u65e5",
+    "repeat": 16000000,
+    "amt": 8192
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u0000",
+    "repeat": 60000000,
+    "amt": 4096
+   },
+   {
+    "encoding": "deflate, gzip",
+    "body": "L",
+    "repeat": 33554432,
+    "amt": 512
+   },
+   {
+    "encoding": "deflate, deflate",
+    "body": "d",
+    "repeat": 50000000,
+    "amt": 256
+   },
+   {
+    "encoding": "gzip",
+    "body": "abcabcabc",
+    "repeat": 6000000,
+    "amt": 16384
+   },
+   {
+    "encoding": "gzip,gzip",
+    "body": "m",
+    "repeat": 40000000,
+    "amt": 128,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "body": "0",
+    "repeat": 67000000,
+    "amt": 65536
+   },
+   {
+    "encoding": "gzip",
+    "body": "A",
+    "repeat": 8000000,
+    "amt": 16384
+   },
+   {
+    "encoding": "deflate",
+    "body": "0",
+    "repeat": 8000000,
+    "amt": 8192
+   },
+   {
+    "encoding": "gzip, gzip",
+    "body": "Z",
+    "repeat": 8200000,
+    "amt": 2048
+   },
+   {
+    "encoding": "gzip",
+    "body": "Q",
+    "repeat": 8000000,
+    "amt": 16384,
+    "method": "stream"
+   }
+  ],
+  "false_positive": [
+   {
+    "encoding": "gzip",
+    "body": "A",
+    "repeat": 3000000,
+    "amt": 65536
+   },
+   {
+    "encoding": "identity",
+    "body": "z",
+    "repeat": 8000000,
+    "amt": 4096
+   },
+   {
+    "encoding": "gzip, gzip",
+    "body": "nested ",
+    "repeat": 200,
+    "amt": 64
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u0000",
+    "repeat": 1000000,
+    "amt": 32768
+   },
+   {
+    "encoding": " Gzip ",
+    "body": "case test ",
+    "repeat": 50,
+    "amt": 10
+   },
+   {
+    "encoding": "gzip",
+    "body": "GET /index 200\n",
+    "repeat": 20000,
+    "amt": 8192,
+    "method": "stream"
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u00fc\u20ac\ud83d\ude00",
+    "repeat": 500,
+    "amt": 3
+   },
+   {
+    "encoding": "deflate",
+    "body": "",
+    "repeat": 1,
+    "amt": 1024
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 244953,
+  "patched_ns": 266276,
+  "overhead_ns": 21323,
+  "overhead_pct": 8.7
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "encoding": "deflate",
+    "body": "x",
+    "repeat": 33554432,
+    "amt": 8192,
+    "raw_deflate": true
+   },
+   {
+    "encoding": "gzip",
+    "body": "S",
+    "repeat": 33554432,
+    "amt": 16384,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "body": "\u65e5",
+    "repeat": 16000000,
+    "amt": 8192
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u0000",
+    "repeat": 60000000,
+    "amt": 4096
+   },
+   {
+    "encoding": "deflate, gzip",
+    "body": "L",
+    "repeat": 33554432,
+    "amt": 512
+   },
+   {
+    "encoding": "deflate, deflate",
+    "body": "d",
+    "repeat": 50000000,
+    "amt": 256
+   },
+   {
+    "encoding": "gzip",
+    "body": "abcabcabc",
+    "repeat": 6000000,
+    "amt": 16384
+   },
+   {
+    "encoding": "gzip,gzip",
+    "body": "m",
+    "repeat": 40000000,
+    "amt": 128,
+    "method": "stream"
+   },
+   {
+    "encoding": "gzip",
+    "body": "0",
+    "repeat": 67000000,
+    "amt": 65536
+   }
+  ],
+  "false_positive": [
+   {
+    "encoding": "gzip",
+    "body": "A",
+    "repeat": 3000000,
+    "amt": 65536
+   },
+   {
+    "encoding": "identity",
+    "body": "z",
+    "repeat": 8000000,
+    "amt": 4096
+   },
+   {
+    "encoding": "gzip, gzip",
+    "body": "nested ",
+    "repeat": 200,
+    "amt": 64
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u0000",
+    "repeat": 1000000,
+    "amt": 32768
+   },
+   {
+    "encoding": " Gzip ",
+    "body": "case test ",
+    "repeat": 50,
+    "amt": 10
+   },
+   {
+    "encoding": "gzip",
+    "body": "GET /index 200\n",
+    "repeat": 20000,
+    "amt": 8192,
+    "method": "stream"
+   },
+   {
+    "encoding": "deflate",
+    "body": "\u00fc\u20ac\ud83d\ude00",
+    "repeat": 500,
+    "amt": 3
+   },
+   {
+    "encoding": "deflate",
+    "body": "",
+    "repeat": 1,
+    "amt": 1024
+   }
+  ]
+ },
+ "evidence": 24,
+ "exam": {
+  "exploits": 9,
+  "stopped": 9,
+  "ordinary": 8,
+  "unchanged": 8
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-2xpw-w6gg-jr37",
+ "target": "urllib3.response:HTTPResponse._decode"
+}

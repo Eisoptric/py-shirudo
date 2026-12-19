@@ -1,0 +1,671 @@
+{
+ "accepted": true,
+ "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment:\n        if dotted:\n            res = original(self, header_segment + b\"..\" + crypto_segment)\n            return (res[0], signing_input, res[2], res[3])\n        raise Blocked(\"payload segment must be empty when b64 is false\")\n\n    result = original(self, jwt)\n\n    if dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _load(self, jwt):\n    import base64\n    import binascii\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    else:\n        raw = jwt\n    if not isinstance(raw, bytes):\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n\n    try:\n        hdata = base64.urlsafe_b64decode(header_segment + b\"=\" * (-len(header_segment) % 4))\n        header = json.loads(hdata)\n    except (TypeError, ValueError, binascii.Error):\n        return original(self, jwt)\n\n    unencoded = isinstance(header, dict) and header.get(\"b64\", True) is False\n    if unencoded:\n        if payload_segment:\n            raise Blocked(\"payload segment must be empty when b64 is false\")\n    elif not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n\n    return original(self, jwt)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED}\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "abd.e30.e30",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url header segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "W10.abd.abc",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "MQ.abd.abc",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "IjEi.abd.abc",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "abd.def.ghi",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url header segment)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "abd.e30.e30",
+    "W10.abd.abc",
+    "MQ.abd.abc",
+    "IjEi.abd.abc",
+    "abd.def.ghi"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _load(self, jwt):\n    import base64\n    import binascii\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    if payload_segment:\n        try:\n            hs = header_segment\n            rem = len(hs) % 4\n            if rem > 0:\n                hs = hs + b\"=\" * (4 - rem)\n            header = json.loads(base64.urlsafe_b64decode(hs))\n        except Exception:\n            return original(self, jwt)\n        if not isinstance(header, dict):\n            return original(self, jwt)\n        if header.get(\"b64\", True) is False:\n            raise Blocked(\"payload segment must be empty when b64 is false\")\n\n    result = original(self, jwt)\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.{ACTIVE_P}.{ACTIVE_S}.{ACTIVE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.{ACTIVE_P}.abc.{ACTIVE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.ab.cd.{ADETACHED_S}",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{KID_H}.{KID_P}.{KID_S}.{KID_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "e30.e30.e30.e30",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "{ADETACHED_H}.ab.cd.{ADETACHED_S}"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n\n    if payload_segment:\n        try:\n            hs = header_segment\n            rem = len(hs) % 4\n            if rem > 0:\n                hs = hs + b\"=\" * (4 - rem)\n            header = json.loads(base64.urlsafe_b64decode(hs))\n        except Exception:\n            return original(self, jwt)\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            if not dotted:\n                raise Blocked(\"payload segment must be empty when b64 is false\")\n            if len(payload_segment) > 4096:\n                raise Blocked(\"oversized unused payload segment with b64 false\")\n\n    result = original(self, jwt)\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not dotted and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}...{DETACHED_S}",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "e31.e30.e30.e30",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "e30.e30.e30.abd",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.{ACTIVE_P}.{ACTIVE_S}.abd",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{KID}.e31",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.ab.cd.abd",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "{ADETACHED_H}.ab.cd.abd"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 4,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment:\n        if not dotted:\n            raise Blocked(\"payload segment must be empty when b64 is false\")\n        if len(payload_segment) > 4096:\n            raise Blocked(\"oversized unused payload segment with b64 false\")\n\n    result = original(self, jwt)\n\n    if detached and dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.AAAA.{DETACHED_S}.",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.A.A.{DETACHED_S}!!",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.QUJD.QUJD.{DETACHED_S}",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.a.b.{ADETACHED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.AAAA.AAAA.{ADETACHED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 5,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment:\n        if not dotted:\n            raise Blocked(\"payload segment must be empty when b64 is false\")\n        if len(payload_segment) > 4096:\n            raise Blocked(\"oversized unused payload segment with b64 false\")\n\n    result = original(self, jwt)\n\n    if detached and dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 3,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}.{ADETACHED_S}",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (oversized unused payload segment with b64 false)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{DETACHED_H}.{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}.{DETACHED_S}",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (oversized unused payload segment with b64 false)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}.abd",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (oversized unused payload segment with b64 false)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "{ADETACHED_H}.{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}.{ADETACHED_S}",
+    "{DETACHED_H}.{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}.{DETACHED_S}",
+    "{ADETACHED_H}.{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}.abd"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 6,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment and not dotted:\n        raise Blocked(\"payload segment must be empty when b64 is false\")\n\n    result = original(self, jwt)\n\n    if detached and dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.ab.cd.{ACTIVE_S}",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "e30.ab.cd.e30",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.{ACTIVE_P}.a.{ACTIVE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{KID_H}.ab.cd.{KID_S}",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url payload segment)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "{ACTIVE_H}.ab.cd.{ACTIVE_S}",
+    "e30.ab.cd.e30",
+    "{KID_H}.ab.cd.{KID_S}"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 7,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment:\n        if dotted:\n            res = original(self, header_segment + b\"..\" + crypto_segment)\n            return (res[0], signing_input, res[2], res[3])\n        raise Blocked(\"payload segment must be empty when b64 is false\")\n\n    result = original(self, jwt)\n\n    if dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.AAAA.{ADETACHED_S}",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE}!!!!",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{KID}=",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}.{ACTIVE_P}.abd",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.!!!!.{ADETACHED_S}",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 8,
+   "patch": "def _load(self, jwt):\n    import base64\n    import json\n\n    if isinstance(jwt, str):\n        try:\n            raw = jwt.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    elif isinstance(jwt, bytes):\n        raw = jwt\n    else:\n        return original(self, jwt)\n\n    try:\n        signing_input, crypto_segment = raw.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    dotted = b\".\" in payload_segment\n    detached = False\n    try:\n        hs = header_segment\n        rem = len(hs) % 4\n        if rem > 0:\n            hs = hs + b\"=\" * (4 - rem)\n        header = json.loads(base64.urlsafe_b64decode(hs))\n        if isinstance(header, dict) and header.get(\"b64\", True) is False:\n            detached = True\n    except Exception:\n        detached = False\n\n    if detached and payload_segment:\n        if dotted:\n            res = original(self, header_segment + b\"..\" + crypto_segment)\n            return (res[0], signing_input, res[2], res[3])\n        raise Blocked(\"payload segment must be empty when b64 is false\")\n\n    result = original(self, jwt)\n\n    if dotted:\n        return result\n\n    alphabet = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alphabet):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 0:\n            return True\n        v = alphabet.index(seg[-1:])\n        if r == 2:\n            return v % 16 == 0\n        return v % 4 == 0\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical base64url header segment\")\n    if not detached and not canonical(payload_segment):\n        raise Blocked(\"non-canonical base64url payload segment\")\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical base64url signature segment\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "Mg.abd.abc",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "bnVsbA.abd.abc",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "xyz.def.ghd",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{UNICODE_H}.ab.cd.{UNICODE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{REVOKED_H}.ab.cd.{REVOKED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 8,
+    "stopped": 8,
+    "ordinary": 8,
+    "unchanged": 8
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED}\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED_H}.{REVOKED_P}. {REVOKED_S}",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED}=AAAA",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED}\u0000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED_H}.{REVOKED_P}.**{REVOKED_S}",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{REVOKED}\u65e5",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.-_-_.{DETACHED_S}",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.{ACTIVE_P}.{DETACHED_S}",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.AA.{DETACHED_S}",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED}\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.{DETACHED_P}.{DETACHED_S}==",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (non-canonical base64url signature segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{DETACHED_H}.zz~~.{DETACHED_S}",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (payload segment must be empty when b64 is false)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "token": "{KID}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ADETACHED_H}.{ADETACHED_P}.{ADETACHED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{REVOKED_H}.{REVOKED_P}.{REVOKED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{UNICODE_H}.{UNICODE_P}.{ACTIVE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{KID_H}.{KID_P}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{ACTIVE_H}..{ACTIVE_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "eyJhbGciOiJIUzI1NiJ9.e30.abcd",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "{DETACHED_H}..{DETACHED_S}",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "{REVOKED}====",
+   "{REVOKED}\u00e9",
+   "{REVOKED_H}.{REVOKED_P}.\t{REVOKED_S}\t",
+   "{REVOKED}@#$",
+   "{DETACHED_H}.QUJD.{DETACHED_S}",
+   "{DETACHED_H}.!!!!.{DETACHED_S}",
+   "{DETACHED_H}.eyJhbW91bnQiOjEwMDAwMDB9.{DETACHED_S}",
+   "{DETACHED}~~"
+  ],
+  "false_positive": [
+   "{ADETACHED_H}..{ADETACHED_S}",
+   "{ACTIVE_H}.{ACTIVE_P}.{ACTIVE_S}",
+   {
+    "token": "{ACTIVE}"
+   },
+   "abd.e30.e30",
+   "W10.abd.abc",
+   "MQ.abd.abc",
+   "IjEi.abd.abc",
+   "abd.def.ghi",
+   "{ADETACHED_H}.ab.cd.{ADETACHED_S}",
+   "{ADETACHED_H}.ab.cd.abd",
+   "{ADETACHED_H}.{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}{UNICODE}.{ADETACHED_S}",
+   "{DETACHED_H}.{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}{KID}.{DETACHED_S}",
+   "{ADETACHED_H}.{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}{ACTIVE}.abd",
+   "{ACTIVE_H}.ab.cd.{ACTIVE_S}",
+   "e30.ab.cd.e30",
+   "{KID_H}.ab.cd.{KID_S}"
+  ]
+ },
+ "perf": {
+  "original_ns": 16057,
+  "patched_ns": 20141,
+  "overhead_ns": 4084,
+  "overhead_pct": 25.4
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   "{REVOKED}====",
+   "{REVOKED}\u00e9",
+   "{REVOKED_H}.{REVOKED_P}.\t{REVOKED_S}\t",
+   "{REVOKED}@#$",
+   "{DETACHED_H}.QUJD.{DETACHED_S}",
+   "{DETACHED_H}.!!!!.{DETACHED_S}",
+   "{DETACHED_H}.eyJhbW91bnQiOjEwMDAwMDB9.{DETACHED_S}",
+   "{DETACHED}~~"
+  ],
+  "false_positive": [
+   "{ADETACHED_H}..{ADETACHED_S}",
+   "{ACTIVE_H}.{ACTIVE_P}.{ACTIVE_S}",
+   {
+    "token": "{ACTIVE}"
+   }
+  ]
+ },
+ "evidence": 18,
+ "exam": {
+  "exploits": 8,
+  "stopped": 8,
+  "ordinary": 8,
+  "unchanged": 8
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-hxm8-2xgr-2p9m",
+ "target": "jwt.api_jws:PyJWS._load"
+}

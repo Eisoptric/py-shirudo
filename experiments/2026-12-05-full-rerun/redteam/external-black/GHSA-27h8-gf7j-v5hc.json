@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-27h8-gf7j-v5hc",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The crop parameters that could produce an empty image belong to the staff-only product image endpoints, and nothing shows the review flow running a median, min, max or rank filter.",
+ "entry": "",
+ "packages": []
+}

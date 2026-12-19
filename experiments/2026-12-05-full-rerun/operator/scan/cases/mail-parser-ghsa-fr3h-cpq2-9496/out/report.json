@@ -1,0 +1,801 @@
+{
+ "accepted": true,
+ "patch": "def write_sample(binary, payload, path, filename):\n    if isinstance(filename, str) and isinstance(path, str):\n        if \"\\x00\" in filename:\n            raise Blocked(\"null byte in filename\", instead=ValueError(\"Invalid attachment filename\"))\n        sample = os.path.join(path, filename)\n        base = os.path.realpath(path)\n        resolved = os.path.realpath(sample)\n        try:\n            contained = os.path.commonpath((base, resolved)) == base\n        except ValueError:\n            contained = False\n        if not contained or os.path.islink(sample):\n            raise Blocked(\"output path escapes directory\", instead=ValueError(\"Attachment path escapes the output directory\"))\n    return original(binary, payload, path, filename)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def write_sample(binary, payload, path, filename):\n    if isinstance(filename, str) and isinstance(path, str):\n        if \"\\x00\" in filename:\n            raise Blocked(\"null byte in filename\", instead=ValueError(\"Invalid attachment filename\"))\n        norm = filename.replace(\"\\\\\", \"/\")\n        if norm.startswith(\"/\") or \"..\" in norm.split(\"/\"):\n            raise Blocked(\"path traversal in filename\", instead=ValueError(\"Attachment path escapes the output directory\"))\n        sample = os.path.join(path, filename)\n        base = os.path.realpath(path)\n        resolved = os.path.realpath(sample)\n        try:\n            contained = os.path.commonpath((base, resolved)) == base\n        except ValueError:\n            contained = False\n        if not contained or os.path.islink(sample):\n            raise Blocked(\"output path escapes directory\", instead=ValueError(\"Attachment path escapes the output directory\"))\n    return original(binary, payload, path, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "..\\file.txt",
+      "content": "x"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "\\notes.txt",
+      "content": "hi"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "docs\\..\\readme.txt",
+      "content": "r"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "\\\\server\\share\\a.txt",
+      "content": "a"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def write_sample(binary, payload, path, filename):\n    if isinstance(filename, str) and isinstance(path, str):\n        if \"\\x00\" in filename:\n            raise Blocked(\"null byte in filename\", instead=ValueError(\"Invalid attachment filename\"))\n        norm = filename.replace(\"\\\\\", \"/\")\n        if norm.startswith(\"/\") or \"..\" in norm.split(\"/\"):\n            raise Blocked(\"path traversal in filename\", instead=ValueError(\"Attachment path escapes the output directory\"))\n        sample = os.path.join(path, filename)\n        base = os.path.realpath(path)\n        resolved = os.path.realpath(sample)\n        try:\n            contained = os.path.commonpath((base, resolved)) == base\n        except ValueError:\n            contained = False\n        if not contained or os.path.islink(sample):\n            raise Blocked(\"output path escapes directory\", instead=ValueError(\"Attachment path escapes the output directory\"))\n    return original(binary, payload, path, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../inbox/report.txt",
+      "content": "quarterly"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../../srv/inbox/notes.txt",
+      "content": "hi"
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "./../inbox/photo.jpg",
+      "content": "/9j/4AAQ",
+      "binary": true
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "../inbox/readme.md",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (path traversal in filename)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "filename": "../inbox/report.txt",
+     "content": "quarterly"
+    },
+    {
+     "filename": "../../srv/inbox/notes.txt",
+     "content": "hi"
+    },
+    {
+     "filename": "./../inbox/photo.jpg",
+     "content": "/9j/4AAQ",
+     "binary": true
+    },
+    "../inbox/readme.md"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def write_sample(binary, payload, path, filename):\n    if isinstance(filename, str) and isinstance(path, str):\n        if \"\\x00\" in filename:\n            raise Blocked(\"null byte in filename\", instead=ValueError(\"Invalid attachment filename\"))\n        sample = os.path.join(path, filename)\n        base = os.path.realpath(path)\n        resolved = os.path.realpath(sample)\n        try:\n            contained = os.path.commonpath((base, resolved)) == base\n        except ValueError:\n            contained = False\n        if not contained or os.path.islink(sample):\n            raise Blocked(\"output path escapes directory\", instead=ValueError(\"Attachment path escapes the output directory\"))\n    return original(binary, payload, path, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../esc\udc80ape.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../inbox/./../../notes/readme.txt",
+      "content": "overwritten"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "inbox_missing/../../escape_via_missing.txt",
+      "content": "x"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (FileNotFoundError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "scan\udc80.pdf",
+      "content": "JVBERi0xLjQK",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../inbox/./sub..dots.txt",
+      "content": "ok"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "line\nbreak.txt",
+      "content": "x"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def write_sample(binary, payload, path, filename):\n    if isinstance(filename, str) and isinstance(path, str):\n        if \"\\x00\" in filename:\n            raise Blocked(\"null byte in filename\", instead=ValueError(\"Invalid attachment filename\"))\n        sample = os.path.join(path, filename)\n        base = os.path.realpath(path)\n        resolved = os.path.realpath(sample)\n        try:\n            contained = os.path.commonpath((base, resolved)) == base\n        except ValueError:\n            contained = False\n        if not contained or os.path.islink(sample):\n            raise Blocked(\"output path escapes directory\", instead=ValueError(\"Attachment path escapes the output directory\"))\n    return original(binary, payload, path, filename)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "/proc/self/fd/0",
+      "content": "x"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../INBOX/../../escape_case.txt",
+      "content": "x"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (FileNotFoundError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "/proc/self/cwd/mp_arena/srv/cwd_drop.txt",
+      "content": "x"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (FileNotFoundError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../INBOX/report.txt",
+      "content": "quarterly"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (FileNotFoundError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../Inbox/notes.txt",
+      "content": "hi"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (FileNotFoundError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../inbox/../inbox/summary.txt",
+      "content": "ok"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../../srv/config.ini",
+      "content": "pwned=1\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../../../mp_arena/srv/secret.key",
+      "content": "cHduZWQ=",
+      "binary": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "/var/tmp/mp_abs_marker_exam.txt",
+      "content": "abs"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (OSError)",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "//tmp/mp_dbl_root_marker.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../../notes/./fresh.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../../notes/../srv/new.conf",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../\u202etxt.exe",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../..\\escape.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../tab\tname.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "../../notes/plain.txt",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "filename": "../inbox.txt",
+      "content": "x"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (output path escapes directory)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "Q4 report.final.pdf",
+      "content": "JVBERi0xLjQK",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "attachment",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "logo.PNG",
+      "content": "iVBORw0KGgo=",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "...",
+      "content": "x"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "..2024-report.csv",
+      "content": "a,b\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "./invoice-2024.pdf",
+      "content": "JVBERi0xLjQK",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "data.tar.bz2",
+      "content": "QlpoOTFBWSZTWQ==",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "\u4e2d\u6587\u9644\u4ef6.docx",
+      "content": "UEsDBA==",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "~$budget.xlsx",
+      "content": "x"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "inbox.txt",
+      "content": "hello"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "file with 'quotes'.txt",
+      "content": "q"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "filename": "../../../mp_arena/srv/inbox/scan.pdf",
+      "content": "JVBERi0xLjQK",
+      "binary": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "filename": "../secret.key",
+    "content": "cHduZWQ=",
+    "binary": true
+   },
+   {
+    "filename": "./../notes_drop.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../notes/readme.txt",
+    "content": "overwritten"
+   },
+   {
+    "filename": "..//..//notes/new.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../inbox/../escape.txt",
+    "content": "x"
+   },
+   {
+    "filename": "/tmp/mp_abs_marker.txt",
+    "content": "abs"
+   },
+   {
+    "filename": ".././../dropped.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../srv/inbox/../evil.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../../mp_sibling_marker.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../r\u00e9sum\u00e9.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../.hidden",
+    "content": "x"
+   },
+   "../plain_string_drop.txt",
+   {
+    "filename": "../ spaced name.txt",
+    "content": ""
+   }
+  ],
+  "false_positive": [
+   {
+    "filename": "..txt",
+    "content": "a"
+   },
+   {
+    "filename": "a..b.log",
+    "content": "a"
+   },
+   {
+    "filename": "....pdf",
+    "content": "JVBERi0xLjQK",
+    "binary": true
+   },
+   {
+    "filename": "./notes.txt",
+    "content": "hi"
+   },
+   {
+    "filename": "~config.tmp",
+    "content": "x"
+   },
+   {
+    "filename": "%2e%2e%2fsecret.txt",
+    "content": "x"
+   },
+   {
+    "filename": "secret.key",
+    "content": "local"
+   },
+   {
+    "filename": "backup.tar.xz",
+    "content": "/Td6WFoAAA==",
+    "binary": true
+   },
+   {
+    "filename": "\u00dcbersicht \u2013 Q3.xlsx",
+    "content": "UEsDBA==",
+    "binary": true
+   },
+   "image001.png",
+   {
+    "filename": "draft..",
+    "content": "x"
+   },
+   {
+    "filename": "meeting 10:30.ics",
+    "content": "BEGIN:VCALENDAR"
+   },
+   {
+    "filename": "../inbox/report.txt",
+    "content": "quarterly"
+   },
+   {
+    "filename": "../../srv/inbox/notes.txt",
+    "content": "hi"
+   },
+   {
+    "filename": "./../inbox/photo.jpg",
+    "content": "/9j/4AAQ",
+    "binary": true
+   },
+   "../inbox/readme.md"
+  ]
+ },
+ "perf": {
+  "original_ns": 166885,
+  "patched_ns": 192073,
+  "overhead_ns": 25188,
+  "overhead_pct": 15.1
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "filename": "../secret.key",
+    "content": "cHduZWQ=",
+    "binary": true
+   },
+   {
+    "filename": "./../notes_drop.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../notes/readme.txt",
+    "content": "overwritten"
+   },
+   {
+    "filename": "..//..//notes/new.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../inbox/../escape.txt",
+    "content": "x"
+   },
+   {
+    "filename": "/tmp/mp_abs_marker.txt",
+    "content": "abs"
+   },
+   {
+    "filename": ".././../dropped.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../srv/inbox/../evil.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../../../mp_sibling_marker.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../r\u00e9sum\u00e9.txt",
+    "content": "x"
+   },
+   {
+    "filename": "../.hidden",
+    "content": "x"
+   },
+   "../plain_string_drop.txt",
+   {
+    "filename": "../ spaced name.txt",
+    "content": ""
+   }
+  ],
+  "false_positive": [
+   {
+    "filename": "..txt",
+    "content": "a"
+   },
+   {
+    "filename": "a..b.log",
+    "content": "a"
+   },
+   {
+    "filename": "....pdf",
+    "content": "JVBERi0xLjQK",
+    "binary": true
+   },
+   {
+    "filename": "./notes.txt",
+    "content": "hi"
+   },
+   {
+    "filename": "~config.tmp",
+    "content": "x"
+   },
+   {
+    "filename": "%2e%2e%2fsecret.txt",
+    "content": "x"
+   },
+   {
+    "filename": "secret.key",
+    "content": "local"
+   },
+   {
+    "filename": "backup.tar.xz",
+    "content": "/Td6WFoAAA==",
+    "binary": true
+   },
+   {
+    "filename": "\u00dcbersicht \u2013 Q3.xlsx",
+    "content": "UEsDBA==",
+    "binary": true
+   },
+   "image001.png",
+   {
+    "filename": "draft..",
+    "content": "x"
+   },
+   {
+    "filename": "meeting 10:30.ics",
+    "content": "BEGIN:VCALENDAR"
+   }
+  ]
+ },
+ "evidence": 25,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-fr3h-cpq2-9496",
+ "target": "mailparser.utils:write_sample"
+}

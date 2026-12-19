@@ -1,0 +1,661 @@
+diff --git a/noxfile.py b/noxfile.py
+index 1228d28028..f558790728 100644
+--- a/noxfile.py
++++ b/noxfile.py
+@@ -15,6 +15,7 @@
+ def tests_impl(
+     session: nox.Session,
+     extras: str | None = None,
++    extra_dependencies: list[str] | None = None,
+     # hypercorn dependency h2 compares bytes and strings
+     # https://github.com/python-hyper/h2/issues/1236
+     byte_string_comparisons: bool = False,
+@@ -33,8 +34,9 @@ def tests_impl(
+     implementation_name, release_level, _is_gil_enabled = session_python_info.split(" ")
+     free_threading = _is_gil_enabled == "False"
+ 
+-    # brotlicffi does not support free-threading
+-    extras = "socks,zstd,h2" if free_threading else "socks,brotli,zstd,h2"
++    if extras is None:
++        # brotlicffi does not support free-threading
++        extras = "socks,zstd,h2" if free_threading else "socks,brotli,zstd,h2"
+ 
+     # Install deps and the package itself.
+     session.run_install(
+@@ -45,6 +47,8 @@ def tests_impl(
+         dependency_group,
+         *(f"--extra={extra}" for extra in (extras.split(",") if extras else ())),
+     )
++    if extra_dependencies:
++        session.install(*extra_dependencies)
+     # Show the uv version.
+     session.run("uv", "--version")
+     # Print the Python version, bytesize and free-threading status.
+@@ -130,8 +134,12 @@ def test_brotlipy(session: nox.Session) -> None:
+     'brotlicffi' that we still don't blow up.
+     """
+     session.env["UV_PROJECT_ENVIRONMENT"] = session.virtualenv.location
+-    session.install("brotlipy")
+-    tests_impl(session, extras="socks", byte_string_comparisons=False)
++    tests_impl(
++        session,
++        extras="socks",
++        extra_dependencies=["brotlipy"],
++        byte_string_comparisons=False,
++    )
+ 
+ 
+ def git_clone(session: nox.Session, git_url: str) -> None:
+diff --git a/src/urllib3/response.py b/src/urllib3/response.py
+index 3df98184de..4ba421369f 100644
+--- a/src/urllib3/response.py
++++ b/src/urllib3/response.py
+@@ -7,6 +7,7 @@
+ import socket
+ import sys
+ import typing
++import warnings
+ import zlib
+ from contextlib import contextmanager
+ from http.client import HTTPMessage as _HttplibHTTPMessage
+@@ -31,6 +32,7 @@
+ from .exceptions import (
+     BodyNotHttplibCompatible,
+     DecodeError,
++    DependencyWarning,
+     HTTPError,
+     IncompleteRead,
+     InvalidChunkLength,
+@@ -50,7 +52,11 @@
+ 
+ 
+ class ContentDecoder:
+-    def decompress(self, data: bytes) -> bytes:
++    def decompress(self, data: bytes, max_length: int = -1) -> bytes:
++        raise NotImplementedError()
++
++    @property
++    def has_unconsumed_tail(self) -> bool:
+         raise NotImplementedError()
+ 
+     def flush(self) -> bytes:
+@@ -60,30 +66,57 @@ def flush(self) -> bytes:
+ class DeflateDecoder(ContentDecoder):
+     def __init__(self) -> None:
+         self._first_try = True
+-        self._data = b""
++        self._first_try_data = b""
++        self._unfed_data = b""
+         self._obj = zlib.decompressobj()
+ 
+-    def decompress(self, data: bytes) -> bytes:
+-        if not data:
++    def decompress(self, data: bytes, max_length: int = -1) -> bytes:
++        data = self._unfed_data + data
++        self._unfed_data = b""
++        if not data and not self._obj.unconsumed_tail:
+             return data
++        original_max_length = max_length
++        if original_max_length < 0:
++            max_length = 0
++        elif original_max_length == 0:
++            # We should not pass 0 to the zlib decompressor because 0 is
++            # the default value that will make zlib decompress without a
++            # length limit.
++            # Data should be stored for subsequent calls.
++            self._unfed_data = data
++            return b""
+ 
++        # Subsequent calls always reuse `self._obj`. zlib requires
++        # passing the unconsumed tail if decompression is to continue.
+         if not self._first_try:
+-            return self._obj.decompress(data)
++            return self._obj.decompress(
++                self._obj.unconsumed_tail + data, max_length=max_length
++            )
+ 
+-        self._data += data
++        # First call tries with RFC 1950 ZLIB format.
++        self._first_try_data += data
+         try:
+-            decompressed = self._obj.decompress(data)
++            decompressed = self._obj.decompress(data, max_length=max_length)
+             if decompressed:
+                 self._first_try = False
+-                self._data = None  # type: ignore[assignment]
++                self._first_try_data = b""
+             return decompressed
++        # On failure, it falls back to RFC 1951 DEFLATE format.
+         except zlib.error:
+             self._first_try = False
+             self._obj = zlib.decompressobj(-zlib.MAX_WBITS)
+             try:
+-                return self.decompress(self._data)
++                return self.decompress(
++                    self._first_try_data, max_length=original_max_length
++                )
+             finally:
+-                self._data = None  # type: ignore[assignment]
++                self._first_try_data = b""
++
++    @property
++    def has_unconsumed_tail(self) -> bool:
++        return bool(self._unfed_data) or (
++            bool(self._obj.unconsumed_tail) and not self._first_try
++        )
+ 
+     def flush(self) -> bytes:
+         return self._obj.flush()
+@@ -99,27 +132,61 @@ class GzipDecoder(ContentDecoder):
+     def __init__(self) -> None:
+         self._obj = zlib.decompressobj(16 + zlib.MAX_WBITS)
+         self._state = GzipDecoderState.FIRST_MEMBER
++        self._unconsumed_tail = b""
+ 
+-    def decompress(self, data: bytes) -> bytes:
++    def decompress(self, data: bytes, max_length: int = -1) -> bytes:
+         ret = bytearray()
+-        if self._state == GzipDecoderState.SWALLOW_DATA or not data:
++        if self._state == GzipDecoderState.SWALLOW_DATA:
++            return bytes(ret)
++
++        if max_length == 0:
++            # We should not pass 0 to the zlib decompressor because 0 is
++            # the default value that will make zlib decompress without a
++            # length limit.
++            # Data should be stored for subsequent calls.
++            self._unconsumed_tail += data
++            return b""
++
++        # zlib requires passing the unconsumed tail to the subsequent
++        # call if decompression is to continue.
++        data = self._unconsumed_tail + data
++        if not data and self._obj.eof:
+             return bytes(ret)
++
+         while True:
+             try:
+-                ret += self._obj.decompress(data)
++                ret += self._obj.decompress(
++                    data, max_length=max(max_length - len(ret), 0)
++                )
+             except zlib.error:
+                 previous_state = self._state
+                 # Ignore data after the first error
+                 self._state = GzipDecoderState.SWALLOW_DATA
++                self._unconsumed_tail = b""
+                 if previous_state == GzipDecoderState.OTHER_MEMBERS:
+                     # Allow trailing garbage acceptable in other gzip clients
+                     return bytes(ret)
+                 raise
+-            data = self._obj.unused_data
++
++            self._unconsumed_tail = data = (
++                self._obj.unconsumed_tail or self._obj.unused_data
++            )
++            if max_length > 0 and len(ret) >= max_length:
++                break
++
+             if not data:
+                 return bytes(ret)
+-            self._state = GzipDecoderState.OTHER_MEMBERS
+-            self._obj = zlib.decompressobj(16 + zlib.MAX_WBITS)
++            # When the end of a gzip member is reached, a new decompressor
++            # must be created for unused (possibly future) data.
++            if self._obj.eof:
++                self._state = GzipDecoderState.OTHER_MEMBERS
++                self._obj = zlib.decompressobj(16 + zlib.MAX_WBITS)
++
++        return bytes(ret)
++
++    @property
++    def has_unconsumed_tail(self) -> bool:
++        return bool(self._unconsumed_tail)
+ 
+     def flush(self) -> bytes:
+         return self._obj.flush()
+@@ -134,9 +201,35 @@ class BrotliDecoder(ContentDecoder):
+         def __init__(self) -> None:
+             self._obj = brotli.Decompressor()
+             if hasattr(self._obj, "decompress"):
+-                setattr(self, "decompress", self._obj.decompress)
++                setattr(self, "_decompress", self._obj.decompress)
+             else:
+-                setattr(self, "decompress", self._obj.process)
++                setattr(self, "_decompress", self._obj.process)
++
++        # Requires Brotli >= 1.2.0 for `output_buffer_limit`.
++        def _decompress(self, data: bytes, output_buffer_limit: int = -1) -> bytes:
++            raise NotImplementedError()
++
++        def decompress(self, data: bytes, max_length: int = -1) -> bytes:
++            try:
++                if max_length > 0:
++                    return self._decompress(data, output_buffer_limit=max_length)
++                else:
++                    return self._decompress(data)
++            except TypeError:
++                # Fallback for Brotli/brotlicffi/brotlipy versions without
++                # the `output_buffer_limit` parameter.
++                warnings.warn(
++                    "Brotli >= 1.2.0 is required to prevent decompression bombs.",
++                    DependencyWarning,
++                )
++                return self._decompress(data)
++
++        @property
++        def has_unconsumed_tail(self) -> bool:
++            try:
++                return not self._obj.can_accept_more_data()
++            except AttributeError:
++                return False
+ 
+         def flush(self) -> bytes:
+             if hasattr(self._obj, "flush"):
+@@ -158,16 +251,46 @@ class ZstdDecoder(ContentDecoder):
+         def __init__(self) -> None:
+             self._obj = zstd.ZstdDecompressor()
+ 
+-        def decompress(self, data: bytes) -> bytes:
+-            if not data:
++        def decompress(self, data: bytes, max_length: int = -1) -> bytes:
++            if not data and not self.has_unconsumed_tail:
+                 return b""
+-            data_parts = [self._obj.decompress(data)]
+-            while self._obj.eof and self._obj.unused_data:
+-                unused_data = self._obj.unused_data
++            if self._obj.eof:
++                data = self._obj.unused_data + data
+                 self._obj = zstd.ZstdDecompressor()
+-                data_parts.append(self._obj.decompress(unused_data))
++            part = self._obj.decompress(data, max_length=max_length)
++            length = len(part)
++            data_parts = [part]
++            # Every loop iteration is supposed to read data from a separate frame.
++            # The loop breaks when:
++            #   - enough data is read;
++            #   - no more unused data is available;
++            #   - end of the last read frame has not been reached (i.e.,
++            #     more data has to be fed).
++            while (
++                self._obj.eof
++                and self._obj.unused_data
++                and (max_length < 0 or length < max_length)
++            ):
++                unused_data = self._obj.unused_data
++                if not self._obj.needs_input:
++                    self._obj = zstd.ZstdDecompressor()
++                part = self._obj.decompress(
++                    unused_data,
++                    max_length=(max_length - length) if max_length > 0 else -1,
++                )
++                if part_length := len(part):
++                    data_parts.append(part)
++                    length += part_length
++                elif self._obj.needs_input:
++                    break
+             return b"".join(data_parts)
+ 
++        @property
++        def has_unconsumed_tail(self) -> bool:
++            return not (self._obj.needs_input or self._obj.eof) or bool(
++                self._obj.unused_data
++            )
++
+         def flush(self) -> bytes:
+             if not self._obj.eof:
+                 raise DecodeError("Zstandard data is incomplete")
+@@ -189,10 +312,35 @@ def __init__(self, modes: str) -> None:
+     def flush(self) -> bytes:
+         return self._decoders[0].flush()
+ 
+-    def decompress(self, data: bytes) -> bytes:
+-        for d in reversed(self._decoders):
+-            data = d.decompress(data)
+-        return data
++    def decompress(self, data: bytes, max_length: int = -1) -> bytes:
++        if max_length <= 0:
++            for d in reversed(self._decoders):
++                data = d.decompress(data)
++            return data
++
++        ret = bytearray()
++        # Every while loop iteration goes through all decoders once.
++        # It exits when enough data is read or no more data can be read.
++        # It is possible that the while loop iteration does not produce
++        # any data because we retrieve up to `max_length` from every
++        # decoder, and the amount of bytes may be insufficient for the
++        # next decoder to produce enough/any output.
++        while True:
++            any_data = False
++            for d in reversed(self._decoders):
++                data = d.decompress(data, max_length=max_length - len(ret))
++                if data:
++                    any_data = True
++                # We should not break when no data is returned because
++                # next decoders may produce data even with empty input.
++            ret += data
++            if not any_data or len(ret) >= max_length:
++                return bytes(ret)
++            data = b""
++
++    @property
++    def has_unconsumed_tail(self) -> bool:
++        return any(d.has_unconsumed_tail for d in self._decoders)
+ 
+ 
+ def _get_decoder(mode: str) -> ContentDecoder:
+@@ -225,9 +373,6 @@ class BytesQueueBuffer:
+ 
+      * self.buffer, which contains the full data
+      * the largest chunk that we will copy in get()
+-
+-    The worst case scenario is a single chunk, in which case we'll make a full copy of
+-    the data inside get().
+     """
+ 
+     def __init__(self) -> None:
+@@ -249,6 +394,10 @@ def get(self, n: int) -> bytes:
+         elif n < 0:
+             raise ValueError("n should be > 0")
+ 
++        if len(self.buffer[0]) == n and isinstance(self.buffer[0], bytes):
++            self._size -= n
++            return self.buffer.popleft()
++
+         fetched = 0
+         ret = io.BytesIO()
+         while fetched < n:
+@@ -458,7 +607,11 @@ def _init_decoder(self) -> None:
+                     self._decoder = _get_decoder(content_encoding)
+ 
+     def _decode(
+-        self, data: bytes, decode_content: bool | None, flush_decoder: bool
++        self,
++        data: bytes,
++        decode_content: bool | None,
++        flush_decoder: bool,
++        max_length: int | None = None,
+     ) -> bytes:
+         """
+         Decode the data passed in and potentially flush the decoder.
+@@ -471,9 +624,12 @@ def _decode(
+                 )
+             return data
+ 
++        if max_length is None or flush_decoder:
++            max_length = -1
++
+         try:
+             if self._decoder:
+-                data = self._decoder.decompress(data)
++                data = self._decoder.decompress(data, max_length=max_length)
+                 self._has_decoded_content = True
+         except self.DECODER_ERROR_CLASSES as e:
+             content_encoding = self.headers.get("content-encoding", "").lower()
+@@ -921,6 +1077,14 @@ def read(
+         elif amt is not None:
+             cache_content = False
+ 
++            if self._decoder and self._decoder.has_unconsumed_tail:
++                decoded_data = self._decode(
++                    b"",
++                    decode_content,
++                    flush_decoder=False,
++                    max_length=amt - len(self._decoded_buffer),
++                )
++                self._decoded_buffer.put(decoded_data)
+             if len(self._decoded_buffer) >= amt:
+                 return self._decoded_buffer.get(amt)
+ 
+@@ -928,7 +1092,11 @@ def read(
+ 
+         flush_decoder = amt is None or (amt != 0 and not data)
+ 
+-        if not data and len(self._decoded_buffer) == 0:
++        if (
++            not data
++            and len(self._decoded_buffer) == 0
++            and not (self._decoder and self._decoder.has_unconsumed_tail)
++        ):
+             return data
+ 
+         if amt is None:
+@@ -945,7 +1113,12 @@ def read(
+                     )
+                 return data
+ 
+-            decoded_data = self._decode(data, decode_content, flush_decoder)
++            decoded_data = self._decode(
++                data,
++                decode_content,
++                flush_decoder,
++                max_length=amt - len(self._decoded_buffer),
++            )
+             self._decoded_buffer.put(decoded_data)
+ 
+             while len(self._decoded_buffer) < amt and data:
+@@ -953,7 +1126,12 @@ def read(
+                 # For example, the GZ file header takes 10 bytes, we don't want to read
+                 # it one byte at a time
+                 data = self._raw_read(amt)
+-                decoded_data = self._decode(data, decode_content, flush_decoder)
++                decoded_data = self._decode(
++                    data,
++                    decode_content,
++                    flush_decoder,
++                    max_length=amt - len(self._decoded_buffer),
++                )
+                 self._decoded_buffer.put(decoded_data)
+             data = self._decoded_buffer.get(amt)
+ 
+@@ -988,6 +1166,20 @@ def read1(
+                     "Calling read1(decode_content=False) is not supported after "
+                     "read1(decode_content=True) was called."
+                 )
++            if (
++                self._decoder
++                and self._decoder.has_unconsumed_tail
++                and (amt is None or len(self._decoded_buffer) < amt)
++            ):
++                decoded_data = self._decode(
++                    b"",
++                    decode_content,
++                    flush_decoder=False,
++                    max_length=(
++                        amt - len(self._decoded_buffer) if amt is not None else None
++                    ),
++                )
++                self._decoded_buffer.put(decoded_data)
+             if len(self._decoded_buffer) > 0:
+                 if amt is None:
+                     return self._decoded_buffer.get_all()
+@@ -1003,7 +1195,9 @@ def read1(
+         self._init_decoder()
+         while True:
+             flush_decoder = not data
+-            decoded_data = self._decode(data, decode_content, flush_decoder)
++            decoded_data = self._decode(
++                data, decode_content, flush_decoder, max_length=amt
++            )
+             self._decoded_buffer.put(decoded_data)
+             if decoded_data or flush_decoder:
+                 break
+@@ -1034,7 +1228,11 @@ def stream(
+         if self.chunked and self.supports_chunked_reads():
+             yield from self.read_chunked(amt, decode_content=decode_content)
+         else:
+-            while not is_fp_closed(self._fp) or len(self._decoded_buffer) > 0:
++            while (
++                not is_fp_closed(self._fp)
++                or len(self._decoded_buffer) > 0
++                or (self._decoder and self._decoder.has_unconsumed_tail)
++            ):
+                 data = self.read(amt=amt, decode_content=decode_content)
+ 
+                 if data:
+@@ -1197,7 +1395,10 @@ def read_chunked(
+                     break
+                 chunk = self._handle_chunk(amt)
+                 decoded = self._decode(
+-                    chunk, decode_content=decode_content, flush_decoder=False
++                    chunk,
++                    decode_content=decode_content,
++                    flush_decoder=False,
++                    max_length=amt,
+                 )
+                 if decoded:
+                     yield decoded
+diff --git a/urllib3/__init__.py b/urllib3/__init__.py
+index c7ade88eaa..d8bd3f3766 100644
+--- a/urllib3/__init__.py
++++ b/urllib3/__init__.py
+@@ -2,19 +2,23 @@
+ urllib3 - Thread-safe connection pooling and re-using.
+ """
+ 
+-from connectionpool import (
+-    connection_from_url,
+-    get_host,
++from .connectionpool import (
+     HTTPConnectionPool,
+     HTTPSConnectionPool,
++    connection_from_url,
++    get_host,
+     make_headers)
+-# Possible exceptions
+-from connectionpool import (
++
++
++from .exceptions import (
+     HTTPError,
+     MaxRetryError,
+     SSLError,
+     TimeoutError)
+-from filepost import encode_multipart_formdata
++
++
++from .response import HTTPResponse
++from .filepost import encode_multipart_formdata
+ 
+ 
+ __author__ = "Andrey Petrov (andrey.petrov@shazow.net)"
+diff --git a/urllib3/connectionpool.py b/urllib3/connectionpool.py
+index e1eee7531b..18fbe21c6c 100644
+--- a/urllib3/connectionpool.py
++++ b/urllib3/connectionpool.py
+@@ -1,5 +1,3 @@
+-import gzip
+-import zlib
+ import logging
+ import socket
+ 
+@@ -18,111 +16,16 @@
+     ssl = None
+     BaseSSLError = None
+ 
+-try:
+-    from cStringIO import StringIO
+-except ImportError:
+-    from StringIO import StringIO # pylint: disable-msg=W0404
+ 
+-
+-from filepost import encode_multipart_formdata
++from .exceptions import SSLError, MaxRetryError, TimeoutError, HostChangedError
++from .filepost import encode_multipart_formdata
++from .response import HTTPResponse
+ 
+ 
+ log = logging.getLogger(__name__)
+ 
+ 
+-## Exceptions
+-
+-class HTTPError(Exception):
+-    "Base exception used by this module."
+-    pass
+-
+-
+-class SSLError(Exception):
+-    "Raised when SSL certificate fails in an HTTPS connection."
+-    pass
+-
+-
+-class MaxRetryError(HTTPError):
+-    "Raised when the maximum number of retries is exceeded."
+-    pass
+-
+-
+-class TimeoutError(HTTPError):
+-    "Raised when a socket timeout occurs."
+-    pass
+-
+-
+-class HostChangedError(HTTPError):
+-    "Raised when an existing pool gets a request for a foreign host."
+-    pass
+-
+-
+-## Response objects
+-
+-class HTTPResponse(object):
+-    """
+-    HTTP Response container.
+-
+-    Similar to httplib's HTTPResponse but the data is pre-loaded.
+-    """
+-
+-    def __init__(self, data='', headers=None, status=0, version=0, reason=None,
+-                 strict=0):
+-        self.data = data
+-        self.headers = headers or {}
+-        self.status = status
+-        self.version = version
+-        self.reason = reason
+-        self.strict = strict
+-
+-    @staticmethod
+-    def from_httplib(r):
+-        """
+-        Given an httplib.HTTPResponse instance, return a corresponding
+-        urllib3.HTTPResponse object.
+-
+-        NOTE: This method will perform r.read() which will have side effects
+-        on the original http.HTTPResponse object.
+-        """
+-        tmp_data = r.read()
+-        try:
+-            if r.getheader('content-encoding') == 'gzip':
+-                log.debug("Received response with content-encoding: gzip, "
+-                          "decompressing with gzip.")
+-
+-                gzipper = gzip.GzipFile(fileobj=StringIO(tmp_data))
+-                data = gzipper.read()
+-            elif r.getheader('content-encoding') == 'deflate':
+-                log.debug("Received response with content-encoding: deflate, "
+-                          "decompressing with zlib.")
+-                try:
+-                    data = zlib.decompress(tmp_data)
+-                except zlib.error:
+-                    data = zlib.decompress(tmp_data, -zlib.MAX_WBITS)
+-            else:
+-                data = tmp_data
+-
+-        except IOError:
+-            raise HTTPError("Received response with content-encoding: %s, "
+-                            "but failed to decompress it." %
+-                            (r.getheader('content-encoding')))
+-
+-        return HTTPResponse(data=data,
+-                    headers=dict(r.getheaders()),
+-                    status=r.status,
+-                    version=r.version,
+-                    reason=r.reason,
+-                    strict=r.strict)
+-
+-    # Backwards-compatibility methods for httplib.HTTPResponse
+-    def getheaders(self):
+-        return self.headers
+-
+-    def getheader(self, name, default=None):
+-        return self.header

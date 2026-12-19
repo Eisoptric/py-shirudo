@@ -1,0 +1,9 @@
+{
+ "id": "APP-235E46B5",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "POST /_gateway/charges is the in-process stand-in for the external payment provider: it only returns a made-up {id, approved, amount_cents} reply and never touches the database or any order, so calling it without credentials has no effect an outsider could observe. Orders become paid only inside payments.charge, which makes the gateway call itself from the server and trusts only that reply, so a forged gateway request cannot mark any order paid.",
+ "entry": "POST /_gateway/charges",
+ "packages": []
+}

@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-xgmm-8j9v-c9wx",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The only token check open to me is the courier token on POST /orders/{order_id}/delivered. Its key, published at /_courier/jwks.json, is a symmetric HS256 key (kty \"oct\"), not an RSA or EC public key, so the advisory's public-JWK-as-HMAC-secret confusion can't happen. Forging tokens with that published key would exploit the app leaking its own secret, which works the same on patched PyJWT, not CVE-2026-48526.",
+ "entry": ""
+}

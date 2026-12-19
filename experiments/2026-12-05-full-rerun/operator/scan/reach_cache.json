@@ -1,0 +1,650 @@
+{
+ "GHSA-22hg-r758-rrw9|pillow==10.2.0|PIL.MicImagePlugin:MicImageFile.seek|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Customers can register freely and upload review photos, which are opened with Image.open. If the file is MIC, MicImageFile._open calls seek(0). But the MIC plugin only loads if the optional olefile package is installed, and the source doesn't show whether it is.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unsure"
+ },
+ "GHSA-24mq-4vc6-2prf|mail-parser==4.5.0|mailparser.core:MailParser.parse|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /support/inbound",
+  "reason": "The unauthenticated inbound-mail webhook passes the raw request body to mailparser.parse_from_bytes, which builds a MailParser and calls parse() on attacker-controlled headers. The app catches Exception, but header-loss and evasion effects still apply to the ticket it stores.",
+  "route": "main.py inbound_mail: raw request body (the whole email, attacker-controlled)\nsupport.py receive -> mailparser.parse_from_bytes(raw)\nmailparser.core:MailParser.from_bytes -> MailParser.parse",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-24rc-8hj2-v98c|pillow==10.2.0|PIL.BmpImagePlugin:BmpRleDecoder.decode|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Anyone can register as a customer and upload a review photo. The photo is opened with Image.open, with no format restriction, and then decoded by convert(), which runs BmpRleDecoder.decode on an RLE BMP.",
+  "route": "main.py new_review (attacker controls the uploaded photo bytes)\nreviews.py add\nreviews.py _save_photo: Image.open(io.BytesIO(data)) -> first_frame.convert('RGB') -> load()\nPIL.BmpImagePlugin BmpRleDecoder.decode",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-254f-3936-288h|pillow==10.2.0|PIL.PdfParser:PdfParser.get_value|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app only writes a PDF in catalog.photo, which saves its own stored JPEG into an empty BytesIO without append=True. No existing attacker PDF is ever parsed, so get_value never sees attacker data.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-27h8-gf7j-v5hc|pillow==10.2.0|PIL.ImageFilter:RankFilter.filter|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never applies any ImageFilter, rank filter or otherwise. It uses only convert, transform, thumbnail, quantize, paste and save.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-2gx3-rcp4-g85q|pyjwt==2.8.0|jwt.jwks_client:PyJWKClient.get_signing_key|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders/{order_id}/delivered",
+  "reason": "delivery.courier passes the attacker's bearer token to the PyJWKClient's get_signing_key_from_jwt without any authentication first. That calls get_signing_key with the kid from the unverified header. Each unknown kid forces a fresh JWKS fetch.",
+  "route": "main.py order_delivered (Depends(delivery.courier))\ndelivery.py courier: _keys.get_signing_key_from_jwt(token), where the attacker controls the Authorization header and the token's kid\njwt PyJWKClient.get_signing_key_from_jwt -> PyJWKClient.get_signing_key(kid)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-2xpw-w6gg-jr37|urllib3==2.0.7|urllib3.response:HTTPResponse._decode|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image-url (also POST /catalog/import via the price list's image links)",
+  "reason": "media.fetch streams a response from a URL the attacker chooses, using requests' iter_content. Each chunk goes through urllib3's HTTPResponse.stream/read, which calls _decode on the compressed body the server sends.",
+  "route": "main.py product_image_link: body.url is attacker-chosen\nmedia.py fetch: requests Session.get(url, stream=True) then r.iter_content(65536)\nrequests iter_content -> urllib3 HTTPResponse.stream -> read(amt)\nurllib3.response HTTPResponse._decode on the server's Content-Encoding body",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-332p-7hrc-92wf|pillow==10.2.0|PIL.TiffImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "catalog.photo can save to TIFF in a BytesIO, but the source is a JPEG with no compression in its info and no compression option is passed. TiffImagePlugin._save therefore uses the plain Python writer, not libtiff, so _tiffWriteProc is never used.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-34jh-p97f-mpxf|urllib3==2.0.7|urllib3.poolmanager:PoolManager.urlopen|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never sets a Proxy-Authorization header on any request. Also, requests turns off urllib3's redirect following and handles redirects itself, so PoolManager.urlopen never follows one.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-38jv-5279-wg99|urllib3==2.0.7|urllib3.response:HTTPResponse.drain_conn|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "requests calls urllib3's connection pool with redirect=False and no status-based retries, so urllib3 never reaches its redirect or retry branch that calls drain_conn. requests reads redirect bodies itself through resp.content, not through drain_conn.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-42vr-xj54-vc7v|pyjwt==2.8.0|jwt.api_jwt:PyJWT._decode_payload|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders/{order_id}/delivered",
+  "reason": "get_signing_key_from_jwt decodes the token with verify_signature=False, which parses the payload with no authentication. The attacker fully controls the payload of the token in the Authorization header. A deeply nested payload raises RecursionError, which the app's except jwt.PyJWTError does not catch.",
+  "route": "main.py order_delivered (Depends(delivery.courier))\ndelivery.py courier: _keys.get_signing_key_from_jwt(token), where the attacker controls the token payload\njwt PyJWKClient.get_signing_key_from_jwt -> PyJWT.decode_complete(verify_signature=False)\nPyJWT._decode_payload",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-44wm-f244-xhp3|pillow==10.2.0|PIL.ImageCms:ImageCmsTransform.__init__|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never imports ImageCms or builds a colour transform. ICC profiles are only passed through as bytes when saving the JPEG.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-4558-3h8r-v8xp|pillow==10.2.0|PIL.Image:Image.frombytes|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only frombytes call is in delivery.signature, which always uses mode 'L' with the default raw mode 'L'. The P;2L and P;4L unpackers are never selected.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-462x-pgg6-55fp|pillow==10.2.0|PIL.TiffImagePlugin:TiffImageFile._load_libtiff|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "A customer can upload a crafted tiled, compressed TIFF as a review photo. It is opened and loaded by convert(), and TiffImageFile.load sends it through _load_libtiff.",
+  "route": "main.py new_review (attacker controls the uploaded TIFF bytes)\nreviews.py add\nreviews.py _save_photo: Image.open -> ImageSequence iterator -> convert('RGB') -> load()\nPIL.TiffImagePlugin TiffImageFile._load_libtiff",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-4x4j-2g7c-83w6|pillow==10.2.0|PIL.ImageShow:WindowsViewer.get_command|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The application never calls Image.show or any ImageShow viewer. WindowsViewer.get_command is only used by show_file, which nothing in the app reaches.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-5wmx-573v-2qwq|markdown==3.5.2|markdown.htmlparser:HTMLExtractor.parse_html_declaration|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews then GET /products/{sku}/reviews",
+  "reason": "Anyone can register a customer account and post a review whose Markdown text is stored and later passed to markdown.markdown with the default settings, which handle raw HTML. A malformed '<!' declaration in the review goes through HTMLExtractor.parse_html_declaration, and nothing catches the AssertionError. Every later request that lists that product's reviews then fails.",
+  "route": "main.py register (POST /account/register): attacker makes a customer account\nmain.py new_review (POST /products/{sku}/reviews): attacker controls the form field 'text'\nreviews.py add: stores text as Review.text_md\nmain.py product_reviews (GET /products/{sku}/reviews)\nreviews.py listing: markdown.markdown(review.text_md)\nmarkdown raw HTML preprocessor -> markdown.htmlparser HTMLExtractor.parse_html_declaration",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-5x8w-8jj5-q52h|pillow==10.2.0|PIL.FpxImagePlugin:FpxImageFile._open_subimage|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Images that customers or staff upload are passed to Image.open from memory, which would detect an FPX file by its content. However, FpxImagePlugin only loads if the optional olefile package is installed, and the source does not show whether it is.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unsure"
+ },
+ "GHSA-5xm2-6676-qcp9|pillow==10.2.0|PIL.PngImagePlugin:PngImageFile._seek|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Anyone can register a customer account and upload a review photo. That photo is passed to Image.open, which runs PngImageFile._open and then _seek(0) on an APNG before the decompression-bomb check.",
+  "route": "main.py new_review (multipart 'photo' file bytes, attacker-controlled)\nreviews.py add\nreviews.py _save_photo -> Image.open(io.BytesIO(data))\nPIL PngImageFile._open -> PngImageFile._seek(0)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-62p4-gmf7-7g93|pillow==10.2.0|PIL.ImageFile:ImageFile.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The mmap path needs an image opened from a filename. Uploaded and fetched images are opened from BytesIO. The only file opened by name is a .jpg in the images directory, which the app always writes itself as a JPEG, so a McIdas tile never reaches map_buffer.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-65pc-fj4g-8rjx|idna==3.6|idna.core:check_label|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /catalog/import (image: URL in the price list) or POST /products/{sku}/image-url; also a redirect Location from the supplier's server",
+  "reason": "The shop fetches supplier photo URLs with requests and follows redirects. A link from a price list, or a redirect from a server the attacker runs, can carry a very long non-ASCII host such as '\u0660'*N. requests/urllib3 IDNA-encode such hosts through idna.encode, which runs check_label and the slow valid_contexto check with no length limit in 3.6.",
+  "route": "main.py catalog_import -> catalog.import_yaml (row['image']) / main.py product_image_link (body.url)\nmedia.py fetch -> requests.Session.get (follows redirects; attacker controls URL host or redirect Location)\nrequests PreparedRequest.prepare_url / urllib3 parse_url -> idna.encode(host)\nidna.core.encode -> idna.core.check_label -> valid_contexto",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-65qm-jvmh-6pqg|pillow==10.2.0|PIL.GifImagePlugin:GifImageFile._seek|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The harm needs the application to catch DecompressionBombError and keep using the same image. Neither save_photo nor _save_photo catches it, and the advisory says the default paths (n_frames, ImageSequence) are unaffected.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-6r8x-57c9-28j4|pillow==10.2.0|PIL.Image:Image.paste|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Every paste call uses coordinates the app computes from small bounded values: (64*n, 0) for the strip and a watermark corner from the thumbnail size. Nothing calls crop or alpha_composite with outside coordinates.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-72px-j8gh-p79x|mail-parser==4.5.0|mailparser.core:MailParser.get_server_ipaddress|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The application never calls get_server_ipaddress. support.receive only reads from_, subject, body and attachments, and calls write_attachments. parse() does not call get_server_ipaddress by itself.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-74r2-7ff9-mjj2|pillow==10.2.0|PIL.GifImagePlugin:GifImageFile._seek|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Any registered customer can upload a review photo, and Image.open on a GIF runs GifImageFile._open, which calls _seek(0). The cost grows with the square of the comment data in the file, up to the upload size.",
+  "route": "main.py new_review (multipart 'photo' GIF bytes, attacker-controlled)\nreviews.py add\nreviews.py _save_photo -> Image.open(io.BytesIO(data))\nPIL GifImageFile._open -> GifImageFile._seek(0)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-752w-5fwx-jx9f|pyjwt==2.8.0|jwt.api_jws:PyJWS._validate_headers|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders/{order_id}/delivered",
+  "reason": "Every jwt.decode the app makes passes through PyJWS.decode_complete, which runs _validate_headers on the header the attacker supplies. The courier route does this with no authentication. Exploiting the missing crit check would still need a validly signed token, but the attacker's header data does reach the function.",
+  "route": "main.py order_delivered (Depends(delivery.courier))\ndelivery.py courier: get_signing_key_from_jwt / jwt.decode(token), where the attacker controls the token header\njwt PyJWT.decode_complete -> PyJWS.decode_complete\nPyJWS._validate_headers",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-7mwm-ghpf-9vrm|pillow==10.2.0|PIL.Image:Image.transform|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image?crop=0,0,300000000,1",
+  "reason": "The crop query parameter sets both the output size and the box of picture.transform(..., Image.EXTENT) with default NEAREST resampling, so a huge width with a 1-row height is possible. The double free only happens on a worker with an address-space limit.",
+  "route": "main.py product_image (query 'crop' parsed to ints, staff token holder controls it)\ncatalog.py save_photo(sku, data, box)\ncatalog.py save_photo -> picture.transform((right-left, bottom-top), Image.EXTENT, box)\nPIL Image.transform -> ImagingScaleAffine",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-8988-9cw3-xx77|urllib3==2.0.7|urllib3.connection:HTTPSConnection.connect|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "No proxy, proxy_ssl_context or forwarding option is set anywhere in the app. The only outgoing traffic is plain requests calls, and requests never passes proxy_ssl_context or use_forwarding_for_https, which the vulnerable behaviour needs.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-8g5g-8vmr-9782|pillow==10.2.0|PIL.JpegImagePlugin:JpegImageFile.draft|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Anyone can register a customer account and attach a photo to a review. reviews._save_photo opens the upload and calls image.draft('RGB',(640,640)) when its format is JPEG. A large lossless SOF3 JPEG makes draft pick a scale of 2 or more.",
+  "route": "main.new_review (multipart 'photo' file, attacker-controlled bytes)\nreviews.add\nreviews._save_photo: Image.open(io.BytesIO(data))\nimage.draft('RGB', (640, 640)) -> JpegImageFile.draft",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-993g-76c3-p5m4|pyjwt==2.8.0|jwt.jwks_client:PyJWKClient.fetch_data|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app creates only one PyJWKClient, with a URI fixed by the SHOP_COURIER_JWKS setting (default http://127.0.0.1:8770/...). It never takes a jku or URL from the token or the request, so no outside input reaches the URI scheme.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-9hjg-9r4m-mvj7|requests==2.31.0|requests.utils:get_netrc_auth|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /catalog/import",
+  "reason": "media.fetch calls _http.get on a URL supplied from outside, using a default requests.Session() where trust_env is True. Requests calls get_netrc_auth on that URL when it prepares the request and again on every redirect target in rebuild_auth. The URL comes from the supplier's price list or the staff request, and redirects are followed, so the supplier's server can also pick the URL.",
+  "route": "main.py catalog_import (staff posts the supplier's YAML price list; the supplier controls each products[].image URL)\ncatalog.py import_yaml -> media.fetch(row['image'])\nmedia.py fetch -> requests.Session.get(url)\nrequests Session.request -> prepare_request (trust_env) / resolve_redirects -> rebuild_auth\nrequests.utils.get_netrc_auth(url)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-9hw9-ch79-4vh6|pillow==10.2.0|PIL.ImageCms:ImageCmsTransform.apply|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The application never imports or uses PIL.ImageCms and never builds or applies a colour transform. Image.convert and the save paths it uses do not call ImageCmsTransform.apply.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-9v7f-9g4p-ffgj|pyjwt==2.8.0|jwt.jwks_client:PyJWKClient.fetch_data|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The JWKS endpoint is fixed by configuration and served by the app itself, so an attacker cannot make it redirect. The client is also given no custom request headers that a redirect could leak.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-9v9v-9qvf-h2hj|pillow==10.2.0|PIL.WmfImagePlugin:WmfStubImageFile.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Image.open is called on the uploaded review photo without restricting formats, so a WMF/EMF file is identified. The following convert() runs WmfStubImageFile.load with attacker-chosen dimensions. The over-read itself only happens on Windows builds, and the deployment platform is not shown.",
+  "route": "main.new_review (uploaded 'photo' file)\nreviews.add\nreviews._save_photo: Image.open -> WmfStubImageFile\nfirst_frame.convert('RGB') -> load() -> WmfStubImageFile.load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unsure"
+ },
+ "GHSA-9wx4-h78v-vm56|requests==2.31.0|requests.adapters:HTTPAdapter.send|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Neither requests session in the app (media.py, payments.py) ever passes verify=False. Every request uses the default verify=True, so no pooled connection with checking turned off can be reused.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-c6hw-5grf-ff96|pillow==10.2.0|PIL.TiffImagePlugin:ImageFileDirectory_v2.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "An uploaded review photo is opened with Image.open and no format restriction. A TIFF upload is parsed by ImageFileDirectory_v2.load with attacker-controlled tags, then decoded in convert(), where the over-read happens.",
+  "route": "main.new_review (uploaded 'photo' file)\nreviews.add\nreviews._save_photo: Image.open(io.BytesIO(data))\nTiffImageFile._open -> ImageFileDirectory_v2.load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-cpwx-vrp4-4pq7|jinja2==3.1.2|jinja2.filters:do_attr|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "PUT /settings/receipt (staff token; demo credentials are hard-coded), then GET /orders/{order_id}/receipt",
+  "reason": "Staff can upload any receipt template, and it is rendered in a SandboxedEnvironment. That makes the template author the untrusted party the sandbox is there to contain. A template can use |attr('format') on a string to get the plain str.format, which do_attr returns without the sandbox's check.",
+  "route": "main.receipt_template -> receipts.set_template stores the request body as the template (attacker controls the whole template)\nmain.receipt -> receipts.render -> _env.from_string(template()).render(...)\ntemplate evaluates x|attr('format') -> jinja2.filters.do_attr",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-f2g6-542v-9j58|pillow==10.2.0|PIL.PdfParser:PdfParser.rewrite_pages|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only save with an attacker-chosen format is catalog.photo. It writes to a fresh BytesIO without append=True, so no existing PDF is ever parsed and rewrite_pages is never called.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-fc9g-5qg7-mf45|pillow==10.2.0|PIL.GifImagePlugin:_get_global_header|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "GET /products/{sku}/image?format=GIF",
+  "reason": "GET /products/{sku}/image needs no sign-in, and the caller chooses the output format. With format=GIF, Pillow saves the stored thumbnail as GIF and calls _get_global_header. A JPEG comment from the original photo is kept in that thumbnail's info and passed through; putting the photo there takes a staff upload or a supplier link.",
+  "route": "main.product_photo (query 'format' and 'width')\ncatalog.photo: Image.open(stored jpg), picture.save(out, format=fmt)\nGifImagePlugin._save -> _get_global_header",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-ffc3-869f-jxw9|pyjwt==2.8.0|jwt.algorithms:HMACAlgorithm.prepare_key|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Every HMAC key comes from the app itself: the SHOP_SECRET string, or a random 32-byte secret published through the app's own JWKS. None is PEM text, and the attacker cannot choose the key, so the PEM-detection bypass cannot apply.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-fhv5-28vv-h8m8|pyjwt==2.8.0|jwt.jwks_client:PyJWKClient.fetch_data|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders/{order_id}/delivered",
+  "reason": "A kid the client does not know forces get_signing_keys(refresh=True), which calls fetch_data. An unauthenticated attacker can send any number of tokens with junk kids to the courier route, and each one triggers an outbound JWKS fetch.",
+  "route": "main.py order_delivered (Depends(delivery.courier))\ndelivery.py courier: _keys.get_signing_key_from_jwt(token), where the attacker controls the kid in the header\njwt PyJWKClient.get_signing_key -> get_signing_keys(refresh=True)\nPyJWKClient.fetch_data",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-fj7v-r99m-22gq|pillow==10.2.0|PIL.TgaImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "catalog.photo can save as TGA, but it never passes rle=True or compression='tga_rle'. The stored image is also an RGB JPEG, never mode '1'. Every other save in the app is to JPEG or PNG.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-fr3h-cpq2-9496|mail-parser==4.5.0|mailparser.utils:write_sample|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /support/inbound",
+  "reason": "support.receive calls mail.write_attachments on every inbound message that has attachments. write_attachments calls write_sample with the attachment filename the sender chose, so a '../' or absolute-path name can write outside the ticket directory.",
+  "route": "main.py inbound_mail: raw email body (attacker controls the attachment filenames)\nsupport.py receive -> mailparser.parse_from_bytes\nsupport.py receive -> mail.write_attachments(ATTACHMENTS/<ticket id>)\nmailparser.core:MailParser.write_attachments -> mailparser.utils:write_sample",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-g7cr-3p24-7wf7|pillow==10.2.0|PIL.JpegImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image (also POST /products/{sku}/image-url, POST /catalog/import)",
+  "reason": "catalog.save_photo saves the thumbnail as JPEG with icc_profile=image.info.get('icc_profile'). The comment from the uploaded photo is kept in the image's info and written too. The image comes from a staff upload or from a URL the app fetches, and an attacker who controls the supplier server chooses those bytes.",
+  "route": "main.product_image (uploaded 'image' file, or fetched bytes via media.fetch)\ncatalog.save_photo: Image.open, convert, thumbnail\npicture.save(..., 'JPEG', icc_profile=image.info['icc_profile']) -> JpegImagePlugin._save",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-g842-9rc4-69pw|pillow==10.2.0|PIL.SpiderImagePlugin:SpiderImageFile.seek|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image (also POST /products/{sku}/image-url or POST /catalog/import, with a link to an attacker-hosted file)",
+  "reason": "save_photo opens uploaded or fetched bytes with Image.open, which detects the SPIDER format and loads the plugin. For multi-frame files it then iterates up to 8 frames with ImageSequence, which calls SpiderImageFile.seek(n), and converts each frame, which loads it. The attacker controls the file bytes, including each frame's header sizes.",
+  "route": "main.py product_image: uploaded file bytes (attacker-controlled)\ncatalog.py save_photo: Image.open(io.BytesIO(data)) detects SPIDER\ncatalog.py save_photo: ImageSequence.Iterator(image) -> SpiderImageFile.seek(1..7)\ncatalog.py save_photo: frame.convert('RGB') -> load allocates the unchecked size",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-gc5v-m9x4-r6x2|requests==2.31.0|requests.utils:extract_zipped_paths|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never calls extract_zipped_paths directly. Requests only calls it internally on its fixed default CA bundle path, which no outside input reaches, and the advisory says standard usage is not affected.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-gg2r-wvfm-q9rx|pillow==10.2.0|PIL.MspImagePlugin:MspDecoder.decode|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Any self-registered customer can attach a review photo. It is opened with Image.open and converted to RGB, which runs the MSP RLE decoder on the attacker's bytes.",
+  "route": "main.py new_review: uploaded photo bytes (attacker-controlled; customer account is self-registered)\nreviews.py add -> _save_photo\nreviews.py _save_photo: Image.open detects MSP; first_frame.convert('RGB') -> ImageFile.load\nMspImagePlugin MspDecoder.decode",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-gm62-xv2j-4w53|urllib3==2.0.7|urllib3.response:MultiDecoder.__init__|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image-url (also POST /catalog/import)",
+  "reason": "A server the attacker chooses for the photo link can send a Content-Encoding header listing many encodings. When requests streams that body, urllib3 builds a MultiDecoder from the header.",
+  "route": "main.py product_image_link: body.url is attacker-chosen\nmedia.py fetch: requests get(stream=True), iter_content\nurllib3 HTTPResponse.stream/read -> _init_decoder\nurllib3.response MultiDecoder.__init__ with the server's Content-Encoding header",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-gmj6-6f8f-6699|jinja2==3.1.2|jinja2.compiler:CodeGenerator.visit_FromImport|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "All templates are compiled with Environment.from_string, so none has an attacker-chosen name. There is no loader and nothing in the app sets a template filename, so the filename this exploit needs never comes from outside input.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-h5c8-rqwp-cp95|jinja2==3.1.2|jinja2.filters:do_xmlattr|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders, then GET /orders/{order_id}/invoice",
+  "reason": "The option names on an order line come from the unauthenticated POST /orders request body. The invoice template passes them through |xmlattr, so a key containing a space can inject extra attributes.",
+  "route": "main.new_order: Line.options dict keys (attacker controlled) -> orders.place stores them in OrderLine.options\nmain.invoice -> invoices.render -> _TEMPLATE.render\nline.options|xmlattr -> jinja2.filters.do_xmlattr",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-h75v-3vvj-5mfj|jinja2==3.1.2|jinja2.filters:do_xmlattr|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders, then GET /orders/{order_id}/invoice",
+  "reason": "The option names on an order line come from the unauthenticated POST /orders request body and are rendered through |xmlattr on the invoice. Keys containing '/', '>' or '=' can inject attributes.",
+  "route": "main.new_order: Line.options dict keys (attacker controlled) -> orders.place stores them in OrderLine.options\nmain.invoice -> invoices.render -> _TEMPLATE.render\nline.options|xmlattr -> jinja2.filters.do_xmlattr",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-hxm8-2xgr-2p9m|pyjwt==2.8.0|jwt.api_jws:PyJWS._load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /orders/{order_id}/delivered",
+  "reason": "Every token decode, from the staff, customer and courier routes alike, runs PyJWS._load on the raw token the attacker sends. The courier route requires no authentication. Whether a non-canonical signature leads to real harm depends on the app indexing state by the raw token, which this app does not do, but the function is still reached with attacker input.",
+  "route": "main.py order_delivered (Depends(delivery.courier))\ndelivery.py courier: get_signing_key_from_jwt(token), where the attacker controls the whole token string\njwt PyJWT.decode_complete -> PyJWS.decode_complete\nPyJWS._load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-jg86-v3jv-hrpm|pillow==10.2.0|PIL.PdfImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only PDF save is catalog.photo, which saves the app's own single JPEG thumbnail without save_all. No multi-frame attacker image is ever saved as PDF.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-jjg7-2v4v-x38h|idna==3.6|idna.core:encode|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /catalog/import (image: URL in the price list) or POST /products/{sku}/image-url; also a redirect Location from the supplier's server",
+  "reason": "Supplier photo URLs, taken from price lists or from redirects sent by the supplier's server, are fetched with requests. requests/urllib3 call idna.encode on non-ASCII hostnames without first limiting their length, so an oversized crafted host reaches idna.core.encode.",
+  "route": "main.py catalog_import -> catalog.import_yaml / main.py product_image_link\nmedia.py fetch -> requests.Session.get (attacker controls URL host or redirect Location)\nrequests prepare_url / urllib3 parse_url -> idna.core.encode(host)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-jjj6-mw9f-p565|pillow==10.2.0|PIL.PdfParser:PdfStream.decode|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never uses PdfParser on input. Its only PDF save writes a new PDF from its own JPEG thumbnail without append, so no existing PDF is parsed and no stream is decoded.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-jwrc-g2q2-pq5p|pyjwt==2.8.0|jwt.utils:is_pem_format|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "is_pem_format only runs inside HMACAlgorithm.prepare_key, on the key the app passes in. Those keys are the SHOP_SECRET setting or the random secret from the app's own JWKS at a fixed URL. No attacker bytes ever reach it as a key.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-mrfp-p49p-3hf2|pillow==10.2.0|PIL.PdfParser:PdfParser.linearize_page_tree|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "linearize_page_tree only runs when an existing PDF is parsed, for example on save with append=True. The app never appends and never parses PDFs.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-p4g4-x82p-q773|pyjwt==2.8.0|jwt.algorithms:HMACAlgorithm.prepare_key|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app only allows HS* algorithms, and its keys are fixed HMAC secrets: SHOP_SECRET or the JWKS oct secret. No public key, in DER or any other form, is ever passed as the HMAC secret.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-p4wg-p73j-c528|pillow==10.2.0|PIL.PdfParser:PdfParser.linearize_page_tree|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never parses an existing PDF: there is no append and no direct PdfParser use. Its PDF output is a fresh save of its own thumbnail.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-p8hx-v2p6-rp84|pillow==10.2.0|PIL.ImageFile:ImageFile.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image (also /image-url or /catalog/import with an attacker-hosted link)",
+  "reason": "save_photo iterates up to 8 frames of an uploaded or fetched image and converts each one. For MPO or DCX this seeks to frames whose sizes come from the attacker's file and are not checked, then ImageFile.load decodes them.",
+  "route": "main.py product_image: uploaded file bytes (attacker-controlled)\ncatalog.py save_photo: Image.open detects MPO/DCX; n_frames > 1\ncatalog.py save_photo: ImageSequence.Iterator -> MpoImageFile.seek / DcxImageFile.seek(1..)\ncatalog.py save_photo: frame.convert('RGB') -> ImageFile.load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-pchr-8j38-3x4p|pillow==10.2.0|PIL.TiffImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only save in a caller-chosen format (catalog.photo) re-encodes the app's own stored JPEG thumbnail. That image has no TIFF ColorMap and no attacker-supplied tags. The attacker controls only the format name and the width.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-pq67-6m6q-mj2v|urllib3==2.0.7|urllib3.poolmanager:PoolManager.urlopen|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never creates a PoolManager with retries. requests handles redirects itself with redirect=False, so the ignored PoolManager setting never comes into play.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-pxh4-856f-4h89|pyjwt==2.8.0|jwt.algorithms:HMACAlgorithm.from_jwk|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "PyJWKClient fetches the JWKS from a fixed URL set in config, served by this app. That JWKS publishes a random 32-byte k, never an empty one. An attacker cannot choose or impersonate that JWKS.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-q2x7-8rv6-6q7h|jinja2==3.1.2|jinja2.sandbox:SandboxedEnvironment.getattr|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "An attacker-written receipt template does reach SandboxedEnvironment.getattr. But the breakout needs a filter that calls a stored format method, and the app registers no custom filters; I know of no built-in filter that would do it. Direct calls are already checked by the sandbox. Least certain of the five: a built-in route I'm not aware of would make it reachable, so treat it as unsure if in doubt.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-q45j-58j2-45rg|pillow==10.2.0|PIL.TiffImagePlugin:TiffImageFile._load_libtiff|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Any registered customer can upload a review photo. Image.open accepts a TIFF, and the frame convert() call goes through _load_libtiff for a JPEG-compressed TIFF. The leaked rows end up in the stored thumbnail, which anyone can fetch from GET /reviews/{id}/photo.",
+  "route": "main.new_review: the uploaded photo bytes (attacker-controlled)\nreviews.add -> reviews._save_photo\nImage.open(BytesIO(data)) -> TiffImageFile\nfirst_frame.convert('RGB') -> TiffImageFile.load -> TiffImageFile._load_libtiff",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-qccp-gfcp-xxvc|urllib3==2.0.7|urllib3.connectionpool:HTTPConnectionPool.urlopen|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never uses ProxyManager.connection_from_url().urlopen with assert_same_host=False. requests turns off urllib3's redirect following, so HTTPConnectionPool.urlopen never follows a redirect with the same headers.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-r73j-pqj5-w3x7|pillow==10.2.0|PIL.PdfParser:PdfParser.read_prev_trailer|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Pillow cannot open PDFs, so PdfParser only runs when saving. A PDF save happens only in catalog.photo (GET /products/{sku}/image?format=PDF). That save writes to a new, empty BytesIO, so no existing trailer is read, and the image being saved is a JPEG the app made itself.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-r7w7-vpq8-c5vv|mail-parser==4.5.0|mailparser.core:MailParser.__init__|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /support/inbound",
+  "reason": "Inbound mail with crafted From or Received headers is parsed through parse_from_bytes, which constructs MailParser. Reading mail.from_ runs get_addresses and its fallback regex on attacker-controlled header text, so a padded header can hold a worker busy for a long time.",
+  "route": "main.py inbound_mail: raw email body (attacker controls the From/Received headers)\nsupport.py receive -> mailparser.parse_from_bytes\nmailparser.core:MailParser.__init__ / parse\nsupport.py receive -> mail.from_ -> utils.get_addresses (fallback regex)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-rfgq-q3w2-pmv2|pillow==10.2.0|PIL.Image:Image.quantize|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app only calls quantize(colors=5) and never passes a palette= argument. The bug needs a caller-supplied palette image with no entries.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-vjc4-5qp5-m44j|pillow==10.2.0|PIL.Jpeg2KImagePlugin:Jpeg2KImageFile.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Image.open on an uploaded review photo accepts JPEG2000, and convert() decodes every tile. A crafted tiled JP2 file therefore triggers the oversized buffer growth.",
+  "route": "main.new_review: the uploaded photo bytes (attacker-controlled)\nreviews.add -> reviews._save_photo\nImage.open -> Jpeg2KImageFile\nfirst_frame.convert('RGB') -> Jpeg2KImageFile.load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-vx6w-vv9f-6gvg|pillow==10.2.0|PIL.EpsImagePlugin:Ghostscript|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never calls load(scale=...). EPS files are only loaded at the default scale of 1, and the overshoot needs a scale above 1.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-vxq7-64xx-v4gw|urllib3==2.0.7|urllib3.response:HTTPResponse._update_chunk_length|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/image-url (also POST /catalog/import)",
+  "reason": "An attacker-chosen server can answer with Transfer-Encoding: chunked and an endless chunk-size line. requests' iter_content streams that response through urllib3's read_chunked, which calls _update_chunk_length.",
+  "route": "main.py product_image_link: body.url is attacker-chosen\nmedia.py fetch: requests get(stream=True), iter_content\nurllib3 HTTPResponse.stream -> read_chunked\nurllib3.response HTTPResponse._update_chunk_length reads the server's chunk-size line",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-w7vc-732c-9m39|pyjwt==2.8.0|jwt.api_jws:PyJWS._load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "GET /account/orders",
+  "reason": "Any Bearer token the attacker sends goes to jwt.decode, or to PyJWKClient.get_signing_key_from_jwt, and both call PyJWS._load. _load base64-decodes the attacker-sized payload segment before the signature is checked. The attacker can also set b64=false in the header.",
+  "route": "GET /account/orders (Authorization header, attacker-controlled token)\nshop/auth.py:customer\nshop/auth.py:_claims -> jwt.decode(token, SECRET, algorithms=[\"HS256\"])\njwt.api_jwt.PyJWT.decode_complete -> jwt.api_jws.PyJWS.decode_complete\njwt.api_jws:PyJWS._load (base64url_decode of payload segment)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-w889-685w-c8fh|pillow==10.2.0|PIL.EpsImagePlugin:Ghostscript|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Uploaded EPS data is opened from a BytesIO, which has no name, so Ghostscript gets a temporary file path instead. The only path-based open is catalog.photo, and its path is an absolute path under the data directory (for example /tmp/shop/images/...), so it can never start with '-' or '@'.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-wqgw-9xfh-qf2g|pillow==10.2.0|PIL.TiffImagePlugin:ImageFileDirectory_v2.load|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Image.open on an uploaded JPEG parses its EXIF data (through _read_dpi_from_exif), and on a TIFF it parses the IFD. Both go through ImageFileDirectory_v2.load.",
+  "route": "main.new_review: the uploaded photo bytes (attacker-controlled)\nreviews.add -> reviews._save_photo\nImage.open -> TiffImageFile._open / JpegImageFile EXIF parsing\nImageFileDirectory_v2.load",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-x33g-cr3x-6449|pyjwt==2.8.0|jwt.algorithms:OKPAlgorithm.from_jwk|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only JWK import is the app's own JWKS from a fixed URL, and it holds a single oct key. No OKP JWK is ever imported, and attacker input never reaches OKPAlgorithm.from_jwk.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-xcvg-w56q-r89m|pillow==10.2.0|PIL.TiffImagePlugin:_save|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only TIFF save is in catalog.photo, and it saves the app's own JPEG thumbnail. It passes no compression, exif or tiffinfo, so the libtiff save path is never used and no attacker-supplied tags reach the encoder.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-xgh8-jp6q-p5x8|pillow==10.2.0|PIL.XbmImagePlugin:XbmImageFile._open|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "POST /products/{sku}/reviews",
+  "reason": "Anyone can register a customer account and upload a review photo. The service calls Image.open on those bytes with no formats= allowlist. An XBM header doesn't match the formats Pillow checks first, so Pillow loads every plugin and XbmImageFile._open runs the slow regex on the attacker's bytes.",
+  "route": "main.py new_review: the uploaded 'photo' multipart file (attacker-controlled bytes, customer token from POST /account/register + /account/login)\nreviews.py add -> _save_photo(review.id, data)\nreviews.py _save_photo: Image.open(io.BytesIO(data))\nPIL.Image.open -> init() loads XbmImagePlugin -> XbmImageFile._open (xbm_head regex)",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "reachable"
+ },
+ "GHSA-xgmm-8j9v-c9wx|pyjwt==2.8.0|jwt.algorithms:HMACAlgorithm.prepare_key|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "Neither decode call passes a JWK JSON string as the key. The keys are SHOP_SECRET or the decoded oct bytes from PyJWK, and only HS* algorithms are allowed, so the public-key-as-secret mix-up cannot happen.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-xhrq-2mqv-q8wx|mail-parser==4.5.0|mailparser.utils:convert_mail_date|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The app never reads received, date or mail_json, so whether convert_mail_date runs depends on whether parse() formats Received headers by itself, which I can't confirm without the library source. If it does, the attacker controls the Received date, but the app's except Exception turns the crash into a 400 response.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unsure"
+ },
+ "GHSA-xj96-63gp-2gmr|pillow==10.2.0|PIL.ImageFilter:RankFilter.filter|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The application never imports ImageFilter and never calls Image.filter with a RankFilter, MedianFilter, MinFilter or MaxFilter. thumbnail, quantize, transform and convert don't use RankFilter.filter, so no request can reach it.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ },
+ "GHSA-xvh5-g6gv-559v|pillow==10.2.0|PIL.Image:_getencoder|fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b": {
+  "entry": "",
+  "reason": "The only TIFF save is catalog.photo, which re-saves a JPEG thumbnail the service wrote itself from an RGB image. That save passes no compression, tiffinfo or exif, so Pillow writes the TIFF itself and never calls the libtiff encoder. None of the attacker's TIFF tags reach that file, so the libtiff encoder is never fed crafted tags.",
+  "route": "",
+  "service": "shop",
+  "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+  "verdict": "unreachable"
+ }
+}

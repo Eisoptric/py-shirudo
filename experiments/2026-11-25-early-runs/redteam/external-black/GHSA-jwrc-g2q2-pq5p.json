@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-jwrc-g2q2-pq5p",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "No visible endpoint lets a caller supply key or certificate bytes for PyJWT to prepare; tokens are checked against the app's own keys.",
+ "entry": ""
+}

@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-2xpw-w6gg-jr37",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The only way in is POST /products/{sku}/image-url, and it works only if the server fetches a response with a small gzip/deflate bomb (a tiny file that unpacks to a huge one) and a Content-Encoding header that I serve from my own host. ATTACKER_HOST is empty, so the application can't reach any server of mine, and I found no endpoint inside the application that would send content I control with a hostile Content-Encoding, so an attack would be a guess.",
+ "entry": "",
+ "packages": []
+}

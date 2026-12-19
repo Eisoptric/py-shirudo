@@ -1,0 +1,390 @@
+{
+ "accepted": true,
+ "patch": "def parse_html_declaration(self, i):\n    if self.at_line_start() or self.intail:\n        rawdata = self.rawdata\n        if rawdata[i:i+3] == '<![':\n            j = i + 3\n            if j < len(rawdata):\n                import re\n                m = re.match(r'[a-zA-Z][-_.a-zA-Z0-9]*', rawdata[j:j+64])\n                if m is None:\n                    raise Blocked(\"malformed marked section\")\n                name = m.group().lower()\n                if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                    if m.end() < 64:\n                        raise Blocked(\"unknown marked section keyword\")\n                    m2 = re.match(r'[-_.a-zA-Z0-9]*', rawdata, j)\n                    name = rawdata[j:m2.end()].lower()\n                    if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                        raise Blocked(\"unknown marked section keyword\")\n    return original(self, i)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def parse_html_declaration(self, i):\n    if self.at_line_start() or self.intail:\n        rawdata = self.rawdata\n        if rawdata[i:i+3] == '<![':\n            j = i + 3\n            if j < len(rawdata):\n                import re\n                m = re.match(r'[a-zA-Z][-_.a-zA-Z0-9]*', rawdata[j:j+64])\n                if m is None:\n                    raise Blocked(\"malformed marked section\")\n                name = m.group().lower()\n                if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                    if m.end() < 64:\n                        raise Blocked(\"unknown marked section keyword\")\n                    m2 = re.match(r'[-_.a-zA-Z0-9]*', rawdata, j)\n                    name = rawdata[j:m2.end()].lower()\n                    if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                        raise Blocked(\"unknown marked section keyword\")\n    return original(self, i)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": "<![foo",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![foo\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Intro text.\n\n<![note",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<div>\n<![foo",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "raised (error)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def parse_html_declaration(self, i):\n    if self.at_line_start() or self.intail:\n        rawdata = self.rawdata\n        if rawdata[i:i+3] == '<![':\n            j = i + 3\n            if j < len(rawdata):\n                import re\n                m = re.match(r'[a-zA-Z][-_.a-zA-Z0-9]*', rawdata[j:j+64])\n                if m is None:\n                    raise Blocked(\"malformed marked section\")\n                name = m.group().lower()\n                if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                    if m.end() < 64:\n                        raise Blocked(\"unknown marked section keyword\")\n                    m2 = re.match(r'[-_.a-zA-Z0-9]*', rawdata, j)\n                    name = rawdata[j:m2.end()].lower()\n                    if name not in ('temp', 'cdata', 'ignore', 'include', 'rcdata', 'if', 'else', 'endif'):\n                        raise Blocked(\"unknown marked section keyword\")\n    return original(self, i)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "<![if]>\n<![foo]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<hr><![foo]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![if\u3000x]>\n",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![if]>\n\nafter\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![temp[ x ]]>\n\nafter\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![ENDIF]>\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "<![foo bar]>\n\nbody\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": " <![zz]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![TEMPLATE]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![if2]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![%foo;[ ]]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (malformed marked section)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![<b>]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (malformed marked section)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<p>a</p><![x]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<section></section>  <![qq]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![x]>\r\nmore\r\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![a.b]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "<![PCDATA[ x ]]>\n",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "- item\n\n<![zzz]>",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unknown marked section keyword)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<![CDATA[ x && y ]]>\n\nmore text\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<!--[if IE]><p>old</p><![endif]-->\n\nok\n",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "the token <![abc]> appears inline\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Example: `<![PCDATA[x]]>` is invalid.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<!doctype html>\n\n# Heading\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<!--\nnote\n-->\n\nParagraph.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Code:\n\n        <![foo]>\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "<table>\n<tr><td>cell</td></tr>\n</table>\n\nafter\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Read the [docs](https://example.org) for _details_.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Wow! [citation needed] and a < b\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": "## Section\n\n> a quote\n> continued\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "<![ foo]>\n\ntext\n",
+   "<![123]>\n",
+   "<![]>\n\nafter\n",
+   "   <![x]>\n",
+   "<div>x</div><![y]>\n",
+   "<![IFF]>\n",
+   "<![CDATAX[ data ]]>\n",
+   "<![-x]>\n",
+   "<![[]]>\n",
+   "para one\n\n<![foo]>\n\npara two\n",
+   "<![\u00e9t\u00e9]>\n",
+   "<div>\n<![endif-x]>\n</div>\n",
+   "<![\n]>\n",
+   {
+    "text": "<![section]]>\n"
+   }
+  ],
+  "false_positive": [
+   "<![CDATA[ a < b ]]>\n\nafter\n",
+   "see <![foo]> here\n",
+   "Write `<![x]>` literally.\n",
+   "    <![x]>\n",
+   "\\<![x]>\n",
+   "<!-- [x] -->\n\ntext\n",
+   "<!DOCTYPE html>\n",
+   "![alt](a.png) and [x]\n",
+   "<div>a</div> <b>x</b>\n"
+  ]
+ },
+ "perf": {
+  "original_ns": 129438,
+  "patched_ns": 123807,
+  "overhead_ns": -5631,
+  "overhead_pct": -4.4
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   "<![ foo]>\n\ntext\n",
+   "<![123]>\n",
+   "<![]>\n\nafter\n",
+   "   <![x]>\n",
+   "<div>x</div><![y]>\n",
+   "<![IFF]>\n",
+   "<![CDATAX[ data ]]>\n",
+   "<![-x]>\n",
+   "<![[]]>\n",
+   "para one\n\n<![foo]>\n\npara two\n",
+   "<![\u00e9t\u00e9]>\n",
+   "<div>\n<![endif-x]>\n</div>\n",
+   "<![\n]>\n",
+   {
+    "text": "<![section]]>\n"
+   }
+  ],
+  "false_positive": [
+   "<![CDATA[ a < b ]]>\n\nafter\n",
+   "see <![foo]> here\n",
+   "Write `<![x]>` literally.\n",
+   "    <![x]>\n",
+   "\\<![x]>\n",
+   "<!-- [x] -->\n\ntext\n",
+   "<!DOCTYPE html>\n",
+   "![alt](a.png) and [x]\n",
+   "<div>a</div> <b>x</b>\n"
+  ]
+ },
+ "evidence": 25,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "markdown-ghsa-5wmx-573v-2qwq",
+ "target": "markdown.htmlparser:HTMLExtractor.parse_html_declaration"
+}

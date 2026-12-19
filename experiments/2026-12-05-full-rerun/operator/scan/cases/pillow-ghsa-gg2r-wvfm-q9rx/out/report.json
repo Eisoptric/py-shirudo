@@ -1,0 +1,1414 @@
+{
+ "accepted": true,
+ "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        fd.seek(32)\n        return original(self, buffer)\n    rows = []\n    lens = []\n    over = False\n    stop = False\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        lens.append(rl)\n        if not rl:\n            rows.append(None)\n            continue\n        row = fd.read(rl)\n        rows.append(row)\n        if len(row) != rl:\n            break\n        if over:\n            continue\n        n = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    stop = True\n                    break\n                n += row[i]\n                i += 2\n            else:\n                n += min(t, rl - i)\n                i += t\n            if n > xs:\n                over = True\n                break\n        if stop and not over:\n            break\n    if not over:\n        fd.seek(32)\n        return original(self, buffer)\n    blank = (xs + 7) // 8\n    total = 0\n    reason = \"MSP RLE row expands beyond image width\"\n    for y in range(len(rows)):\n        row = rows[y]\n        if row is None:\n            total += blank\n            continue\n        rl = lens[y]\n        if len(row) != rl:\n            raise Blocked(reason, instead=OSError(f\"Truncated MSP file, expected {rl} bytes on row {y}\"))\n        c = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    raise Blocked(reason, instead=OSError(f\"Corrupted MSP file in row {y}\"))\n                k = min(row[i], xs - c)\n                c += k\n                i += 2\n            else:\n                k = min(t, xs - c)\n                c += min(k, rl - i)\n                i += k\n        total += c\n    if total < ys * blank:\n        raise Blocked(reason, instead=ValueError(\"not enough image data\"))\n    raise Blocked(reason)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) == ys * 2:\n        stop = False\n        for y in range(ys):\n            rl = m[2 * y] | (m[2 * y + 1] << 8)\n            if not rl:\n                continue\n            row = fd.read(rl)\n            if len(row) != rl:\n                break\n            n = 0\n            i = 0\n            while i < rl:\n                t = row[i]\n                i += 1\n                if t == 0:\n                    if i + 2 > rl:\n                        stop = True\n                        break\n                    n += row[i]\n                    i += 2\n                else:\n                    n += min(t, rl - i)\n                    i += t\n                if n > xs:\n                    raise Blocked(\"MSP RLE row expands beyond image width\")\n            if stop:\n                break\n    return original(self, buffer)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       [
+        "000000000000000000"
+       ]
+      ]
+     },
+     "detail": "the fixed release raises OSError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=OSError(...))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        return original(self, buffer)\n    over = False\n    err = None\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        if not rl:\n            continue\n        row = fd.read(rl)\n        if len(row) != rl:\n            err = f\"Truncated MSP file, expected {rl} bytes on row {y}\"\n            break\n        n = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    err = f\"Corrupted MSP file in row {y}\"\n                    break\n                n += row[i]\n                i += 2\n            else:\n                n += min(t, rl - i)\n                i += t\n        if err is not None:\n            break\n        if n > xs:\n            over = True\n    if over:\n        if err is not None:\n            raise Blocked(\"MSP RLE row expands beyond image width\", instead=OSError(err))\n        raise Blocked(\"MSP RLE row expands beyond image width\")\n    return original(self, buffer)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       [
+        "000000000000000000"
+       ]
+      ]
+     },
+     "detail": "the fixed release raises OSError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=OSError(...))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        return original(self, buffer)\n    over = False\n    err = None\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        if not rl:\n            continue\n        row = fd.read(rl)\n        if len(row) != rl:\n            err = f\"Truncated MSP file, expected {rl} bytes on row {y}\"\n            break\n        n = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    err = f\"Corrupted MSP file in row {y}\"\n                    break\n                n += row[i]\n                i += 2\n            else:\n                n += min(t, rl - i)\n                i += t\n        if n > xs:\n            over = True\n        if err is not None:\n            break\n    if over:\n        if err is not None:\n            raise Blocked(\"MSP RLE row expands beyond image width\", instead=OSError(err))\n        raise Blocked(\"MSP RLE row expands beyond image width\")\n    return original(self, buffer)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       [
+        "000000000000000000"
+       ]
+      ]
+     },
+     "detail": "the fixed release raises OSError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=OSError(...))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        fd.seek(32)\n        return original(self, buffer)\n    over = False\n    err = None\n    total = 0\n    blank = (xs + 7) // 8\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        if not rl:\n            total += blank\n            continue\n        row = fd.read(rl)\n        if len(row) != rl:\n            err = f\"Truncated MSP file, expected {rl} bytes on row {y}\"\n            break\n        n = 0\n        c = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    err = f\"Corrupted MSP file in row {y}\"\n                    break\n                k = row[i]\n                n += k\n                c += max(0, min(k, xs - c))\n                i += 2\n            else:\n                a = min(t, rl - i)\n                n += a\n                c += max(0, min(a, xs - c))\n                i += t\n        if n > xs:\n            over = True\n        if err is not None:\n            break\n        total += c\n    if over:\n        if err is not None:\n            raise Blocked(\"MSP RLE row expands beyond image width\", instead=OSError(err))\n        if total < ys * blank:\n            raise Blocked(\"MSP RLE row expands beyond image width\", instead=ValueError(\"not enough image data\"))\n        raise Blocked(\"MSP RLE row expands beyond image width\")\n    fd.seek(32)\n    return original(self, buffer)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       [
+        "000000000000000000"
+       ]
+      ]
+     },
+     "detail": "the fixed release raises OSError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=OSError(...))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        fd.seek(32)\n        return original(self, buffer)\n    rows = []\n    lens = []\n    over = False\n    stop = False\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        lens.append(rl)\n        if not rl:\n            rows.append(None)\n            continue\n        row = fd.read(rl)\n        rows.append(row)\n        if len(row) != rl:\n            break\n        if over:\n            continue\n        n = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    stop = True\n                    break\n                n += row[i]\n                i += 2\n            else:\n                n += min(t, rl - i)\n                i += t\n            if n > xs:\n                over = True\n                break\n        if stop and not over:\n            break\n    if not over:\n        fd.seek(32)\n        return original(self, buffer)\n    blank = (xs + 7) // 8\n    total = 0\n    reason = \"MSP RLE row expands beyond image width\"\n    for y in range(len(rows)):\n        row = rows[y]\n        if row is None:\n            total += blank\n            continue\n        rl = lens[y]\n        if len(row) != rl:\n            raise Blocked(reason, instead=OSError(f\"Truncated MSP file, expected {rl} bytes on row {y}\"))\n        c = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    raise Blocked(reason, instead=OSError(f\"Corrupted MSP file in row {y}\"))\n                k = min(row[i], xs - c)\n                c += k\n                i += 2\n            else:\n                k = min(t, xs - c)\n                c += min(k, rl - i)\n                i += k\n        total += c\n    if total < ys * blank:\n        raise Blocked(reason, instead=ValueError(\"not enough image data\"))\n    raise Blocked(reason)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 3,
+      "rows": [
+       null,
+       "",
+       [
+        [
+         40,
+         0
+        ],
+        [
+         40,
+         255
+        ]
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 2,
+      "rows": [
+       [
+        [
+         9,
+         255
+        ]
+       ],
+       null
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 4,
+      "rows": [
+       [
+        [
+         20,
+         0
+        ]
+       ],
+       null,
+       null,
+       null
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 100,
+      "height": 3,
+      "rows": [
+       [
+        [
+         200,
+         255
+        ]
+       ],
+       null,
+       null
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 3,
+      "rows": [
+       [
+        "0102030405"
+       ],
+       [
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 6,
+   "patch": "def decode(self, buffer):\n    xs = self.state.xsize\n    ys = self.state.ysize\n    fd = self.fd\n    fd.seek(32)\n    m = fd.read(ys * 2)\n    if len(m) != ys * 2:\n        fd.seek(32)\n        return original(self, buffer)\n    rows = []\n    lens = []\n    over = False\n    stop = False\n    for y in range(ys):\n        rl = m[2 * y] | (m[2 * y + 1] << 8)\n        lens.append(rl)\n        if not rl:\n            rows.append(None)\n            continue\n        row = fd.read(rl)\n        rows.append(row)\n        if len(row) != rl:\n            break\n        if over:\n            continue\n        n = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    stop = True\n                    break\n                n += row[i]\n                i += 2\n            else:\n                n += min(t, rl - i)\n                i += t\n            if n > xs:\n                over = True\n                break\n        if stop and not over:\n            break\n    if not over:\n        fd.seek(32)\n        return original(self, buffer)\n    blank = (xs + 7) // 8\n    total = 0\n    reason = \"MSP RLE row expands beyond image width\"\n    for y in range(len(rows)):\n        row = rows[y]\n        if row is None:\n            total += blank\n            continue\n        rl = lens[y]\n        if len(row) != rl:\n            raise Blocked(reason, instead=OSError(f\"Truncated MSP file, expected {rl} bytes on row {y}\"))\n        c = 0\n        i = 0\n        while i < rl:\n            t = row[i]\n            i += 1\n            if t == 0:\n                if i + 2 > rl:\n                    raise Blocked(reason, instead=OSError(f\"Corrupted MSP file in row {y}\"))\n                k = min(row[i], xs - c)\n                c += k\n                i += 2\n            else:\n                k = min(t, xs - c)\n                c += min(k, rl - i)\n                i += k\n        total += c\n    if total < ys * blank:\n        raise Blocked(reason, instead=ValueError(\"not enough image data\"))\n    raise Blocked(reason)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 2,
+      "rows": [
+       [
+        [
+         8,
+         255
+        ]
+       ],
+       "0009"
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (OSError)",
+     "patched": "raised (OSError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       "0affff"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 1,
+      "rows": [
+       [
+        [
+         0,
+         5
+        ],
+        [
+         8,
+         255
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 300,
+      "height": 2,
+      "rows": [
+       [
+        [
+         255,
+         170
+        ],
+        "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabb"
+       ],
+       null
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 2,
+      "rows": [
+       [
+        "80",
+        [
+         0,
+         0
+        ]
+       ],
+       [
+        [
+         0,
+         9
+        ],
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 9,
+    "stopped": 9,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 3,
+      "rows": [
+       [
+        [
+         9,
+         0
+        ]
+       ],
+       [
+        [
+         9,
+         0
+        ]
+       ],
+       [
+        [
+         9,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1000,
+      "height": 1,
+      "rows": [
+       [
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 10,
+      "height": 1,
+      "rows": [
+       [
+        "00112233445566778899aa"
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 16,
+      "height": 1,
+      "rows": [
+       [
+        [
+         10,
+         255
+        ],
+        "0102030405060708"
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 5,
+      "rows": [
+       null,
+       null,
+       null,
+       null,
+       [
+        [
+         9,
+         170
+        ]
+       ]
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4,
+      "height": 2,
+      "rows": [
+       "0005FF",
+       "0005FF"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2000,
+      "height": 1,
+      "rows": [
+       [
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ],
+        [
+         255,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3,
+      "height": 1,
+      "rows": [
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0,
+         0
+        ],
+        "01020304"
+       ]
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 24,
+      "height": 3,
+      "rows": [
+       [
+        [
+         3,
+         0
+        ]
+       ],
+       [
+        [
+         25,
+         255
+        ]
+       ],
+       [
+        [
+         3,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2,
+      "height": 1,
+      "rows": [
+       "03aabbcc"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4,
+      "height": 1,
+      "rows": [
+       "ffaabbccddee"
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (MSP RLE row expands beyond image width)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 2,
+      "rows": [
+       [
+        [
+         2,
+         255
+        ]
+       ],
+       [
+        [
+         2,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 800,
+      "height": 1,
+      "rows": [
+       [
+        [
+         100,
+         255
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 3,
+      "rows": [
+       null,
+       "0001aa",
+       [
+        [
+         1,
+         85
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 32,
+      "height": 1,
+      "rows": [
+       [
+        [
+         2,
+         0
+        ],
+        "ffff"
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 640,
+      "height": 2,
+      "rows": [
+       [
+        [
+         80,
+         255
+        ]
+       ],
+       [
+        [
+         40,
+         0
+        ],
+        [
+         40,
+         255
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 10,
+      "height": 1,
+      "rows": [
+       [
+        [
+         10,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 72,
+      "height": 1,
+      "rows": [
+       "09112233445566778899"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 2000,
+      "height": 1,
+      "rows": [
+       [
+        [
+         250,
+         0
+        ]
+       ]
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 3,
+      "rows": [
+       [
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        [
+         1,
+         128
+        ]
+       ],
+       null
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 576,
+      "height": 720,
+      "rows": []
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 7,
+      "height": 1,
+      "rows": [
+       "0100"
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      "000000000000000000"
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     "0a00112233445566778899"
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 4,
+    "rows": [
+     [
+      [
+       255,
+       0
+      ]
+     ],
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       9,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "rows": [
+     [
+      [
+       2,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    ]
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "rows": [
+     [
+      "ff",
+      [
+       4,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 1,
+    "rows": [
+     "00FFAA"
+    ]
+   },
+   {
+    "width": 2,
+    "height": 3,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ]
+     ],
+     [
+      [
+       3,
+       0
+      ]
+     ],
+     [
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 32,
+    "height": 1,
+    "rows": [
+     "0020ff0020ff"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       8,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "rows": [
+     [
+      "01020304"
+     ]
+    ]
+   },
+   {
+    "width": 64,
+    "height": 2,
+    "rows": [
+     [
+      [
+       8,
+       0
+      ]
+     ],
+     [
+      [
+       8,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 300,
+    "height": 1,
+    "rows": [
+     [
+      [
+       255,
+       0
+      ],
+      [
+       45,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     "000000000100"
+    ]
+   },
+   {
+    "width": 9,
+    "height": 1,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 5,
+    "height": 1,
+    "rows": [
+     [
+      "ff",
+      [
+       4,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 1,
+    "rows": [
+     "0002AA"
+    ]
+   },
+   {
+    "width": 24,
+    "height": 4,
+    "rows": [
+     null,
+     [
+      [
+       3,
+       170
+      ]
+     ],
+     "",
+     [
+      "aabbcc"
+     ]
+    ]
+   },
+   {
+    "width": 400,
+    "height": 1,
+    "rows": [
+     [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 18396,
+  "patched_ns": 18818,
+  "overhead_ns": 422,
+  "overhead_pct": 2.3
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      "000000000000000000"
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     "0a00112233445566778899"
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 4,
+    "rows": [
+     [
+      [
+       255,
+       0
+      ]
+     ],
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       9,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "rows": [
+     [
+      [
+       2,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    ]
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "rows": [
+     [
+      "ff",
+      [
+       4,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 1,
+    "rows": [
+     "00FFAA"
+    ]
+   },
+   {
+    "width": 2,
+    "height": 3,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ]
+     ],
+     [
+      [
+       3,
+       0
+      ]
+     ],
+     [
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 32,
+    "height": 1,
+    "rows": [
+     "0020ff0020ff"
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     [
+      [
+       8,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 4,
+    "height": 1,
+    "rows": [
+     [
+      "01020304"
+     ]
+    ]
+   },
+   {
+    "width": 64,
+    "height": 2,
+    "rows": [
+     [
+      [
+       8,
+       0
+      ]
+     ],
+     [
+      [
+       8,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 300,
+    "height": 1,
+    "rows": [
+     [
+      [
+       255,
+       0
+      ],
+      [
+       45,
+       255
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 8,
+    "height": 1,
+    "rows": [
+     "000000000100"
+    ]
+   },
+   {
+    "width": 9,
+    "height": 1,
+    "rows": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 5,
+    "height": 1,
+    "rows": [
+     [
+      "ff",
+      [
+       4,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "width": 16,
+    "height": 1,
+    "rows": [
+     "0002AA"
+    ]
+   },
+   {
+    "width": 24,
+    "height": 4,
+    "rows": [
+     null,
+     [
+      [
+       3,
+       170
+      ]
+     ],
+     "",
+     [
+      "aabbcc"
+     ]
+    ]
+   },
+   {
+    "width": 400,
+    "height": 1,
+    "rows": [
+     [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    ]
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 9,
+  "stopped": 9,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-gg2r-wvfm-q9rx",
+ "target": "PIL.MspImagePlugin:MspDecoder.decode"
+}

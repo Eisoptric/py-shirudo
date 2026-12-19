@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-fc9g-5qg7-mf45",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "GIF output only comes from re-encoding the shop's own stored thumbnail, and any comment carried into it from a JPEG upload is capped near 64 KB by the COM segment size, which is too small to cost meaningful CPU.",
+ "entry": "",
+ "packages": []
+}

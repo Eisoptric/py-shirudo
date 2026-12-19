@@ -1,0 +1,388 @@
+{
+ "accepted": true,
+ "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise Blocked(\"out-of-range mail date\", instead=ValueError(\"Cannot convert date: %r\" % (date,)))\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise Blocked(\"out-of-range mail date\", instead=ValueError(\"Cannot convert date: %r\" % (date,)))\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "1 Jan x 00:00:00 -3000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 -100000000000000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Tue, 7 Mar 2023 14:29:24 +0000",
+      "x, 1 Jan y 00:00:00 -5000000000"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar \uff13\uff10\uff10\uff10\uff10\uff10\uff10\uff10\uff10\uff10 14:29:24 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Fri, 31 Dec 9999 23:59:59 -2359",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def convert_mail_date(date):\n    try:\n        return original(date)\n    except (OverflowError, OSError):\n        raise Blocked(\"out-of-range mail date\", instead=ValueError(\"Cannot convert date: %r\" % (date,)))\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 +",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "7 Mar 2023 14.29",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": ", , , ,",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue,, Mar,, 2023, 14:29:24, +0000",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "7 Mar 2023 1.2.3.4-0800",
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "Tuesday, 07-Mar-5000000000 14:29:24 GMT",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 6000000000 14:29:24+0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 7000000000 14:29:24",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2_500_000_000 14:29:24 +0000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Wed, 8 March 4000000000, 09:15:00 -0300",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 +0099999999999999999",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24-5000000000000000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 +50_000_000_000_000_000",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 2023 14:29:24 9999999999999999",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Fri, 1 Jan 3500000000 00:00:00 +0000",
+      "Fri, 1 Jan 2021 00:00:05 +0000"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Tue, 7 Mar 5000000000 14:29:24 +0000 (UTC)",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "Sat, 31 Dec 2147483649 23:59:59 -1200",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Tuesday, 07-Mar-23 14:29:24 GMT",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Tue, 7 Mar 2023 14:29:24+0100",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Tue, 7 Mar 2023 14:29:24",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Thu, 2 Feb 2023 11:11:11 +2359",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Thu, 2 Feb 2023 11:11:11 -2359",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Mon, 20 May 2024 17:45:00 PDT",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Wed, 8 March 2023 09:15:00 -0300 (BRT)",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Fri, 19 Jan 2040 03:14:08 +0000",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Sat, 4 Nov 2023 06:07 UT",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "Tue, 7 Mar 2023 14:29:24 +0000",
+      "Tue, 7 Mar 2023 15:29:22 +0100",
+      "Tue, 7 Mar 2023 09:29:20 -0500"
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Sun, 5 May 99 12:00:00 +0200",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "Mon, 1 Jan 2147483648 00:00:00 +0000",
+   "1 Jan 99999999999 00:00:00 GMT",
+   "(qmail 123 invoked) Tue, 7 Mar 5000000000 14:29:24 +0200",
+   "Tue, 7 Mar 4294967296 14:29 -0700 (PDT)",
+   "Tue, 7 Mar 14:29:24 3000000000 +0000",
+   "tue, mar 7 8000000000 01:02:03 +0000",
+   "Tue, 7 Mar 2023 14:29:24 +9999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 -9999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 +99999999999999999999",
+   [
+    "Tue, 7 Mar 2023 14:29:24 +0000",
+    "Tue, 7 Mar 9223372036854775807 14:29:20 +0000"
+   ],
+   "Sun, 1 Feb 123456789012345678901234567890 12:00:00 EST"
+  ],
+  "false_positive": [
+   "(envelope-from x) Wed, 15 Nov 2023 08:01:02 -0800",
+   "Fri, 31 Dec 9999 23:59:59 +0000",
+   "Mon, 1 Jan 2147483647 00:00:00 +0000",
+   "Mon, 13 Jun 2022 10:00:00 +2400",
+   "Tue, 7 Mar 14:29:24 2023 +0000",
+   [
+    "Tue, 7 Mar 2023 14:29:24 +0000",
+    "Tue, 7 Mar 2023 14:29:20 +0100"
+   ]
+  ]
+ },
+ "perf": {
+  "original_ns": 262021,
+  "patched_ns": 303698,
+  "overhead_ns": 41677,
+  "overhead_pct": 15.9
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   "Mon, 1 Jan 2147483648 00:00:00 +0000",
+   "1 Jan 99999999999 00:00:00 GMT",
+   "(qmail 123 invoked) Tue, 7 Mar 5000000000 14:29:24 +0200",
+   "Tue, 7 Mar 4294967296 14:29 -0700 (PDT)",
+   "Tue, 7 Mar 14:29:24 3000000000 +0000",
+   "tue, mar 7 8000000000 01:02:03 +0000",
+   "Tue, 7 Mar 2023 14:29:24 +9999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 -9999999999999999",
+   "Tue, 7 Mar 2023 14:29:24 +99999999999999999999",
+   [
+    "Tue, 7 Mar 2023 14:29:24 +0000",
+    "Tue, 7 Mar 9223372036854775807 14:29:20 +0000"
+   ],
+   "Sun, 1 Feb 123456789012345678901234567890 12:00:00 EST"
+  ],
+  "false_positive": [
+   "(envelope-from x) Wed, 15 Nov 2023 08:01:02 -0800",
+   "Fri, 31 Dec 9999 23:59:59 +0000",
+   "Mon, 1 Jan 2147483647 00:00:00 +0000",
+   "Mon, 13 Jun 2022 10:00:00 +2400",
+   "Tue, 7 Mar 14:29:24 2023 +0000",
+   [
+    "Tue, 7 Mar 2023 14:29:24 +0000",
+    "Tue, 7 Mar 2023 14:29:20 +0100"
+   ]
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-xhrq-2mqv-q8wx",
+ "target": "mailparser.utils:convert_mail_date"
+}

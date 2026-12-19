@@ -1,0 +1,93 @@
+{
+ "accepted": false,
+ "patch": null,
+ "rounds": [],
+ "corpus": {
+  "bypass": [
+   "<![1abc]]>\n\ntext\n",
+   "<![]]>\n\npara\n",
+   "para\n\n   <![zzz[ q ]]>\n\nend\n",
+   " <![-x-]>\n\nok\n",
+   "<![CDATAX[ data ]]>\n\ntext\n",
+   "<![endiff x]>\n\ntext\n",
+   "<![\nfoo]]>\n\ntext\n",
+   "<![\u00e9t\u00e9]]>\n\ntext\n",
+   "<div>a</div><![ y ]]>\n\nz\n",
+   "<![section]]>\n\n* a\n* b\n",
+   "<![\"q\"]]>\n\nt\n",
+   "<![cdat[ v ]]>\n\nt\n"
+  ],
+  "false_positive": [
+   "<![CDATA[ x < y ]]>\n\npara\n",
+   "<!doctype html>\n\ntext\n",
+   "<!--\nnote [x]\n-->\n\nbody\n",
+   "See the <![foo]]> marker in XML docs.\n",
+   "Example:\n\n    <![bad[ x ]]>\n",
+   "\\<![x]]> literal\n",
+   "<!ELEMENT note (#PCDATA)>\n\ntext\n",
+   "* use <![ in XML\n* second\n",
+   "> <![x]]> quoted\n",
+   "![alt](img.png) and [![b](c.png)](d)\n",
+   {
+    "text": "<div markdown=\"1\">\n\n<![CDATA[ ok ]]>\n\n</div>\n",
+    "extensions": [
+     "md_in_html"
+    ]
+   },
+   {
+    "text": "| a | b |\n|---|---|\n| <![x | y |\n",
+    "extensions": [
+     "tables"
+    ]
+   }
+  ]
+ },
+ "perf": null,
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   "<![1abc]]>\n\ntext\n",
+   "<![]]>\n\npara\n",
+   "para\n\n   <![zzz[ q ]]>\n\nend\n",
+   " <![-x-]>\n\nok\n",
+   "<![CDATAX[ data ]]>\n\ntext\n",
+   "<![endiff x]>\n\ntext\n",
+   "<![\nfoo]]>\n\ntext\n",
+   "<![\u00e9t\u00e9]]>\n\ntext\n",
+   "<div>a</div><![ y ]]>\n\nz\n",
+   "<![section]]>\n\n* a\n* b\n",
+   "<![\"q\"]]>\n\nt\n",
+   "<![cdat[ v ]]>\n\nt\n"
+  ],
+  "false_positive": [
+   "<![CDATA[ x < y ]]>\n\npara\n",
+   "<!doctype html>\n\ntext\n",
+   "<!--\nnote [x]\n-->\n\nbody\n",
+   "See the <![foo]]> marker in XML docs.\n",
+   "Example:\n\n    <![bad[ x ]]>\n",
+   "\\<![x]]> literal\n",
+   "<!ELEMENT note (#PCDATA)>\n\ntext\n",
+   "* use <![ in XML\n* second\n",
+   "> <![x]]> quoted\n",
+   "![alt](img.png) and [![b](c.png)](d)\n",
+   {
+    "text": "<div markdown=\"1\">\n\n<![CDATA[ ok ]]>\n\n</div>\n",
+    "extensions": [
+     "md_in_html"
+    ]
+   },
+   {
+    "text": "| a | b |\n|---|---|\n| <![x | y |\n",
+    "extensions": [
+     "tables"
+    ]
+   }
+  ]
+ },
+ "evidence": 12,
+ "exam": null,
+ "reason": "target_insufficient",
+ "conflicts": [],
+ "case": "markdown-ghsa-5wmx-573v-2qwq",
+ "target": "markdown.htmlparser:HTMLExtractor.parse_html_declaration"
+}

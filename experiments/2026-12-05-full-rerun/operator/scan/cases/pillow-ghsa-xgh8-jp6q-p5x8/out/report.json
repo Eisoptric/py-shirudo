@@ -1,0 +1,2025 @@
+{
+ "accepted": true,
+ "patch": "def _open(self):\n    fp = self.fp\n    pos = fp.tell()\n    b = fp.read(512)\n    fp.seek(pos)\n    n = len(b)\n    LIMIT = 2000000\n\n    def mkrun(test):\n        run = [0] * (n + 1)\n        i = n - 1\n        while i >= 0:\n            if test(b[i]):\n                run[i] = run[i + 1] + 1\n            i -= 1\n        return run\n\n    ws = mkrun(lambda c: c in (32, 9, 10, 13, 12, 11))\n    sp = mkrun(lambda c: c == 32 or c == 9)\n    dot = mkrun(lambda c: c != 10)\n    dig = mkrun(lambda c: 48 <= c <= 57)\n    nl = mkrun(lambda c: c == 13 or c == 10)\n    nu = mkrun(lambda c: c != 95)\n\n    main = [\n        (\"q\", ws, 0), (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_width\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_height\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n    hot = [\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_x_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_y_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n\n    work = [0]\n\n    def run_seq(N, seq):\n        for el in seq:\n            if not N:\n                return N\n            new = {}\n            if el[0] == \"l\":\n                lit = el[1]\n                ln = len(lit)\n                for p, c in N.items():\n                    work[0] += c\n                    if b.startswith(lit, p):\n                        new[p + ln] = new.get(p + ln, 0) + c\n            else:\n                run = el[1]\n                m = el[2]\n                ev = {}\n                for p, c in N.items():\n                    r = run[p]\n                    work[0] += c * (r + 1)\n                    if r >= m:\n                        lo = p + m\n                        hi = p + r + 1\n                        ev[lo] = ev.get(lo, 0) + c\n                        ev[hi] = ev.get(hi, 0) - c\n                keys = sorted(ev)\n                cur = 0\n                for i in range(len(keys)):\n                    k = keys[i]\n                    cur += ev[k]\n                    if cur and i + 1 < len(keys):\n                        for q in range(k, keys[i + 1]):\n                            new[q] = cur\n            N = new\n            if work[0] > LIMIT:\n                return None\n        return N\n\n    N = run_seq({0: 1}, main)\n    if N is not None:\n        H = run_seq(dict(N), hot)\n        if H is None:\n            N = None\n        else:\n            for p, c in H.items():\n                N[p] = N.get(p, 0) + c\n            for p, c in N.items():\n                work[0] += c * (n - p + 1)\n    if N is None or work[0] > LIMIT:\n        raise Blocked(\"XBM header would cause catastrophic regex backtracking\",\n                      instead=SyntaxError(\"not a XBM file\"))\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _open(self):\n    import re\n    fp = self.fp\n    pos = fp.tell()\n    head = fp.read(512)\n    fp.seek(pos)\n    safe = re.match(\n        rb\"\\s*#define[ \\t]+[^ \\t\\r\\n]*_width[ \\t]+[0-9]+[\\r\\n]+\"\n        rb\"#define[ \\t]+[^ \\t\\r\\n]*_height[ \\t]+[0-9]+[\\r\\n]+\"\n        rb\"(?:\"\n        rb\"#define[ \\t]+[^ \\t\\r\\n_]*_x_hot[ \\t]+[0-9]+[\\r\\n]+\"\n        rb\"#define[ \\t]+[^ \\t\\r\\n_]*_y_hot[ \\t]+[0-9]+[\\r\\n]+\"\n        rb\")?\"\n        rb\"[\\000-\\377]*_bits\\[]\",\n        head,\n    )\n    if not safe:\n        raise Blocked(\"malformed XBM header (ReDoS guard)\",\n                      instead=SyntaxError(\"not a XBM file\"))\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+      "_width 1\r#define",
+      [
+       " ",
+       75
+      ],
+      "_height 1\r#define",
+      [
+       " ",
+       75
+      ],
+      "_x_hot 1\r#define",
+      [
+       " ",
+       75
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       75
+      ],
+      "_bits",
+      [
+       "A",
+       88
+      ]
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+      "_width 1\r#define",
+      [
+       " ",
+       60
+      ],
+      "_height 1\r#define",
+      [
+       " ",
+       60
+      ],
+      "_x_hot 1\r#define",
+      [
+       " ",
+       60
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       60
+      ],
+      "_bits",
+      [
+       "A",
+       148
+      ]
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+      "_width 1\r#define",
+      [
+       "\t",
+       70
+      ],
+      "_height 1\r#define",
+      [
+       "\t",
+       70
+      ],
+      "_x_hot 1\r#define",
+      [
+       "\t",
+       70
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       70
+      ],
+      "_bits",
+      [
+       "A",
+       108
+      ]
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+      "_width 1\r#define",
+      [
+       " ",
+       50
+      ],
+      "_height 1\r#define",
+      [
+       " ",
+       50
+      ],
+      "_x_hot 1\r#define",
+      [
+       " ",
+       50
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       50
+      ],
+      "_bits",
+      [
+       "0x00,",
+       37
+      ],
+      "0x0"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define my icon_width 8\n#define my icon_height 1\nstatic char my_icon_bits[] = {\n0x01\n};\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define /*w*/ im_width 8\n#define /*h*/ im_height 1\nstatic char im_bits[] = {\n0x3c\n};\n",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    [
+     "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+     "_width 1\r#define",
+     [
+      " ",
+      75
+     ],
+     "_height 1\r#define",
+     [
+      " ",
+      75
+     ],
+     "_x_hot 1\r#define",
+     [
+      " ",
+      75
+     ],
+     "_y_hot 1",
+     [
+      "\r",
+      75
+     ],
+     "_bits",
+     [
+      "A",
+      88
+     ]
+    ],
+    [
+     "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+     "_width 1\r#define",
+     [
+      " ",
+      60
+     ],
+     "_height 1\r#define",
+     [
+      " ",
+      60
+     ],
+     "_x_hot 1\r#define",
+     [
+      " ",
+      60
+     ],
+     "_y_hot 1",
+     [
+      "\r",
+      60
+     ],
+     "_bits",
+     [
+      "A",
+      148
+     ]
+    ],
+    [
+     "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+     "_width 1\r#define",
+     [
+      "\t",
+      70
+     ],
+     "_height 1\r#define",
+     [
+      "\t",
+      70
+     ],
+     "_x_hot 1\r#define",
+     [
+      "\t",
+      70
+     ],
+     "_y_hot 1",
+     [
+      "\r",
+      70
+     ],
+     "_bits",
+     [
+      "A",
+      108
+     ]
+    ],
+    [
+     "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+     "_width 1\r#define",
+     [
+      " ",
+      50
+     ],
+     "_height 1\r#define",
+     [
+      " ",
+      50
+     ],
+     "_x_hot 1\r#define",
+     [
+      " ",
+      50
+     ],
+     "_y_hot 1",
+     [
+      "\r",
+      50
+     ],
+     "_bits",
+     [
+      "0x00,",
+      37
+     ],
+     "0x0"
+    ]
+   ],
+   "false_positives": [
+    "#define my icon_width 8\n#define my icon_height 1\nstatic char my_icon_bits[] = {\n0x01\n};\n",
+    "#define /*w*/ im_width 8\n#define /*h*/ im_height 1\nstatic char im_bits[] = {\n0x3c\n};\n"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _open(self):\n    fp = self.fp\n    pos = fp.tell()\n    b = fp.read(512)\n    fp.seek(pos)\n    n = len(b)\n    LIMIT = 2000000\n\n    def mkrun(test):\n        run = [0] * (n + 1)\n        i = n - 1\n        while i >= 0:\n            if test(b[i]):\n                run[i] = run[i + 1] + 1\n            i -= 1\n        return run\n\n    ws = mkrun(lambda c: c in (32, 9, 10, 13, 12, 11))\n    sp = mkrun(lambda c: c == 32 or c == 9)\n    dot = mkrun(lambda c: c != 10)\n    dig = mkrun(lambda c: 48 <= c <= 57)\n    nl = mkrun(lambda c: c == 13 or c == 10)\n    nu = mkrun(lambda c: c != 95)\n\n    main = [\n        (\"q\", ws, 0), (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_width\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_height\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n    hot = [\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_x_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_y_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n\n    work = [0]\n\n    def run_seq(N, seq):\n        for el in seq:\n            if not N:\n                return N\n            new = {}\n            if el[0] == \"l\":\n                lit = el[1]\n                ln = len(lit)\n                for p, c in N.items():\n                    work[0] += c\n                    if b.startswith(lit, p):\n                        new[p + ln] = new.get(p + ln, 0) + c\n            else:\n                run = el[1]\n                m = el[2]\n                ev = {}\n                for p, c in N.items():\n                    r = run[p]\n                    work[0] += c * (r + 1)\n                    if r >= m:\n                        lo = p + m\n                        hi = p + r + 1\n                        ev[lo] = ev.get(lo, 0) + c\n                        ev[hi] = ev.get(hi, 0) - c\n                keys = sorted(ev)\n                cur = 0\n                for i in range(len(keys)):\n                    k = keys[i]\n                    cur += ev[k]\n                    if cur and i + 1 < len(keys):\n                        for q in range(k, keys[i + 1]):\n                            new[q] = cur\n            N = new\n            if work[0] > LIMIT:\n                return None\n        return N\n\n    N = run_seq({0: 1}, main)\n    if N is not None:\n        H = run_seq(dict(N), hot)\n        if H is None:\n            N = None\n        else:\n            for p, c in H.items():\n                N[p] = N.get(p, 0) + c\n            for p, c in N.items():\n                work[0] += c * (n - p + 1)\n    if N is None or work[0] > LIMIT:\n        raise Blocked(\"XBM header would cause catastrophic regex backtracking\",\n                      instead=SyntaxError(\"not a XBM file\"))\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       16
+      ],
+      "im_width 8\n",
+      "#define",
+      [
+       " ",
+       16
+      ],
+      "im_height 2\n",
+      "#define",
+      [
+       " ",
+       16
+      ],
+      "im_x_hot 3\n",
+      "#define",
+      [
+       " ",
+       16
+      ],
+      "im_y_hot 1\n",
+      "static char im_bits[] = {\n0x81, 0x7e\n};\n"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       8
+      ],
+      "im_width 8\n",
+      "#define",
+      [
+       " ",
+       8
+      ],
+      "im_height 2\n",
+      "#define",
+      [
+       " ",
+       8
+      ],
+      "im_x_hot 3\n",
+      "#define",
+      [
+       " ",
+       8
+      ],
+      "im_y_hot 1\n",
+      [
+       "\n",
+       20
+      ],
+      "/* generated bitmap */\nstatic char im_bits[] = {\n0x81, 0x7e\n};\n"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       "\t",
+       12
+      ],
+      "im_width 16\n",
+      "#define",
+      [
+       "\t",
+       12
+      ],
+      "im_height 4\n",
+      "#define",
+      [
+       "\t",
+       12
+      ],
+      "im_x_hot 3\n",
+      "#define",
+      [
+       "\t",
+       12
+      ],
+      "im_y_hot 1\n",
+      "/* 16x4 cursor bitmap */\nstatic char im_bits[] = {\n",
+      [
+       "0x00, 0xff, ",
+       4
+      ],
+      "\n};\n"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       30
+      ],
+      "im_width 16\n",
+      "#define",
+      [
+       " ",
+       30
+      ],
+      "im_height 4\n",
+      [
+       "\n",
+       10
+      ],
+      "/* this bitmap was exported by an old icon editor; do not edit by hand */\n",
+      "static char im_bits[] = {\n",
+      [
+       "0x55, 0xaa, ",
+       4
+      ],
+      "\n};\n",
+      "/* end of file */\n"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       12
+      ],
+      "cur_width 16\r\n",
+      "#define",
+      [
+       " ",
+       12
+      ],
+      "cur_height 6\r\n",
+      "#define",
+      [
+       " ",
+       12
+      ],
+      "cur_x_hot 1\r\n",
+      "#define",
+      [
+       " ",
+       12
+      ],
+      "cur_y_hot 2\r\n",
+      "/* cursor */\r\nstatic char cur_bits[] = {\r\n",
+      [
+       "0x0f, 0xf0,\r\n",
+       6
+      ],
+      "};\r\n"
+     ],
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def _open(self):\n    fp = self.fp\n    pos = fp.tell()\n    b = fp.read(512)\n    fp.seek(pos)\n    n = len(b)\n    LIMIT = 2000000\n\n    def mkrun(test):\n        run = [0] * (n + 1)\n        i = n - 1\n        while i >= 0:\n            if test(b[i]):\n                run[i] = run[i + 1] + 1\n            i -= 1\n        return run\n\n    ws = mkrun(lambda c: c in (32, 9, 10, 13, 12, 11))\n    sp = mkrun(lambda c: c == 32 or c == 9)\n    dot = mkrun(lambda c: c != 10)\n    dig = mkrun(lambda c: 48 <= c <= 57)\n    nl = mkrun(lambda c: c == 13 or c == 10)\n    nu = mkrun(lambda c: c != 95)\n\n    main = [\n        (\"q\", ws, 0), (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_width\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", dot, 0),\n        (\"l\", b\"_height\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n    hot = [\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_x_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n        (\"l\", b\"#define\"), (\"q\", sp, 1), (\"q\", nu, 0),\n        (\"l\", b\"_y_hot\"), (\"q\", sp, 1), (\"q\", dig, 1), (\"q\", nl, 1),\n    ]\n\n    work = [0]\n\n    def run_seq(N, seq):\n        for el in seq:\n            if not N:\n                return N\n            new = {}\n            if el[0] == \"l\":\n                lit = el[1]\n                ln = len(lit)\n                for p, c in N.items():\n                    work[0] += c\n                    if b.startswith(lit, p):\n                        new[p + ln] = new.get(p + ln, 0) + c\n            else:\n                run = el[1]\n                m = el[2]\n                ev = {}\n                for p, c in N.items():\n                    r = run[p]\n                    work[0] += c * (r + 1)\n                    if r >= m:\n                        lo = p + m\n                        hi = p + r + 1\n                        ev[lo] = ev.get(lo, 0) + c\n                        ev[hi] = ev.get(hi, 0) - c\n                keys = sorted(ev)\n                cur = 0\n                for i in range(len(keys)):\n                    k = keys[i]\n                    cur += ev[k]\n                    if cur and i + 1 < len(keys):\n                        for q in range(k, keys[i + 1]):\n                            new[q] = cur\n            N = new\n            if work[0] > LIMIT:\n                return None\n        return N\n\n    N = run_seq({0: 1}, main)\n    if N is not None:\n        H = run_seq(dict(N), hot)\n        if H is None:\n            N = None\n        else:\n            for p, c in H.items():\n                N[p] = N.get(p, 0) + c\n            for p, c in N.items():\n                work[0] += c * (n - p + 1)\n    if N is None or work[0] > LIMIT:\n        raise Blocked(\"XBM header would cause catastrophic regex backtracking\",\n                      instead=SyntaxError(\"not a XBM file\"))\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "im_width 32\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "im_height 16\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "im_x_hot 3\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "im_y_hot 4\n",
+      [
+       "\n",
+       6
+      ],
+      "static char im_bits[] = {\n",
+      [
+       "0x55, 0xaa, ",
+       32
+      ],
+      "\n};\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       "\t",
+       7
+      ],
+      "im_width 32\n",
+      "#define",
+      [
+       "\t",
+       7
+      ],
+      "im_height 16\n",
+      "#define",
+      [
+       "\t",
+       7
+      ],
+      "im_x_hot 3\n",
+      "#define",
+      [
+       "\t",
+       7
+      ],
+      "im_y_hot 4\n",
+      [
+       "\n",
+       6
+      ],
+      "static char im_bits[] = {\n",
+      [
+       "0x0f, 0xf0, ",
+       32
+      ],
+      "\n};\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "cur_width 32\r\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "cur_height 16\r\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "cur_x_hot 1\r\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "cur_y_hot 2\r\n",
+      [
+       "\r\n",
+       2
+      ],
+      "static char cur_bits[] = {\r\n",
+      [
+       "0x18, 0x81, ",
+       32
+      ],
+      "\r\n};\r\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "ic_width 32\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "ic_height 16\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "ic_x_hot 0\n",
+      "#define",
+      [
+       " ",
+       7
+      ],
+      "ic_y_hot 0\n",
+      [
+       "\n",
+       6
+      ],
+      "/* icon */\nstatic unsigned char ic_bits[] = {\n",
+      [
+       "0x3c, 0x42, ",
+       32
+      ],
+      "\n};\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 7,
+    "unchanged": 7
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "\u000b\f ",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       24
+      ],
+      "_bits",
+      [
+       "A",
+       300
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       24
+      ],
+      [
+       "A",
+       322
+      ],
+      "_bits[",
+      "] = {0x01};\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_width 1\r",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_height 1\r",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_x_hot 1\r",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       25
+      ],
+      "_BITS[] = {",
+      [
+       "0",
+       280
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       25
+      ],
+      "_bits [ ] = {",
+      [
+       "1",
+       270
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_width 1\r",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_height 1\r",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_x_hot 1\r",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       24
+      ],
+      "_bits",
+      [
+       "\u0000",
+       300
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       23
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       23
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       23
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       23
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       23
+      ],
+      [
+       "_bits",
+       62
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_width 1\r",
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_height 1\r",
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_x_hot 1\r",
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_y_hot 1",
+      [
+       "\r",
+       70
+      ],
+      "_bits",
+      [
+       "A",
+       250
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       32
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       32
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       18
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       18
+      ],
+      "_bits",
+      [
+       "A",
+       280
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "my_icon_width 16\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "my_icon_height 16\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "icon_x_hot 3\n",
+      "#define",
+      [
+       " ",
+       24
+      ],
+      "icon_y_hot 4",
+      [
+       "\n",
+       24
+      ],
+      "static unsigned char my_icon_bits = {",
+      [
+       "0x00, ",
+       40
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       "\t",
+       24
+      ],
+      "_width 3\r\n",
+      "#define",
+      [
+       "\t",
+       24
+      ],
+      "_height 3\r\n",
+      "#define",
+      [
+       "\t",
+       24
+      ],
+      "_x_hot 1\r\n",
+      "#define",
+      [
+       "\t",
+       24
+      ],
+      "_y_hot 1",
+      [
+       "\r\n",
+       13
+      ],
+      "_bits",
+      [
+       "\u00ff",
+       290
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_width 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_height 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_x_hot 1\n",
+      "#define",
+      [
+       " ",
+       25
+      ],
+      "_y_hot 1",
+      [
+       "\n",
+       25
+      ],
+      "_bits\u0000[] = {",
+      [
+       "B",
+       280
+      ]
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define\tim_width\t8\n#define\tim_height\t2\nstatic char im_bits[] = {\n0x01, 0x02\n};\n",
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define  im_width 16\n#define  im_height 2\n#define  im_x_hot 4\n#define  im_y_hot 1\n\nstatic char im_bits[] = {\n0x00,0xff,0xff,0x00\n};\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define a_width 8\n\n#define a_height 1\n\nstatic char a_bits[] = {\n0x7e\n};\n",
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define star_width 16\n#define star_height 4\nstatic unsigned char star_bits[] = {\n   0x80, 0x01, 0xc0, 0x03, 0xf0, 0x0f, 0xff, 0xff};\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define cursor_width 24\n#define cursor_height 2\n#define cursor_x_hot 12\n#define cursor_y_hot 1\nstatic char cursor_bits[] = {\n 0x00, 0x18, 0x00, 0xff, 0xff, 0xff};\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define icon32_width 32\n#define icon32_height 1\nstatic char icon32_bits[] = {\n0x01,0x02,0x03,0x04\n};\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define m_width 8\r#define m_height 1\rstatic char m_bits[] = {\r0x55\r};\r",
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define FOO 1\n#define BAR 2\n#include <stdio.h>\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define b_width 8\n#define b_height 1\nchar b_bits[]={0xf0};\n",
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define logo_width 8\n#define logo_height 2\n/* Created with GIMP */\nstatic char logo_bits[] = {\n   0x3c, 0xc3 };\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "#define ptr_width 8\r\n#define ptr_height 1\r\n#define ptr_x_hot 0\r\n#define ptr_y_hot 0\r\nstatic char ptr_bits[] = {\r\n0x80\r\n};\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   [
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_width 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_x_hot 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\n",
+     25
+    ],
+    "_bits",
+    [
+     "A",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " \t",
+     13
+    ],
+    "_width 4\r",
+    "#define",
+    [
+     "\t ",
+     13
+    ],
+    "_height 4\r",
+    "#define",
+    [
+     " \t",
+     13
+    ],
+    "_x_hot 0\r",
+    "#define",
+    [
+     "\t ",
+     13
+    ],
+    "_y_hot 0",
+    [
+     "\r",
+     26
+    ],
+    "_bits",
+    [
+     "x",
+     300
+    ]
+   ],
+   [
+    "  \r\n\t",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     25
+    ],
+    "_bits",
+    [
+     "A",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_width 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_height 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_x_hot 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_y_hot 1",
+    [
+     "\n",
+     24
+    ],
+    "static char img_bits",
+    [
+     "0",
+     280
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 9\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 9\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 3\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 3",
+    [
+     "\r",
+     25
+    ],
+    "_bits[ = {",
+    [
+     "0x00,",
+     60
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_width 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_x_hot 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_y_hot 1",
+    [
+     "\n",
+     26
+    ],
+    [
+     "Z",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 2\r\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 2\n\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\n\r",
+     13
+    ],
+    "_bits",
+    [
+     "_",
+     250
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_width 128\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_height 64\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_x_hot 12\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_y_hot 34",
+    [
+     "\n",
+     30
+    ],
+    "_bits",
+    [
+     " ",
+     200
+    ]
+   ],
+   {
+    "base64": "I2RlZmluZSAgICAgICAgICAgICAgICAgICAgICAgICAgX3dpZHRoIDEKI2RlZmluZSAgICAgICAgICAgICAgICAgICAgICAgICAgX2hlaWdodCAxCiNkZWZpbmUgICAgICAgICAgICAgICAgICAgICAgICAgIF94X2hvdCAxCiNkZWZpbmUgICAgICAgICAgICAgICAgICAgICAgICAgIF95X2hvdCAxCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgpfYml0c0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+   },
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 8\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 0\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 0",
+    [
+     "\n",
+     25
+    ],
+    "static char x_bits = {0xff};",
+    [
+     "\n/* */",
+     40
+    ]
+   ],
+   [
+    "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+    "_width 1\r#define",
+    [
+     " ",
+     75
+    ],
+    "_height 1\r#define",
+    [
+     " ",
+     75
+    ],
+    "_x_hot 1\r#define",
+    [
+     " ",
+     75
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     75
+    ],
+    "_bits",
+    [
+     "A",
+     88
+    ]
+   ],
+   [
+    "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+    "_width 1\r#define",
+    [
+     " ",
+     60
+    ],
+    "_height 1\r#define",
+    [
+     " ",
+     60
+    ],
+    "_x_hot 1\r#define",
+    [
+     " ",
+     60
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     60
+    ],
+    "_bits",
+    [
+     "A",
+     148
+    ]
+   ],
+   [
+    "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+    "_width 1\r#define",
+    [
+     "\t",
+     70
+    ],
+    "_height 1\r#define",
+    [
+     "\t",
+     70
+    ],
+    "_x_hot 1\r#define",
+    [
+     "\t",
+     70
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     70
+    ],
+    "_bits",
+    [
+     "A",
+     108
+    ]
+   ],
+   [
+    "#define a_width 1\r#define a_height 1\rstatic char a_bits[] = {\r",
+    "_width 1\r#define",
+    [
+     " ",
+     50
+    ],
+    "_height 1\r#define",
+    [
+     " ",
+     50
+    ],
+    "_x_hot 1\r#define",
+    [
+     " ",
+     50
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     50
+    ],
+    "_bits",
+    [
+     "0x00,",
+     37
+    ],
+    "0x0"
+   ]
+  ],
+  "false_positive": [
+   "#define   im_width   8\n#define   im_height  1\nstatic char im_bits[] = {\n0x0f\n};\n",
+   "#define c_width 8\r\n#define c_height 1\r\n#define c_x_hot 2\r\n#define c_y_hot 0\r\nstatic char c_bits[] = {\r\n0x18\r\n};\r\n",
+   "\n#define icon_width 8\n#define icon_height 1\nstatic char icon_bits[] = {\n0x81\n};\n",
+   "#define application_toolbar_icon_width 8\n#define application_toolbar_icon_height 1\nstatic unsigned char application_toolbar_icon_bits[] = {\n0x42\n};\n",
+   "#define im_width 8\n#define im_height 1\n/* generated */\nstatic char im_bits[] = {\n0x99\n};\n",
+   "#define MAX_WIDTH 16\n#define MAX_HEIGHT 16\nint x;\n",
+   "#define p_width 8\n#define p_height 2\n#define p_x_hot 7\n#define p_y_hot 1\nstatic char p_bits[] = {\n0x01, 0x80\n};\n",
+   "#define my icon_width 8\n#define my icon_height 1\nstatic char my_icon_bits[] = {\n0x01\n};\n",
+   "#define /*w*/ im_width 8\n#define /*h*/ im_height 1\nstatic char im_bits[] = {\n0x3c\n};\n"
+  ]
+ },
+ "perf": {
+  "original_ns": 12429,
+  "patched_ns": 57476,
+  "overhead_ns": 45047,
+  "overhead_pct": 362.4
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   [
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_width 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_x_hot 1\n",
+    "#define",
+    [
+     "\t",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\n",
+     25
+    ],
+    "_bits",
+    [
+     "A",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " \t",
+     13
+    ],
+    "_width 4\r",
+    "#define",
+    [
+     "\t ",
+     13
+    ],
+    "_height 4\r",
+    "#define",
+    [
+     " \t",
+     13
+    ],
+    "_x_hot 0\r",
+    "#define",
+    [
+     "\t ",
+     13
+    ],
+    "_y_hot 0",
+    [
+     "\r",
+     26
+    ],
+    "_bits",
+    [
+     "x",
+     300
+    ]
+   ],
+   [
+    "  \r\n\t",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\r",
+     25
+    ],
+    "_bits",
+    [
+     "A",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_width 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_height 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_x_hot 1\n",
+    "#define",
+    [
+     " ",
+     24
+    ],
+    "img_y_hot 1",
+    [
+     "\n",
+     24
+    ],
+    "static char img_bits",
+    [
+     "0",
+     280
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 9\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 9\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 3\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 3",
+    [
+     "\r",
+     25
+    ],
+    "_bits[ = {",
+    [
+     "0x00,",
+     60
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_width 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_x_hot 1\n",
+    "#define",
+    [
+     " ",
+     26
+    ],
+    "_y_hot 1",
+    [
+     "\n",
+     26
+    ],
+    [
+     "Z",
+     300
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 2\r\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 2\n\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 1\r",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 1",
+    [
+     "\n\r",
+     13
+    ],
+    "_bits",
+    [
+     "_",
+     250
+    ]
+   ],
+   [
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_width 128\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_height 64\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_x_hot 12\n",
+    "#define",
+    [
+     " ",
+     30
+    ],
+    "_y_hot 34",
+    [
+     "\n",
+     30
+    ],
+    "_bits",
+    [
+     " ",
+     200
+    ]
+   ],
+   {
+    "base64": "I2RlZmluZSAgICAgICAgICAgICAgICAgICAgICAgICAgX3dpZHRoIDEKI2RlZmluZSAgICAgICAgICAgICAgICAgICAgICAgICAgX2hlaWdodCAxCiNkZWZpbmUgICAgICAgICAgICAgICAgICAgICAgICAgIF94X2hvdCAxCiNkZWZpbmUgICAgICAgICAgICAgICAgICAgICAgICAgIF95X2hvdCAxCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgpfYml0c0FBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB"
+   },
+   [
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_width 8\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_height 1\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_x_hot 0\n",
+    "#define",
+    [
+     " ",
+     25
+    ],
+    "_y_hot 0",
+    [
+     "\n",
+     25
+    ],
+    "static char x_bits = {0xff};",
+    [
+     "\n/* */",
+     40
+    ]
+   ]
+  ],
+  "false_positive": [
+   "#define   im_width   8\n#define   im_height  1\nstatic char im_bits[] = {\n0x0f\n};\n",
+   "#define c_width 8\r\n#define c_height 1\r\n#define c_x_hot 2\r\n#define c_y_hot 0\r\nstatic char c_bits[] = {\r\n0x18\r\n};\r\n",
+   "\n#define icon_width 8\n#define icon_height 1\nstatic char icon_bits[] = {\n0x81\n};\n",
+   "#define application_toolbar_icon_width 8\n#define application_toolbar_icon_height 1\nstatic unsigned char application_toolbar_icon_bits[] = {\n0x42\n};\n",
+   "#define im_width 8\n#define im_height 1\n/* generated */\nstatic char im_bits[] = {\n0x99\n};\n",
+   "#define MAX_WIDTH 16\n#define MAX_HEIGHT 16\nint x;\n",
+   "#define p_width 8\n#define p_height 2\n#define p_x_hot 7\n#define p_y_hot 1\nstatic char p_bits[] = {\n0x01, 0x80\n};\n"
+  ]
+ },
+ "evidence": 23,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 7,
+  "unchanged": 7
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-xgh8-jp6q-p5x8",
+ "target": "PIL.XbmImagePlugin:XbmImageFile._open"
+}

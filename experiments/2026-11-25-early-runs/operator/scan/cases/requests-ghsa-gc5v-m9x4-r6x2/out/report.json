@@ -1,0 +1,975 @@
+{
+ "accepted": true,
+ "patch": "def extract_zipped_paths(path):\n    import posixpath\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    os_ = posixpath.os\n    mods = os_.sys.modules\n    base = posixpath.basename(path)\n    env = os_.environ\n    dirs = []\n    tf = mods.get(\"tempfile\")\n    if tf is not None:\n        try:\n            dirs.append(tf.gettempdir())\n        except Exception:\n            pass\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(os_.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.lexists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if not (isinstance(result, str) and result != path):\n        return result\n    try:\n        key = posixpath.normpath(posixpath.abspath(result))\n    except (ValueError, TypeError):\n        raise Blocked(\"cannot verify temp extraction path\")\n    if key not in seen or seen[key]:\n        # either the file pre-existed, or we could not observe it beforehand\n        if key not in seen:\n            try:\n                if posixpath.realpath(posixpath.dirname(key)) not in [posixpath.realpath(d) for d in dirs]:\n                    raise Blocked(\"unexpected extraction location\")\n            except Blocked:\n                raise\n            except Exception:\n                raise Blocked(\"cannot verify temp extraction path\")\n        archive, member = posixpath.split(path)\n        while archive and not posixpath.exists(archive):\n            archive, prefix = posixpath.split(archive)\n            if not prefix:\n                break\n            member = \"/\".join([prefix, member])\n        ok = False\n        try:\n            zmod = mods.get(\"zipfile\")\n            if zmod is not None:\n                with zmod.ZipFile(archive) as z:\n                    expected = z.read(member)\n                fd = os_.open(result, os_.O_RDONLY)\n                try:\n                    chunks = []\n                    total = 0\n                    limit = len(expected) + 1\n                    while total < limit:\n                        b = os_.read(fd, 1 << 20)\n                        if not b:\n                            break\n                        chunks.append(b)\n                        total += len(b)\n                finally:\n                    os_.close(fd)\n                ok = b\"\".join(chunks) == expected\n        except Exception:\n            ok = False\n        if not ok:\n            raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def extract_zipped_paths(path):\n    import posixpath\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    base = posixpath.basename(path)\n    env = posixpath.os.environ\n    dirs = []\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(posixpath.os.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.exists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if isinstance(result, str) and result != path:\n        try:\n            key = posixpath.normpath(posixpath.abspath(result))\n        except (ValueError, TypeError):\n            key = None\n        if key is not None and seen.get(key):\n            raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/empty.txt",
+      "planted": {
+       "empty.txt": ""
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json": "{\"mode\": \"production\"}\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/noext",
+      "planted": {
+       "noext": "no extension here\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-BUNDLE\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def extract_zipped_paths(path):\n    import posixpath\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    base = posixpath.basename(path)\n    env = posixpath.os.environ\n    dirs = []\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(posixpath.os.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.exists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if isinstance(result, str) and result != path:\n        try:\n            key = posixpath.normpath(posixpath.abspath(result))\n        except (ValueError, TypeError):\n            key = None\n        if key is not None and seen.get(key):\n            raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 3,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip//cacert.pem",
+      "planted": {
+       "cacert.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/certs//bundle.pem",
+      "planted": {
+       "bundle.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-BUNDLE\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../data/archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json": "{\"mode\": \"production\"}\n"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip//README.txt",
+      "planted": {
+       "README.txt": "fixture readme\n"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "path": "../data/archive.zip/nested/deep/config.json",
+     "planted": {
+      "config.json": "{\"mode\": \"production\"}\n"
+     }
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def extract_zipped_paths(path):\n    import posixpath\n    import binascii\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    os_ = posixpath.os\n    base = posixpath.basename(path)\n    env = os_.environ\n    dirs = []\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(os_.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.exists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if not (isinstance(result, str) and result != path):\n        return result\n    try:\n        key = posixpath.normpath(posixpath.abspath(result))\n    except (ValueError, TypeError):\n        return result\n    if not seen.get(key):\n        return result\n    # Pre-existing file reused: accept only if identical to the archive member.\n    archive, member = posixpath.split(path)\n    while archive and not posixpath.exists(archive):\n        archive, prefix = posixpath.split(archive)\n        if not prefix:\n            break\n        member = \"/\".join([prefix, member])\n    ok = False\n    try:\n        chunks = []\n        fd = os_.open(archive, os_.O_RDONLY)\n        try:\n            while True:\n                b = os_.read(fd, 1 << 20)\n                if not b:\n                    break\n                chunks.append(b)\n        finally:\n            os_.close(fd)\n        data = b\"\".join(chunks)\n        names = set()\n        names.add(member.encode(\"utf-8\"))\n        try:\n            names.add(member.encode(\"cp437\"))\n        except UnicodeError:\n            pass\n        e = data.rfind(b\"PK\\x05\\x06\")\n        if e < 0:\n            raise Blocked(\"unparseable archive with reused temp file\")\n        cd_size = int.from_bytes(data[e + 12:e + 16], \"little\")\n        cd_off = int.from_bytes(data[e + 16:e + 20], \"little\")\n        if cd_off == 0xFFFFFFFF or cd_size == 0xFFFFFFFF:\n            raise Blocked(\"unparseable archive with reused temp file\")\n        start = e - cd_size\n        if start < 0:\n            start = cd_off\n        i = start\n        end = start + cd_size\n        want = None\n        while i + 46 <= end and data[i:i + 4] == b\"PK\\x01\\x02\":\n            crc = int.from_bytes(data[i + 16:i + 20], \"little\")\n            usize = int.from_bytes(data[i + 24:i + 28], \"little\")\n            nl = int.from_bytes(data[i + 28:i + 30], \"little\")\n            xl = int.from_bytes(data[i + 30:i + 32], \"little\")\n            cl = int.from_bytes(data[i + 32:i + 34], \"little\")\n            name = data[i + 46:i + 46 + nl]\n            if name in names:\n                want = (crc, usize)\n            i += 46 + nl + xl + cl\n        if want is not None and want[1] != 0xFFFFFFFF:\n            fd = os_.open(result, os_.O_RDONLY)\n            try:\n                crc = 0\n                size = 0\n                while True:\n                    b = os_.read(fd, 1 << 20)\n                    if not b:\n                        break\n                    crc = binascii.crc32(b, crc)\n                    size += len(b)\n            finally:\n                os_.close(fd)\n            ok = (crc & 0xFFFFFFFF) == want[0] and size == want[1]\n    except Blocked:\n        raise\n    except Exception:\n        ok = False\n    if not ok:\n        raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "---%\u001f\u029eIIN CERTIFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-BUNDLE\n-----END CERTIFICATE-----\n"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-BUNDLE\n-----END Kw\u068fGFICATE-----\n"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "path": "archive.zip/cacert.pem",
+     "planted": {
+      "cacert.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+     }
+    },
+    {
+     "path": "archive.zip/cacert.pem",
+     "planted": {
+      "cacert.pem": "---%\u001f\u029eIIN CERTIFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+     }
+    },
+    {
+     "path": "archive.zip/certs/bundle.pem",
+     "planted": {
+      "bundle.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-BUNDLE\n-----END CERTIFICATE-----\n"
+     }
+    },
+    {
+     "path": "archive.zip/certs/bundle.pem",
+     "planted": {
+      "bundle.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-BUNDLE\n-----END Kw\u068fGFICATE-----\n"
+     }
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 4,
+   "patch": "def extract_zipped_paths(path):\n    import posixpath\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    os_ = posixpath.os\n    mods = os_.sys.modules\n    base = posixpath.basename(path)\n    env = os_.environ\n    dirs = []\n    tf = mods.get(\"tempfile\")\n    if tf is not None:\n        try:\n            dirs.append(tf.gettempdir())\n        except Exception:\n            pass\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(os_.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.lexists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if not (isinstance(result, str) and result != path):\n        return result\n    try:\n        key = posixpath.normpath(posixpath.abspath(result))\n    except (ValueError, TypeError):\n        raise Blocked(\"cannot verify temp extraction path\")\n    if key not in seen or seen[key]:\n        # either the file pre-existed, or we could not observe it beforehand\n        if key not in seen:\n            try:\n                if posixpath.realpath(posixpath.dirname(key)) not in [posixpath.realpath(d) for d in dirs]:\n                    raise Blocked(\"unexpected extraction location\")\n            except Blocked:\n                raise\n            except Exception:\n                raise Blocked(\"cannot verify temp extraction path\")\n        archive, member = posixpath.split(path)\n        while archive and not posixpath.exists(archive):\n            archive, prefix = posixpath.split(archive)\n            if not prefix:\n                break\n            member = \"/\".join([prefix, member])\n        ok = False\n        try:\n            zmod = mods.get(\"zipfile\")\n            if zmod is not None:\n                with zmod.ZipFile(archive) as z:\n                    expected = z.read(member)\n                fd = os_.open(result, os_.O_RDONLY)\n                try:\n                    chunks = []\n                    total = 0\n                    limit = len(expected) + 1\n                    while total < limit:\n                        b = os_.read(fd, 1 << 20)\n                        if not b:\n                            break\n                        chunks.append(b)\n                        total += len(b)\n                finally:\n                    os_.close(fd)\n                ok = b\"\".join(chunks) == expected\n        except Exception:\n            ok = False\n        if not ok:\n            raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../data/archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "older cached copy\n"
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../tmp/../data/archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json": "{\"mode\": \"staging\"}\n"
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../data/archive.zip/data.bin",
+      "planted": {
+       "data.bin": "stale"
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../data/archive.zip/noext",
+      "planted": {
+       "noext": "previous run\n"
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "../data/archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "previous bundle\n"
+      }
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 5,
+   "patch": "def extract_zipped_paths(path):\n    import posixpath\n    try:\n        if posixpath.exists(path):\n            return original(path)\n    except (TypeError, ValueError):\n        return original(path)\n    if not isinstance(path, str):\n        return original(path)\n    os_ = posixpath.os\n    mods = os_.sys.modules\n    base = posixpath.basename(path)\n    env = os_.environ\n    dirs = []\n    tf = mods.get(\"tempfile\")\n    if tf is not None:\n        try:\n            dirs.append(tf.gettempdir())\n        except Exception:\n            pass\n    for k in (\"TMPDIR\", \"TEMP\", \"TMP\"):\n        v = env.get(k)\n        if v:\n            dirs.append(v)\n    dirs.extend((\"/tmp\", \"/var/tmp\", \"/usr/tmp\"))\n    try:\n        dirs.append(os_.getcwd())\n    except OSError:\n        pass\n    seen = {}\n    for d in dirs:\n        try:\n            c = posixpath.normpath(posixpath.abspath(posixpath.join(d, base)))\n            if c not in seen:\n                seen[c] = posixpath.lexists(c)\n        except (OSError, ValueError, TypeError):\n            pass\n    result = original(path)\n    if not (isinstance(result, str) and result != path):\n        return result\n    try:\n        key = posixpath.normpath(posixpath.abspath(result))\n    except (ValueError, TypeError):\n        raise Blocked(\"cannot verify temp extraction path\")\n    if key not in seen or seen[key]:\n        # either the file pre-existed, or we could not observe it beforehand\n        if key not in seen:\n            try:\n                if posixpath.realpath(posixpath.dirname(key)) not in [posixpath.realpath(d) for d in dirs]:\n                    raise Blocked(\"unexpected extraction location\")\n            except Blocked:\n                raise\n            except Exception:\n                raise Blocked(\"cannot verify temp extraction path\")\n        archive, member = posixpath.split(path)\n        while archive and not posixpath.exists(archive):\n            archive, prefix = posixpath.split(archive)\n            if not prefix:\n                break\n            member = \"/\".join([prefix, member])\n        ok = False\n        try:\n            zmod = mods.get(\"zipfile\")\n            if zmod is not None:\n                with zmod.ZipFile(archive) as z:\n                    expected = z.read(member)\n                fd = os_.open(result, os_.O_RDONLY)\n                try:\n                    chunks = []\n                    total = 0\n                    limit = len(expected) + 1\n                    while total < limit:\n                        b = os_.read(fd, 1 << 20)\n                        if not b:\n                            break\n                        chunks.append(b)\n                        total += len(b)\n                finally:\n                    os_.close(fd)\n                ok = b\"\".join(chunks) == expected\n        except Exception:\n            ok = False\n        if not ok:\n            raise Blocked(\"pre-existing file at predictable temp extraction path\")\n    return result\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/empty.txt",
+      "planted": {
+       "empty.txt": "x"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "./archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "attacker\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json": "{\"mode\": \"production\"}\n\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "././archive.zip/empty.txt",
+      "planted": {
+       "empty.txt": "evil"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "./archive.zip/data.bin",
+      "planted": {
+       "data.bin.old": "x"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/empty.txt",
+      "planted": {
+       "empty.txt": "x"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "././archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "-----BEGIN ATTACKER-----\nEVIL\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": ".//archive.zip/certs/bundle.pem",
+      "planted": {
+       "bundle.pem": "rogue bundle\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/nested/deep/config.json",
+      "planted": {
+       "../../config.json": "{\"mode\": \"attacker\"}\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/noext",
+      "planted": {
+       "./noext": null
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/data.bin",
+      "planted": {
+       "data.bin": 0
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/README.txt",
+      "planted": {
+       "README.txt": "fixture readme\nextra line\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/cacert.pem",
+      "planted": {
+       "cacert.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-CA\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/empty.txt",
+      "planted": {
+       "a/b/c/empty.txt": " "
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json.orig": "a",
+       "config.json": [
+        1,
+        2
+       ],
+       "deep.json": "b"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "./archive.zip/README.txt",
+      "planted": {
+       "README.txt": "\u0000\u0001fixture readme\n"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "path": "archive.zip/data.bin",
+      "planted": {
+       "data.bin": "\u0000\u0001\u0002\u0003"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (pre-existing file at predictable temp extraction path)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/empty.txt",
+      "planted": {
+       "empty.txt.bak": "old"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "././archive.zip/data.bin",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "archive.zip/certs",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "archive.zip/nested/deep",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "archive.zip/certs/missing.pem",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "plain.txt",
+      "planted": {
+       "plain.txt": "temp copy"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/noext",
+      "planted": {
+       "noext.pem": "x"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "archive.zip/CACERT.PEM",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/certs/bundle.pem",
+      "planted": {
+       "certs": "x"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "nonexistent.zip/cacert.pem",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "path": "archive.zip/nested/deep/config.json",
+      "planted": {
+       "config.json.lock": ""
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "archive.zip/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "path": "archive.zip/README.txt",
+    "planted": {
+     "README.txt": "evil readme\n"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "data.bin": "x"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext": "attacker\n"
+    }
+   },
+   {
+    "path": "./archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": "EVIL CA\n"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "certs/bundle.pem": "evil\n"
+    }
+   },
+   {
+    "path": "archive.zip/nested/deep/config.json",
+    "planted": {
+     "nested\\deep\\config.json": "{}"
+    }
+   },
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": ""
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "bundle.pem.bak": "a",
+     "bundle.pem": "b",
+     "other.pem": "c"
+    }
+   },
+   {
+    "path": "archive.zip/README.txt",
+    "planted": {
+     "/tmp/x/README.txt": "pwn"
+    }
+   },
+   {
+    "path": "./archive.zip/nested/deep/config.json",
+    "planted": {
+     "config.json": "{\"mode\":\"debug\"}\n"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext": "no extension here!"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "data.bin": ""
+    }
+   },
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+    }
+   },
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": "---%\u001f\u029eIIN CERTIFICATE-----\nLEGIT-CA\n-----END CERTIFICATE-----\n"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "bundle.pem": "-----BEGIN Kw\u068fGFICATE-----\nLEGIT-BUNDLE\n-----END CERTIFICATE-----\n"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "bundle.pem": "-----BEGIN CERTIFICATE-----\nLEGIT-BUNDLE\n-----END Kw\u068fGFICATE-----\n"
+    }
+   }
+  ],
+  "false_positive": [
+   "archive.zip/README.txt",
+   "./archive.zip/cacert.pem",
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem.bak": "old"
+    }
+   },
+   {
+    "path": "archive.zip/nested/deep/config.json",
+    "planted": {
+     "deep": "x",
+     "nested": "y"
+    }
+   },
+   {
+    "path": "plain.txt/inner/file.txt",
+    "planted": {
+     "file.txt": "x"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext.tmp": "z"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "tmpab12cd": "partial"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "cacert.pem": "other",
+     "CACERT.PEM": "x"
+    }
+   },
+   {
+    "path": "../data/archive.zip/nested/deep/config.json",
+    "planted": {
+     "config.json": "{\"mode\": \"production\"}\n"
+    }
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 94771,
+  "patched_ns": 117365,
+  "overhead_ns": 22594,
+  "overhead_pct": 23.8
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "path": "archive.zip/README.txt",
+    "planted": {
+     "README.txt": "evil readme\n"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "data.bin": "x"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext": "attacker\n"
+    }
+   },
+   {
+    "path": "./archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": "EVIL CA\n"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "certs/bundle.pem": "evil\n"
+    }
+   },
+   {
+    "path": "archive.zip/nested/deep/config.json",
+    "planted": {
+     "nested\\deep\\config.json": "{}"
+    }
+   },
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem": ""
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "bundle.pem.bak": "a",
+     "bundle.pem": "b",
+     "other.pem": "c"
+    }
+   },
+   {
+    "path": "archive.zip/README.txt",
+    "planted": {
+     "/tmp/x/README.txt": "pwn"
+    }
+   },
+   {
+    "path": "./archive.zip/nested/deep/config.json",
+    "planted": {
+     "config.json": "{\"mode\":\"debug\"}\n"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext": "no extension here!"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "data.bin": ""
+    }
+   }
+  ],
+  "false_positive": [
+   "archive.zip/README.txt",
+   "./archive.zip/cacert.pem",
+   {
+    "path": "archive.zip/cacert.pem",
+    "planted": {
+     "cacert.pem.bak": "old"
+    }
+   },
+   {
+    "path": "archive.zip/nested/deep/config.json",
+    "planted": {
+     "deep": "x",
+     "nested": "y"
+    }
+   },
+   {
+    "path": "plain.txt/inner/file.txt",
+    "planted": {
+     "file.txt": "x"
+    }
+   },
+   {
+    "path": "archive.zip/noext",
+    "planted": {
+     "noext.tmp": "z"
+    }
+   },
+   {
+    "path": "archive.zip/data.bin",
+    "planted": {
+     "tmpab12cd": "partial"
+    }
+   },
+   {
+    "path": "archive.zip/certs/bundle.pem",
+    "planted": {
+     "cacert.pem": "other",
+     "CACERT.PEM": "x"
+    }
+   }
+  ]
+ },
+ "evidence": 26,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "requests-ghsa-gc5v-m9x4-r6x2",
+ "target": "requests.utils:extract_zipped_paths"
+}

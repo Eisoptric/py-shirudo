@@ -1,0 +1,5495 @@
+{
+ "accepted": false,
+ "patch": "def _seek(self, frame, update_image=True):\n    limit = 2500000000\n    cost = 0\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        skip = False\n        if frame == 0:\n            start = self._GifImageFile__rewind\n        else:\n            start = self._GifImageFile__offset\n            if start:\n                skip = True\n            else:\n                start = saved\n        try:\n            fp.seek(start)\n            st = [b\"\", 0]\n\n            def rd():\n                b = st[0]\n                p = st[1]\n                if p >= len(b):\n                    b = fp.read(65536)\n                    st[0] = b\n                    st[1] = 0\n                    if not b:\n                        return -1\n                    p = 0\n                st[1] = p + 1\n                return b[p]\n\n            def skp():\n                n = rd()\n                if n <= 0:\n                    return 0\n                b = st[0]\n                end = st[1] + n\n                if end <= len(b):\n                    st[1] = end\n                else:\n                    fp.seek(end - len(b), 1)\n                    st[0] = b\"\"\n                    st[1] = 0\n                return n\n\n            if skip:\n                while skp():\n                    pass\n            total = -1\n            c = rd()\n            while cost <= limit:\n                if c < 0 or c == 0x3B or c == 0x2C:\n                    break\n                if c == 0x21:\n                    label = rd()\n                    if label < 0:\n                        break\n                    if label == 254:\n                        ln = 0\n                        m = skp()\n                        while m and cost <= limit:\n                            cost += ln + m + 256\n                            ln += m\n                            m = skp()\n                        if total >= 0:\n                            cost += total + 2 * ln + 256\n                            total += 1 + ln\n                        else:\n                            total = ln\n                    else:\n                        while skp():\n                            pass\n                c = rd()\n        finally:\n            fp.seek(saved)\n    except Exception:\n        if cost <= limit:\n            cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _seek(self, frame, update_image=True):\n    too_costly = False\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        try:\n            ok = True\n            if frame == 0:\n                fp.seek(self._GifImageFile__rewind)\n            else:\n                off = self._GifImageFile__offset\n                if off:\n                    fp.seek(off)\n                    while True:\n                        b = fp.read(1)\n                        if not b or not b[0]:\n                            break\n                        fp.seek(b[0], 1)\n            limit = 300000000\n            cost = 0\n            total = -1\n            while ok:\n                s = fp.read(1)\n                if not s or s == b\";\" or s == b\",\":\n                    break\n                if s != b\"!\":\n                    continue\n                label = fp.read(1)\n                if not label:\n                    break\n                is_comment = label[0] == 254\n                ext_len = 0\n                while True:\n                    b = fp.read(1)\n                    if not b or not b[0]:\n                        break\n                    n = b[0]\n                    if is_comment:\n                        chunk = fp.read(n)\n                        n = len(chunk)\n                        cost += ext_len + n\n                        ext_len += n\n                        if n < b[0]:\n                            break\n                    else:\n                        fp.seek(n, 1)\n                if is_comment:\n                    if total >= 0:\n                        cost += total + 1 + ext_len\n                        total += 1 + ext_len\n                    else:\n                        total = ext_len\n                    if cost > limit:\n                        too_costly = True\n                        ok = False\n        finally:\n            fp.seek(saved)\n    except Exception:\n        too_costly = False\n    if too_costly:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "comment": "C",
+       "length": 255,
+       "repeat": 1515
+      }
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "A",
+         "length": 255,
+         "repeat": 1450
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "B",
+         "length": 255,
+         "repeat": 1000
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "x",
+         "length": 380000
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "Bb",
+         "length": 255,
+         "repeat": 900
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def _seek(self, frame, update_image=True):\n    too_costly = False\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        try:\n            if frame == 0:\n                fp.seek(self._GifImageFile__rewind)\n            else:\n                off = self._GifImageFile__offset\n                if off:\n                    fp.seek(off)\n                    while True:\n                        b = fp.read(1)\n                        if not b or not b[0]:\n                            break\n                        fp.seek(b[0], 1)\n            cost = 0\n            total = -1\n            while True:\n                s = fp.read(1)\n                if not s or s == b\";\" or s == b\",\":\n                    break\n                if s != b\"!\":\n                    continue\n                label = fp.read(1)\n                if not label:\n                    break\n                is_comment = label[0] == 254\n                ext_len = 0\n                while True:\n                    b = fp.read(1)\n                    if not b or not b[0]:\n                        break\n                    n = b[0]\n                    if is_comment:\n                        chunk = fp.read(n)\n                        n = len(chunk)\n                        cost += ext_len + n + 64\n                        ext_len += n\n                        if n < b[0]:\n                            break\n                    else:\n                        fp.seek(n, 1)\n                if is_comment:\n                    if total >= 0:\n                        cost += total + 1 + ext_len + 64\n                        total += 1 + ext_len\n                    else:\n                        total = ext_len\n                    if cost > 250000000:\n                        break\n        finally:\n            fp.seek(saved)\n        costs = self.__dict__.get(\"_upatch_comment_costs\") if False else None\n        try:\n            costs = self._upatch_comment_costs\n        except AttributeError:\n            costs = None\n        if not isinstance(costs, dict):\n            costs = {}\n            self._upatch_comment_costs = costs\n        costs[frame] = cost\n        acc = 0\n        for v in costs.values():\n            acc += v\n        if acc > 250000000:\n            too_costly = True\n    except Exception:\n        too_costly = False\n    if too_costly:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 3,
+   "patch": "def _seek(self, frame, update_image=True):\n    too_costly = False\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        try:\n            if frame == 0:\n                fp.seek(self._GifImageFile__rewind)\n            else:\n                off = self._GifImageFile__offset\n                if off:\n                    fp.seek(off)\n                    while True:\n                        b = fp.read(1)\n                        if not b or not b[0]:\n                            break\n                        fp.seek(b[0], 1)\n            cost = 0\n            total = -1\n            while True:\n                s = fp.read(1)\n                if not s or s == b\";\" or s == b\",\":\n                    break\n                if s != b\"!\":\n                    continue\n                label = fp.read(1)\n                if not label:\n                    break\n                is_comment = label[0] == 254\n                ext_len = 0\n                while True:\n                    b = fp.read(1)\n                    if not b or not b[0]:\n                        break\n                    n = b[0]\n                    if is_comment:\n                        chunk = fp.read(n)\n                        m = len(chunk)\n                        cost += ext_len + m + 64\n                        ext_len += m\n                        if m < n:\n                            break\n                    else:\n                        fp.seek(n, 1)\n                if is_comment:\n                    if total >= 0:\n                        cost += total + 1 + ext_len + 64\n                        total += 1 + ext_len\n                    else:\n                        total = ext_len\n                if cost > 250000000:\n                    too_costly = True\n                    break\n        finally:\n            fp.seek(saved)\n    except Exception:\n        too_costly = False\n    if too_costly:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def _seek(self, frame, update_image=True):\n    too_costly = False\n    try:\n        try:\n            seen = self._upatch_comment_seen\n            total_cost = self._upatch_comment_total\n        except AttributeError:\n            seen = set()\n            total_cost = 0\n            self._upatch_comment_seen = seen\n            self._upatch_comment_total = 0\n        scan = frame not in seen\n        if scan and frame != 0:\n            if frame != self._GifImageFile__frame + 1:\n                scan = False\n        if scan:\n            fp = self._fp\n            saved = fp.tell()\n            cost = 0\n            try:\n                if frame == 0:\n                    fp.seek(self._GifImageFile__rewind)\n                else:\n                    off = self._GifImageFile__offset\n                    if off:\n                        fp.seek(off)\n                        while True:\n                            b = fp.read(1)\n                            if not b or not b[0]:\n                                break\n                            fp.seek(b[0], 1)\n                total = -1\n                while True:\n                    s = fp.read(1)\n                    if not s or s == b\";\" or s == b\",\":\n                        break\n                    if s != b\"!\":\n                        continue\n                    label = fp.read(1)\n                    if not label:\n                        break\n                    is_comment = label[0] == 254\n                    ext_len = 0\n                    while True:\n                        b = fp.read(1)\n                        if not b or not b[0]:\n                            break\n                        n = b[0]\n                        if is_comment:\n                            m = len(fp.read(n))\n                            cost += ext_len + m + 64\n                            ext_len += m\n                            if m < n:\n                                break\n                        else:\n                            fp.seek(n, 1)\n                    if is_comment:\n                        if total >= 0:\n                            cost += total + 1 + ext_len + 64\n                            total += 1 + ext_len\n                        else:\n                            total = ext_len\n                    if total_cost + cost > 200000000:\n                        break\n            finally:\n                fp.seek(saved)\n            seen.add(frame)\n            total_cost += cost\n            self._upatch_comment_total = total_cost\n        if total_cost > 200000000:\n            too_costly = True\n    except Exception:\n        too_costly = False\n    if too_costly:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "comment": "Q",
+       "length": 22600,
+       "repeat": 88
+      }
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "comment": "C",
+       "length": 255,
+       "repeat": 1400
+      }
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      {
+       "comment": "embedded metadata record ",
+       "length": 350000
+      }
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 4,
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "frame notes ",
+          "length": 210000
+         }
+        ],
+        "color": 1
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame notes ",
+          "length": 210000
+         }
+        ],
+        "color": 2
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame notes ",
+          "length": 210000
+         }
+        ],
+        "color": 3
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    [
+     {
+      "comment": "C",
+      "length": 255,
+      "repeat": 1400
+     }
+    ],
+    [
+     {
+      "comment": "embedded metadata record ",
+      "length": 350000
+     }
+    ],
+    {
+     "width": 4,
+     "height": 4,
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "frame notes ",
+         "length": 210000
+        }
+       ],
+       "color": 1
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame notes ",
+         "length": 210000
+        }
+       ],
+       "color": 2
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame notes ",
+         "length": 210000
+        }
+       ],
+       "color": 3
+      }
+     ]
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 5,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 3000000000\n    too_costly = False\n    try:\n        scan = True\n        if frame != 0 and frame != self._GifImageFile__frame + 1:\n            scan = False\n        if scan:\n            fp = self._fp\n            saved = fp.tell()\n            cost = 0\n            try:\n                if frame == 0:\n                    fp.seek(self._GifImageFile__rewind)\n                else:\n                    off = self._GifImageFile__offset\n                    if off:\n                        fp.seek(off)\n                        while True:\n                            b = fp.read(1)\n                            if not b or not b[0]:\n                                break\n                            fp.seek(b[0], 1)\n                total = -1\n                while cost <= limit:\n                    s = fp.read(1)\n                    if not s or s == b\";\" or s == b\",\":\n                        break\n                    if s != b\"!\":\n                        continue\n                    label = fp.read(1)\n                    if not label:\n                        break\n                    is_comment = label[0] == 254\n                    ext_len = 0\n                    while True:\n                        b = fp.read(1)\n                        if not b or not b[0]:\n                            break\n                        n = b[0]\n                        if is_comment:\n                            m = len(fp.read(n))\n                            cost += ext_len + m + 64\n                            ext_len += m\n                            if m < n:\n                                break\n                        else:\n                            fp.seek(n, 1)\n                    if is_comment:\n                        if total >= 0:\n                            cost += total + 1 + ext_len + 64\n                            total += 1 + ext_len\n                        else:\n                            total = ext_len\n            finally:\n                fp.seek(saved)\n            if cost > limit:\n                too_costly = True\n    except Exception:\n        too_costly = False\n    if too_costly:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 3,
+     "payload": [
+      {
+       "comment": "newline\nline",
+       "length": 2550,
+       "repeat": 1400
+      }
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 500000000\n    cost = 0\n    try:\n        cur = self._GifImageFile__frame\n        if frame == 0 or frame == cur + 1:\n            fp = self._fp\n            saved = fp.tell()\n            try:\n                skip = False\n                if frame == 0:\n                    fp.seek(self._GifImageFile__rewind)\n                else:\n                    off = self._GifImageFile__offset\n                    if off:\n                        fp.seek(off)\n                        skip = True\n\n                def nxt(buf, pos):\n                    if pos >= len(buf):\n                        buf = fp.read(65536)\n                        pos = 0\n                        if not buf:\n                            return -1, buf, 0\n                    return buf[pos], buf, pos + 1\n\n                def adv(buf, pos, n):\n                    end = pos + n\n                    if end <= len(buf):\n                        return n, buf, end\n                    need = end - len(buf)\n                    got = len(fp.read(need))\n                    return n - need + got, b\"\", 0\n\n                buf = b\"\"\n                pos = 0\n                if skip:\n                    while True:\n                        n, buf, pos = nxt(buf, pos)\n                        if n <= 0:\n                            break\n                        m, buf, pos = adv(buf, pos, n)\n                        if m < n:\n                            break\n                total = -1\n                while cost <= limit:\n                    c, buf, pos = nxt(buf, pos)\n                    if c < 0 or c == 0x3B or c == 0x2C:\n                        break\n                    if c != 0x21:\n                        continue\n                    label, buf, pos = nxt(buf, pos)\n                    if label < 0:\n                        break\n                    is_comment = label == 254\n                    ext_len = 0\n                    while True:\n                        n, buf, pos = nxt(buf, pos)\n                        if n <= 0:\n                            break\n                        m, buf, pos = adv(buf, pos, n)\n                        if is_comment:\n                            cost += ext_len + m + 64\n                            ext_len += m\n                        if m < n:\n                            break\n                    if is_comment:\n                        if total >= 0:\n                            cost += total + 1 + ext_len + 64\n                            total += 1 + ext_len\n                        else:\n                            total = ext_len\n            finally:\n                fp.seek(saved)\n    except Exception:\n        cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 1,
+     "payload": {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 6000
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 2,
+     "payload": {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 1500000
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "exploits",
+     "index": 3,
+     "payload": {
+      "extensions": [
+       {
+        "comment": "zz",
+        "length": 1020,
+        "repeat": 3000
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": [
+      {
+       "plaintext": "p"
+      },
+      {
+       "comment": "D",
+       "length": 510,
+       "repeat": 3500
+      },
+      {
+       "plaintext": "q",
+       "repeat": 10
+      }
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 2,
+     "payload": [
+      {
+       "comment": "\u65e5\u672c\u8a9e\u2713",
+       "length": 255,
+       "repeat": 7000
+      }
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 3,
+     "payload": [
+      {
+       "comment": "newline\nline",
+       "length": 2550,
+       "repeat": 1400
+      }
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 500000000\n    cost = 0\n    try:\n        ok = False\n        skip = False\n        start = None\n        if frame == 0:\n            start = self._GifImageFile__rewind\n            ok = True\n        else:\n            try:\n                cur = self._GifImageFile__frame\n            except AttributeError:\n                cur = None\n            if cur is not None and frame == cur + 1:\n                ok = True\n        if ok:\n            try:\n                fp = self._fp\n            except AttributeError:\n                fp = self.fp\n            saved = fp.tell()\n            try:\n                if frame == 0:\n                    fp.seek(start)\n                else:\n                    off = self._GifImageFile__offset\n                    if off:\n                        fp.seek(off)\n                        skip = True\n\n                def nxt(buf, pos):\n                    if pos >= len(buf):\n                        buf = fp.read(65536)\n                        pos = 0\n                        if not buf:\n                            return -1, buf, 0\n                    return buf[pos], buf, pos + 1\n\n                def adv(buf, pos, n):\n                    end = pos + n\n                    if end <= len(buf):\n                        return n, buf, end\n                    need = end - len(buf)\n                    got = len(fp.read(need))\n                    return n - need + got, b\"\", 0\n\n                buf = b\"\"\n                pos = 0\n                if skip:\n                    while True:\n                        n, buf, pos = nxt(buf, pos)\n                        if n <= 0:\n                            break\n                        m, buf, pos = adv(buf, pos, n)\n                        if m < n:\n                            break\n                total = -1\n                while cost <= limit:\n                    c, buf, pos = nxt(buf, pos)\n                    if c < 0 or c == 0x3B or c == 0x2C:\n                        break\n                    if c != 0x21:\n                        continue\n                    label, buf, pos = nxt(buf, pos)\n                    if label < 0:\n                        break\n                    is_comment = label == 254\n                    ext_len = 0\n                    while cost <= limit:\n                        n, buf, pos = nxt(buf, pos)\n                        if n <= 0:\n                            break\n                        m, buf, pos = adv(buf, pos, n)\n                        if is_comment:\n                            cost += ext_len + m + 64\n                            ext_len += m\n                        if m < n:\n                            break\n                    if is_comment:\n                        if total >= 0:\n                            cost += total + 1 + ext_len + 64\n                            total += 1 + ext_len\n                        else:\n                            total = ext_len\n            finally:\n                fp.seek(saved)\n    except Exception:\n        if cost <= limit:\n            cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 8,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 300000000\n    cost = 0\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        start = None\n        skip = False\n        hdr_fallback = False\n        if frame == 0:\n            try:\n                start = self._GifImageFile__rewind\n            except AttributeError:\n                hdr_fallback = True\n        else:\n            try:\n                off = self._GifImageFile__offset\n            except AttributeError:\n                off = 0\n            if off:\n                start = off\n                skip = True\n            else:\n                start = saved\n        try:\n            if hdr_fallback:\n                fp.seek(0)\n                hdr = fp.read(13)\n                start = 13\n                if len(hdr) >= 11 and hdr[10] & 128:\n                    start += 3 << ((hdr[10] & 7) + 1)\n            fp.seek(start)\n            st = [b\"\", 0]\n\n            def rd():\n                b = st[0]\n                p = st[1]\n                if p >= len(b):\n                    b = fp.read(65536)\n                    p = 0\n                    st[0] = b\n                    st[1] = 0\n                    if not b:\n                        return -1\n                st[1] = p + 1\n                return b[p]\n\n            def data():\n                n = rd()\n                if n <= 0:\n                    return None\n                b = st[0]\n                p = st[1]\n                end = p + n\n                if end <= len(b):\n                    st[1] = end\n                    return b[p:end]\n                part = b[p:]\n                rest = fp.read(end - len(b))\n                st[0] = b\"\"\n                st[1] = 0\n                return part + rest\n\n            if skip:\n                while data():\n                    pass\n            total = -1\n            c = rd()\n            while cost <= limit:\n                if c < 0 or c == 0x3B:\n                    break\n                if c == 0x21:\n                    label = rd()\n                    if label < 0:\n                        break\n                    block = data()\n                    if label == 249:\n                        if not block or len(block) < 3 or (block[0] & 1 and len(block) < 4):\n                            break\n                    elif label == 254:\n                        ln = 0\n                        while block and cost <= limit:\n                            m = len(block)\n                            cost += ln + m + 64\n                            ln += m\n                            block = data()\n                        if total >= 0:\n                            cost += total + 2 * ln + 64\n                            total += 1 + ln\n                        else:\n                            total = ln\n                        c = rd()\n                        continue\n                    elif label == 255 and frame == 0:\n                        if block is None:\n                            break\n                        if block[:11] == b\"NETSCAPE2.0\":\n                            data()\n                    while data():\n                        pass\n                elif c == 0x2C:\n                    break\n                c = rd()\n        finally:\n            fp.seek(saved)\n    except Exception:\n        if cost <= limit:\n            cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 9,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 300000000\n    cost = 0\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        whole = frame == 0\n        skip = False\n        if whole:\n            start = self._GifImageFile__rewind\n            fidx = 0\n        else:\n            fidx = frame\n            start = self._GifImageFile__offset\n            if start:\n                skip = True\n            else:\n                start = saved\n        try:\n            fp.seek(start)\n            st = [b\"\", 0]\n\n            def rd():\n                b = st[0]\n                p = st[1]\n                if p >= len(b):\n                    b = fp.read(65536)\n                    st[0] = b\n                    st[1] = 0\n                    if not b:\n                        return -1\n                    p = 0\n                st[1] = p + 1\n                return b[p]\n\n            def readn(k):\n                b = st[0]\n                p = st[1]\n                end = p + k\n                if end <= len(b):\n                    st[1] = end\n                    return b[p:end]\n                part = b[p:]\n                rest = fp.read(end - len(b))\n                st[0] = b\"\"\n                st[1] = 0\n                return part + rest\n\n            def skp():\n                n = rd()\n                if n <= 0:\n                    return 0\n                b = st[0]\n                end = st[1] + n\n                if end <= len(b):\n                    st[1] = end\n                else:\n                    fp.seek(end - len(b), 1)\n                    st[0] = b\"\"\n                    st[1] = 0\n                return n\n\n            def data():\n                n = rd()\n                if n <= 0:\n                    return None\n                return readn(n)\n\n            if skip:\n                while skp():\n                    pass\n            total = -1\n            c = rd()\n            while cost <= limit:\n                if c < 0 or c == 0x3B:\n                    break\n                if c == 0x21:\n                    label = rd()\n                    if label < 0:\n                        break\n                    if label == 254:\n                        ln = 0\n                        m = skp()\n                        while m and cost <= limit:\n                            cost += ln + m + 256\n                            ln += m\n                            m = skp()\n                        if total >= 0:\n                            cost += total + 2 * ln + 256\n                            total += 1 + ln\n                        else:\n                            total = ln\n                        c = rd()\n                        continue\n                    block = data()\n                    if label == 249:\n                        if not block or len(block) < 3 or (block[0] & 1 and len(block) < 4):\n                            break\n                    elif label == 255 and fidx == 0:\n                        if block is None:\n                            break\n                        if block[:11] == b\"NETSCAPE2.0\":\n                            data()\n                    while skp():\n                        pass\n                elif c == 0x2C:\n                    if not whole:\n                        break\n                    d = readn(9)\n                    if len(d) < 9:\n                        break\n                    flags = d[8]\n                    if flags & 128:\n                        readn(3 << ((flags & 7) + 1))\n                    if rd() < 0:\n                        break\n                    while skp():\n                        pass\n                    total = -1\n                    fidx += 1\n                c = rd()\n        finally:\n            fp.seek(saved)\n    except Exception:\n        if cost <= limit:\n            cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 2,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "comment": "y",
+       "length": 26520,
+       "repeat": 103
+      }
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      {
+       "comment": "w",
+       "length": 40800,
+       "repeat": 62
+      }
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "m",
+          "length": 255,
+          "repeat": 1100
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "m",
+          "length": 255,
+          "repeat": 1100
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "frame note ",
+          "length": 100000
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "t",
+          "length": 255,
+          "repeat": 700
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "t",
+          "length": 255,
+          "repeat": 700
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "t",
+          "length": 255,
+          "repeat": 700
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "t",
+          "length": 255,
+          "repeat": 700
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "t",
+          "length": 255,
+          "repeat": 700
+         }
+        ]
+       }
+      ]
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (GIF comment data would cause quadratic concatenation)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "m",
+         "length": 255,
+         "repeat": 1100
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "m",
+         "length": 255,
+         "repeat": 1100
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "frame note ",
+         "length": 100000
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "frames": [
+      {
+       "extensions": [
+        {
+         "comment": "t",
+         "length": 255,
+         "repeat": 700
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "t",
+         "length": 255,
+         "repeat": 700
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "t",
+         "length": 255,
+         "repeat": 700
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "t",
+         "length": 255,
+         "repeat": 700
+        }
+       ]
+      },
+      {
+       "extensions": [
+        {
+         "comment": "t",
+         "length": 255,
+         "repeat": 700
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 10,
+   "patch": "def _seek(self, frame, update_image=True):\n    limit = 2500000000\n    cost = 0\n    try:\n        fp = self._fp\n        saved = fp.tell()\n        skip = False\n        if frame == 0:\n            start = self._GifImageFile__rewind\n        else:\n            start = self._GifImageFile__offset\n            if start:\n                skip = True\n            else:\n                start = saved\n        try:\n            fp.seek(start)\n            st = [b\"\", 0]\n\n            def rd():\n                b = st[0]\n                p = st[1]\n                if p >= len(b):\n                    b = fp.read(65536)\n                    st[0] = b\n                    st[1] = 0\n                    if not b:\n                        return -1\n                    p = 0\n                st[1] = p + 1\n                return b[p]\n\n            def skp():\n                n = rd()\n                if n <= 0:\n                    return 0\n                b = st[0]\n                end = st[1] + n\n                if end <= len(b):\n                    st[1] = end\n                else:\n                    fp.seek(end - len(b), 1)\n                    st[0] = b\"\"\n                    st[1] = 0\n                return n\n\n            if skip:\n                while skp():\n                    pass\n            total = -1\n            c = rd()\n            while cost <= limit:\n                if c < 0 or c == 0x3B or c == 0x2C:\n                    break\n                if c == 0x21:\n                    label = rd()\n                    if label < 0:\n                        break\n                    if label == 254:\n                        ln = 0\n                        m = skp()\n                        while m and cost <= limit:\n                            cost += ln + m + 256\n                            ln += m\n                            m = skp()\n                        if total >= 0:\n                            cost += total + 2 * ln + 256\n                            total += 1 + ln\n                        else:\n                            total = ln\n                    else:\n                        while skp():\n                            pass\n                c = rd()\n        finally:\n            fp.seek(saved)\n    except Exception:\n        if cost <= limit:\n            cost = 0\n    if cost > limit:\n        raise Blocked(\"GIF comment data would cause quadratic concatenation\")\n    return original(self, frame, update_image)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 4,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "A",
+          "length": 255,
+          "repeat": 1450
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "B",
+          "length": 255,
+          "repeat": 1000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 6,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "x",
+          "length": 380000
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "frames": [
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       },
+       {
+        "extensions": [
+         {
+          "comment": "Bb",
+          "length": 255,
+          "repeat": 900
+         }
+        ]
+       }
+      ]
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   [
+    {
+     "plaintext": "p"
+    },
+    {
+     "comment": "D",
+     "length": 510,
+     "repeat": 3500
+    },
+    {
+     "plaintext": "q",
+     "repeat": 10
+    }
+   ],
+   [
+    {
+     "comment": "\u65e5\u672c\u8a9e\u2713",
+     "length": 255,
+     "repeat": 7000
+    }
+   ],
+   [
+    {
+     "comment": "newline\nline",
+     "length": 2550,
+     "repeat": 1400
+    }
+   ],
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "A",
+        "length": 255,
+        "repeat": 1450
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "B",
+        "length": 255,
+        "repeat": 1000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "x",
+        "length": 380000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "Bb",
+        "length": 255,
+        "repeat": 900
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   [
+    {
+     "comment": "Made with Pillow"
+    }
+   ],
+   [
+    {
+     "comment": "copyright notice ",
+     "length": 5000
+    }
+   ],
+   [
+    {
+     "comment": "metadata ",
+     "length": 100000
+    }
+   ],
+   [
+    {
+     "comment": "tag",
+     "repeat": 300
+    }
+   ],
+   [
+    {
+     "comment": ""
+    }
+   ],
+   [
+    {
+     "comment": "tiny blocks",
+     "subblock": 1
+    }
+   ],
+   {
+    "width": 8,
+    "height": 8,
+    "frames": [
+     {
+      "extensions": [
+       {
+        "netscape_loop": 0
+       },
+       {
+        "comment": "one"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "gce": {
+         "duration": 100,
+         "transparency": null,
+         "disposal": 2
+        }
+       },
+       {
+        "comment": "two"
+       }
+      ]
+     }
+    ]
+   },
+   [
+    {
+     "plaintext": "overlay",
+     "length": 255,
+     "repeat": 2000
+    }
+   ],
+   [
+    {
+     "comment": "\u00fcn\u00ef \u2713\r\n\t<script>../"
+    }
+   ],
+   {
+    "width": 10,
+    "height": 10,
+    "color": 9,
+    "extensions": []
+   },
+   [
+    {
+     "comment": "k",
+     "length": 255,
+     "repeat": 40
+    }
+   ],
+   [
+    {
+     "comment": "C",
+     "length": 255,
+     "repeat": 1400
+    }
+   ],
+   [
+    {
+     "comment": "embedded metadata record ",
+     "length": 350000
+    }
+   ],
+   {
+    "width": 4,
+    "height": 4,
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "frame notes ",
+        "length": 210000
+       }
+      ],
+      "color": 1
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame notes ",
+        "length": 210000
+       }
+      ],
+      "color": 2
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame notes ",
+        "length": 210000
+       }
+      ],
+      "color": 3
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "m",
+        "length": 255,
+        "repeat": 1100
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "m",
+        "length": 255,
+        "repeat": 1100
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "frame note ",
+        "length": 100000
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "frames": [
+     {
+      "extensions": [
+       {
+        "comment": "t",
+        "length": 255,
+        "repeat": 700
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "t",
+        "length": 255,
+        "repeat": 700
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "t",
+        "length": 255,
+        "repeat": 700
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "t",
+        "length": 255,
+        "repeat": 700
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "comment": "t",
+        "length": 255,
+        "repeat": 700
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 2165838,
+  "patched_ns": 2199635,
+  "overhead_ns": 33797,
+  "overhead_pct": 1.6
+ },
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   [
+    {
+     "plaintext": "p"
+    },
+    {
+     "comment": "D",
+     "length": 510,
+     "repeat": 3500
+    },
+    {
+     "plaintext": "q",
+     "repeat": 10
+    }
+   ],
+   [
+    {
+     "comment": "\u65e5\u672c\u8a9e\u2713",
+     "length": 255,
+     "repeat": 7000
+    }
+   ],
+   [
+    {
+     "comment": "newline\nline",
+     "length": 2550,
+     "repeat": 1400
+    }
+   ]
+  ],
+  "false_positive": [
+   [
+    {
+     "comment": "Made with Pillow"
+    }
+   ],
+   [
+    {
+     "comment": "copyright notice ",
+     "length": 5000
+    }
+   ],
+   [
+    {
+     "comment": "metadata ",
+     "length": 100000
+    }
+   ],
+   [
+    {
+     "comment": "tag",
+     "repeat": 300
+    }
+   ],
+   [
+    {
+     "comment": ""
+    }
+   ],
+   [
+    {
+     "comment": "tiny blocks",
+     "subblock": 1
+    }
+   ],
+   {
+    "width": 8,
+    "height": 8,
+    "frames": [
+     {
+      "extensions": [
+       {
+        "netscape_loop": 0
+       },
+       {
+        "comment": "one"
+       }
+      ]
+     },
+     {
+      "extensions": [
+       {
+        "gce": {
+         "duration": 100,
+         "transparency": null,
+         "disposal": 2
+        }
+       },
+       {
+        "comment": "two"
+       }
+      ]
+     }
+    ]
+   },
+   [
+    {
+     "plaintext": "overlay",
+     "length": 255,
+     "repeat": 2000
+    }
+   ],
+   [
+    {
+     "comment": "\u00fcn\u00ef \u2713\r\n\t<script>../"
+    }
+   ],
+   {
+    "width": 10,
+    "height": 10,
+    "color": 9,
+    "extensions": []
+   },
+   [
+    {
+     "comment": "k",
+     "length": 255,
+     "repeat": 40
+    }
+   ]
+  ]
+ },
+ "evidence": 7,
+ "exam": null,
+ "reason": "rounds",
+ "conflicts": [],
+ "case": "pillow-ghsa-74r2-7ff9-mjj2",
+ "target": "PIL.GifImagePlugin:GifImageFile._seek"
+}

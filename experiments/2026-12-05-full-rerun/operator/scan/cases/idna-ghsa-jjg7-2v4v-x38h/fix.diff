@@ -1,0 +1,8 @@
+diff --git a/idna/package_data.py b/idna/package_data.py
+index c5b7220..ed81113 100644
+--- a/idna/package_data.py
++++ b/idna/package_data.py
+@@ -1,2 +1,2 @@
+-__version__ = '3.6'
++__version__ = '3.7'
+ 

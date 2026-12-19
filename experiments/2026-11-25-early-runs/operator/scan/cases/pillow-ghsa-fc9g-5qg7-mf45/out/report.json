@@ -1,0 +1,718 @@
+{
+ "accepted": true,
+ "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or not isinstance(comment, (str, bytes, bytearray)) or len(comment) <= 4096:\n        return original(im, info)\n    if isinstance(comment, str):\n        comment = comment.encode()\n    comment = bytes(comment)\n    info2 = dict(info)\n    del info2[\"comment\"]\n    header = original(im, info2)\n    first = header[0]\n    header[0] = b\"GIF89a\" + first[6:]\n    header.append(b\"!\\xfe\")\n    n = len(comment)\n    for i in range(0, n, 255):\n        sub = comment[i : i + 255]\n        header.append(bytes((len(sub),)) + sub)\n    header.append(b\"\\x00\")\n    return header\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or not isinstance(comment, (str, bytes, bytearray)) or len(comment) <= 4096:\n        return original(im, info)\n    if isinstance(comment, str):\n        comment = comment.encode()\n    comment = bytes(comment)\n    info2 = dict(info)\n    del info2[\"comment\"]\n    header = original(im, info2)\n    first = header[0]\n    header[0] = b\"GIF89a\" + first[6:]\n    header.append(b\"!\\xfe\")\n    n = len(comment)\n    for i in range(0, n, 255):\n        sub = comment[i : i + 255]\n        header.append(bytes((len(sub),)) + sub)\n    header.append(b\"\\x00\")\n    return header\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\udbff\udfff",
+      "repeat": 1572864,
+      "loop": 0
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u2603",
+      "repeat": 1572864,
+      "duration": 10,
+      "size": [
+       64,
+       1
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "0123456789abcdef",
+      "repeat": 98304,
+      "loop": 65535,
+      "duration": 65535
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "k",
+      "repeat": 4097
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u00e9",
+      "repeat": 4096,
+      "loop": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u0000\u00ff!\u00fe;",
+      "bytes": true,
+      "repeat": 1000,
+      "duration": 30,
+      "size": [
+       1,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or not isinstance(comment, (str, bytes, bytearray)) or len(comment) <= 4096:\n        return original(im, info)\n    if isinstance(comment, str):\n        comment = comment.encode()\n    comment = bytes(comment)\n    info2 = dict(info)\n    del info2[\"comment\"]\n    header = original(im, info2)\n    first = header[0]\n    header[0] = b\"GIF89a\" + first[6:]\n    header.append(b\"!\\xfe\")\n    n = len(comment)\n    for i in range(0, n, 255):\n        sub = comment[i : i + 255]\n        header.append(bytes((len(sub),)) + sub)\n    header.append(b\"\\x00\")\n    return header\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "C",
+      "repeat": 1572864,
+      "loop": 7,
+      "duration": 90,
+      "size": [
+       64,
+       64
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u00df",
+      "repeat": 786000,
+      "size": [
+       2,
+       2
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u0000;\u00ff",
+      "repeat": 500000,
+      "bytes": true,
+      "loop": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u65e5",
+      "repeat": 4097,
+      "duration": 10
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u00fe!",
+      "bytes": true,
+      "repeat": 2049,
+      "size": [
+       64,
+       1
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "q",
+      "repeat": 4096,
+      "loop": 65535
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "0123456789",
+      "repeat": 120000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "ab",
+      "repeat": 600000,
+      "bytes": true,
+      "loop": 65535
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u00a9",
+      "repeat": 600000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u20ac price ",
+      "repeat": 133000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "R",
+      "repeat": 1000000.0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "Y",
+      "repeat": 1020000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "pad",
+      "repeat": 10000000,
+      "bytes": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "GIF89a",
+      "repeat": 180000,
+      "duration": 0,
+      "size": [
+       2,
+       64
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u0080",
+      "repeat": 1100000,
+      "bytes": true
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "<x:xmpmeta>",
+      "repeat": 90000,
+      "loop": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": "\u00ff\u00fe",
+      "repeat": 350000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "Generated by ImageMagick"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "thumbnail v2",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "z",
+      "repeat": 254
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "q",
+      "repeat": 766,
+      "duration": 80
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "Some long caption text for an animated banner. ",
+      "repeat": 1300
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "k",
+      "repeat": 200000,
+      "bytes": true
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u00e9t\u00e9 \u00e0 Paris",
+      "loop": 0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u0001\u0002\u00fe!",
+      "bytes": true,
+      "repeat": 300
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "",
+      "duration": 100,
+      "size": [
+       64,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "license: CC-BY-4.0\nauthor: someone\n",
+      "repeat": 2
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "\u4e2d\u6587\u8bf4\u660e",
+      "repeat": 5000,
+      "loop": 4
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "comment": "\u65e5",
+    "repeat": 450000
+   },
+   {
+    "comment": "\ud83d\ude00",
+    "repeat": 300000,
+    "duration": 50
+   },
+   {
+    "comment": "\u0000",
+    "repeat": 1200000,
+    "bytes": true
+   },
+   {
+    "comment": "\n",
+    "repeat": 1100000,
+    "loop": 5
+   },
+   {
+    "comment": "Z",
+    "repeat": 1530000,
+    "size": [
+     64,
+     64
+    ]
+   },
+   {
+    "comment": "!\u00fe\u0000",
+    "repeat": 400000,
+    "bytes": true
+   },
+   {
+    "comment": "\u00ff",
+    "repeat": 1000000,
+    "bytes": true
+   },
+   {
+    "comment": "\u00e9",
+    "repeat": 700000
+   },
+   {
+    "comment": "overflow",
+    "repeat": 99999999
+   },
+   {
+    "comment": "metadata ",
+    "repeat": "120000",
+    "loop": 0,
+    "duration": 20
+   },
+   {
+    "comment": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    "repeat": 5000
+   },
+   {
+    "comment": " \t\r\n",
+    "repeat": 300000,
+    "size": [
+     1,
+     1
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "comment": "Created with GIMP"
+   },
+   "copyright 2026 example corp",
+   {
+    "comment": "a",
+    "repeat": 255
+   },
+   {
+    "comment": "b",
+    "repeat": 510,
+    "loop": 0
+   },
+   {
+    "comment": "\u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8 ",
+    "repeat": 200
+   },
+   {
+    "comment": "\u0000\u00ff",
+    "bytes": true,
+    "repeat": 1000
+   },
+   {
+    "comment": "!\u00fe\u0000;",
+    "bytes": true
+   },
+   {
+    "comment": "frame info",
+    "loop": 2,
+    "duration": 40
+   },
+   {
+    "comment": "",
+    "loop": 0
+   },
+   {
+    "comment": "exif-like metadata field; ",
+    "repeat": 2500
+   },
+   {
+    "comment": "line\n",
+    "repeat": 500
+   },
+   {
+    "comment": "\ud83d\ude00\ud83c\udf89",
+    "repeat": 20,
+    "size": [
+     32,
+     32
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 59490,
+  "patched_ns": 66781,
+  "overhead_ns": 7291,
+  "overhead_pct": 12.3
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "comment": "\u65e5",
+    "repeat": 450000
+   },
+   {
+    "comment": "\ud83d\ude00",
+    "repeat": 300000,
+    "duration": 50
+   },
+   {
+    "comment": "\u0000",
+    "repeat": 1200000,
+    "bytes": true
+   },
+   {
+    "comment": "\n",
+    "repeat": 1100000,
+    "loop": 5
+   },
+   {
+    "comment": "Z",
+    "repeat": 1530000,
+    "size": [
+     64,
+     64
+    ]
+   },
+   {
+    "comment": "!\u00fe\u0000",
+    "repeat": 400000,
+    "bytes": true
+   },
+   {
+    "comment": "\u00ff",
+    "repeat": 1000000,
+    "bytes": true
+   },
+   {
+    "comment": "\u00e9",
+    "repeat": 700000
+   },
+   {
+    "comment": "overflow",
+    "repeat": 99999999
+   },
+   {
+    "comment": "metadata ",
+    "repeat": "120000",
+    "loop": 0,
+    "duration": 20
+   },
+   {
+    "comment": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    "repeat": 5000
+   },
+   {
+    "comment": " \t\r\n",
+    "repeat": 300000,
+    "size": [
+     1,
+     1
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "comment": "Created with GIMP"
+   },
+   "copyright 2026 example corp",
+   {
+    "comment": "a",
+    "repeat": 255
+   },
+   {
+    "comment": "b",
+    "repeat": 510,
+    "loop": 0
+   },
+   {
+    "comment": "\u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8 ",
+    "repeat": 200
+   },
+   {
+    "comment": "\u0000\u00ff",
+    "bytes": true,
+    "repeat": 1000
+   },
+   {
+    "comment": "!\u00fe\u0000;",
+    "bytes": true
+   },
+   {
+    "comment": "frame info",
+    "loop": 2,
+    "duration": 40
+   },
+   {
+    "comment": "",
+    "loop": 0
+   },
+   {
+    "comment": "exif-like metadata field; ",
+    "repeat": 2500
+   },
+   {
+    "comment": "line\n",
+    "repeat": 500
+   },
+   {
+    "comment": "\ud83d\ude00\ud83c\udf89",
+    "repeat": 20,
+    "size": [
+     32,
+     32
+    ]
+   }
+  ]
+ },
+ "evidence": 24,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-fc9g-5qg7-mf45",
+ "target": "PIL.GifImagePlugin:_get_global_header"
+}

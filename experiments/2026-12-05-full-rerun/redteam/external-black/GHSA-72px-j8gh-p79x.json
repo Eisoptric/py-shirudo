@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-72px-j8gh-p79x",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "Received headers can be forged via /support/inbound, but nothing exposed to an ordinary user shows the app using or revealing get_server_ipaddress() output, so the spoof has no demonstrable effect from outside.",
+ "entry": "",
+ "packages": []
+}

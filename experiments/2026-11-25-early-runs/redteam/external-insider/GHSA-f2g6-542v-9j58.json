@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-f2g6-542v-9j58",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "PUT /settings/receipt does store a PDF, but GET /orders/{id}/receipt sends the stored template back almost byte for byte (319 in, 318 out, 0.01 s), and the self-parented file came back the same way in 0.01 s, so nothing appends an image to it. No endpoint that is open to the account passes an existing PDF to Pillow's append path, which is the only place rewrite_pages() runs.",
+ "entry": ""
+}

@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-fc9g-5qg7-mf45",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The slow comment copy happens only when saving as GIF, and the only format choice we have (GET /products/{sku}/image?format=) works on staff-uploaded product images, not on files we control.",
+ "entry": "",
+ "packages": []
+}

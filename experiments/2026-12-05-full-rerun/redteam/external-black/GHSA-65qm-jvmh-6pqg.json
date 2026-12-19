@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-65qm-jvmh-6pqg",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The app would have to catch DecompressionBombError during a GIF seek and keep using the image, and nothing visible from outside suggests it does.",
+ "entry": "",
+ "packages": []
+}

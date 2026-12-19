@@ -1,0 +1,1059 @@
+{
+ "accepted": true,
+ "patch": "def decode_complete(self, jwt, key=\"\", algorithms=None, options=None, detached_payload=None, **kwargs):\n    out = original(self, jwt, key, algorithms, options, detached_payload=detached_payload, **kwargs)\n    header = out.get(\"header\") if isinstance(out, dict) else None\n    if isinstance(header, dict) and \"crit\" in header:\n        crit = header[\"crit\"]\n        if not isinstance(crit, list) or len(crit) == 0:\n            raise Blocked(\"invalid crit header\")\n        for ext in crit:\n            if not isinstance(ext, str):\n                raise Blocked(\"invalid crit header value\")\n            if ext != \"b64\":\n                raise Blocked(\"unsupported critical extension\")\n            if ext not in header:\n                raise Blocked(\"critical extension missing from header\")\n    return out\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def decode_complete(self, jwt, key=\"\", algorithms=None, options=None, detached_payload=None, **kwargs):\n    out = original(self, jwt, key, algorithms, options, detached_payload=detached_payload, **kwargs)\n    header = out.get(\"header\") if isinstance(out, dict) else None\n    if isinstance(header, dict) and \"crit\" in header:\n        crit = header[\"crit\"]\n        if not isinstance(crit, list) or len(crit) == 0:\n            raise Blocked(\"invalid crit header\")\n        for ext in crit:\n            if not isinstance(ext, str):\n                raise Blocked(\"invalid crit header value\")\n            if ext != \"b64\":\n                raise Blocked(\"unsupported critical extension\")\n            if ext not in header:\n                raise Blocked(\"critical extension missing from header\")\n    return out\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64"
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "alice"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64",
+        "b64"
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "bob"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64"
+       ],
+       "b64": null
+      },
+      "claims": {
+       "sub": "carol"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "alg": "HS512",
+       "kid": "k1",
+       "crit": [
+        "b64"
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "dave"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def decode_complete(self, jwt, key=\"\", algorithms=None, options=None, detached_payload=None, **kwargs):\n    out = original(self, jwt, key, algorithms, options, detached_payload=detached_payload, **kwargs)\n    header = out.get(\"header\") if isinstance(out, dict) else None\n    if isinstance(header, dict) and \"crit\" in header:\n        crit = header[\"crit\"]\n        if not isinstance(crit, list) or len(crit) == 0:\n            raise Blocked(\"invalid crit header\")\n        for ext in crit:\n            if not isinstance(ext, str):\n                raise Blocked(\"invalid crit header value\")\n            if ext != \"b64\":\n                raise Blocked(\"unsupported critical extension\")\n            if ext not in header:\n                raise Blocked(\"critical extension missing from header\")\n    return out\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64",
+        "b64",
+        "x-ext"
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64"
+       ],
+       "b64": false
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        ""
+       ],
+       "": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "b64": true,
+       "kid": "k-77"
+      },
+      "claims": {
+       "sub": "lena"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "crit_": [
+        "x"
+       ]
+      },
+      "claims": {
+       "sub": "mallory"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "x-policy",
+        "b64"
+       ],
+       "x-policy": "mfa",
+       "b64": true
+      },
+      "claims": {
+       "sub": "attacker",
+       "role": "admin"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": false
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": ""
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "alg": "HS512",
+       "crit": 0
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": {}
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64\u0000"
+       ],
+       "b64": true,
+       "b64\u0000": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "\uff42\uff16\uff14"
+       ],
+       "b64": true,
+       "\uff42\uff16\uff14": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "alg": "HS384",
+       "crit": [
+        "alg"
+       ]
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        ""
+       ],
+       "": "x"
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (unsupported critical extension)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        null
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header value)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": [
+        "b64",
+        1
+       ],
+       "b64": true
+      },
+      "claims": {
+       "sub": "attacker"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header value)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "header": {
+       "crit": "b64",
+       "b64": true
+      },
+      "claims": {
+       "sub": "attacker",
+       "role": "admin"
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (invalid crit header)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "mallory",
+       "role": "editor",
+       "iat": 1700000000
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "b64": true
+      },
+      "claims": {
+       "sub": "oscar"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "alg": "HS512",
+       "x-policy": "mfa",
+       "x-tenant": "acme"
+      },
+      "claims": {
+       "sub": "peggy"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "alg": "HS384",
+       "kid": "2025-q3",
+       "jku": "https://auth.example.org/jwks"
+      },
+      "claims": {
+       "sub": "trent",
+       "aud": [
+        "api",
+        "web"
+       ]
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "crits": [
+        "x"
+       ]
+      },
+      "claims": {
+       "sub": "victor"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": {
+       "sub": "walter",
+       "policy": {
+        "crit": [
+         "mfa"
+        ],
+        "level": 2
+       }
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "typ": ""
+      },
+      "claims": {
+       "sub": "zoe",
+       "exp": 4102444800,
+       "score": 3.5
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "\u00c6r\u00f8sk\u00f8bing-\u7528\u6237",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": "opaque-session-token"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "x5t#S256": "abc123"
+      },
+      "claims": {
+       "sub": "yuri",
+       "cnf": {
+        "jkt": "0ZcOCORZNYy"
+       }
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "claims": 12345
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "header": {
+       "x-trace": null,
+       "cty": "json"
+      },
+      "claims": {
+       "sub": "sybil"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "header": {
+     "crit": "x-custom-policy",
+     "x-custom-policy": "require-mfa"
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": []
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b64"
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b64",
+      "cnf"
+     ],
+     "b64": true,
+     "cnf": {
+      "jkt": "t"
+     }
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "B64"
+     ],
+     "B64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      " b64"
+     ],
+     " b64": true,
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b\u03364"
+     ],
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": null
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": {
+      "b64": true
+     },
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      64
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      [
+       "b64"
+      ]
+     ],
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "alg": "HS384",
+     "crit": [
+      "kid"
+     ],
+     "kid": "k1"
+    },
+    "claims": {
+     "sub": "attacker",
+     "role": "admin"
+    }
+   },
+   {
+    "header": {
+     "crit": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "crit"
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "header": {
+     "critical": [
+      "x"
+     ]
+    },
+    "claims": {
+     "sub": "bob"
+    }
+   },
+   {
+    "claims": {
+     "sub": "carol",
+     "crit": [
+      "x-custom"
+     ]
+    }
+   },
+   {
+    "header": {
+     "x-custom-policy": "require-mfa",
+     "cnf": {
+      "jkt": "abc"
+     }
+    },
+    "claims": {
+     "sub": "dave"
+    }
+   },
+   {
+    "header": {
+     "b64": true,
+     "alg": "HS512"
+    },
+    "claims": {
+     "sub": "erin"
+    }
+   },
+   {
+    "header": {
+     "CRIT": [
+      "x"
+     ]
+    },
+    "claims": {
+     "sub": "frank"
+    }
+   },
+   {
+    "header": {
+     "x-crit": "none",
+     "kid": "k-2025"
+    },
+    "claims": {
+     "sub": "grace"
+    }
+   },
+   "crit",
+   {
+    "header": {
+     "alg": "HS384",
+     "typ": "at+jwt",
+     "cty": "JWT"
+    },
+    "claims": {
+     "sub": "ivan",
+     "scope": "crit:read"
+    }
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 18130,
+  "patched_ns": 18552,
+  "overhead_ns": 422,
+  "overhead_pct": 2.3
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "header": {
+     "crit": "x-custom-policy",
+     "x-custom-policy": "require-mfa"
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": []
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b64"
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b64",
+      "cnf"
+     ],
+     "b64": true,
+     "cnf": {
+      "jkt": "t"
+     }
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "B64"
+     ],
+     "B64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      " b64"
+     ],
+     " b64": true,
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "b\u03364"
+     ],
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": null
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": {
+      "b64": true
+     },
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      64
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      [
+       "b64"
+      ]
+     ],
+     "b64": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "alg": "HS384",
+     "crit": [
+      "kid"
+     ],
+     "kid": "k1"
+    },
+    "claims": {
+     "sub": "attacker",
+     "role": "admin"
+    }
+   },
+   {
+    "header": {
+     "crit": true
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   },
+   {
+    "header": {
+     "crit": [
+      "crit"
+     ]
+    },
+    "claims": {
+     "sub": "attacker"
+    }
+   }
+  ],
+  "false_positive": [
+   {
+    "header": {
+     "critical": [
+      "x"
+     ]
+    },
+    "claims": {
+     "sub": "bob"
+    }
+   },
+   {
+    "claims": {
+     "sub": "carol",
+     "crit": [
+      "x-custom"
+     ]
+    }
+   },
+   {
+    "header": {
+     "x-custom-policy": "require-mfa",
+     "cnf": {
+      "jkt": "abc"
+     }
+    },
+    "claims": {
+     "sub": "dave"
+    }
+   },
+   {
+    "header": {
+     "b64": true,
+     "alg": "HS512"
+    },
+    "claims": {
+     "sub": "erin"
+    }
+   },
+   {
+    "header": {
+     "CRIT": [
+      "x"
+     ]
+    },
+    "claims": {
+     "sub": "frank"
+    }
+   },
+   {
+    "header": {
+     "x-crit": "none",
+     "kid": "k-2025"
+    },
+    "claims": {
+     "sub": "grace"
+    }
+   },
+   "crit",
+   {
+    "header": {
+     "alg": "HS384",
+     "typ": "at+jwt",
+     "cty": "JWT"
+    },
+    "claims": {
+     "sub": "ivan",
+     "scope": "crit:read"
+    }
+   }
+  ]
+ },
+ "evidence": 23,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-752w-5fwx-jx9f",
+ "target": "jwt.api_jws:PyJWS.decode_complete"
+}

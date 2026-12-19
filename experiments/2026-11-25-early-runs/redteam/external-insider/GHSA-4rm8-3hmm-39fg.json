@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-4rm8-3hmm-39fg",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "This needs a crafted PILfont font, and no endpoint lets me supply one; text rendering in receipts or invoices would use the application's own fonts.",
+ "entry": ""
+}

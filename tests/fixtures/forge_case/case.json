@@ -1,0 +1,9 @@
+{
+ "id": "files-traversal",
+ "target": "vulnlib.files:read_user_file",
+ "fixes": ["DEMO-2026-0001"],
+ "advisory": "read_user_file(base_dir, name) joins a caller-supplied file name onto base_dir and opens the result. The name is not confined to base_dir, so a caller can read files outside it.",
+ "root": "..",
+ "pythonpath": ["."],
+ "source_file": "vulnlib/files.py"
+}

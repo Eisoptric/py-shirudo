@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-xgmm-8j9v-c9wx",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "Both verifiers allow only HS* algorithms, and the key they use is a real shared secret (SHOP_SECRET, or the courier key's raw bytes), never public-key JWK JSON, so the family confusion can't happen.",
+ "entry": ""
+}

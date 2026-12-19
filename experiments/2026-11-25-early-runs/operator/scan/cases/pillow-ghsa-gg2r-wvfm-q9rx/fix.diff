@@ -1,0 +1,28 @@
+diff --git a/src/PIL/MspImagePlugin.py b/src/PIL/MspImagePlugin.py
+index 0450cc1ffe4..186e38f8887 100644
+--- a/src/PIL/MspImagePlugin.py
++++ b/src/PIL/MspImagePlugin.py
+@@ -139,17 +139,20 @@ def decode(self, buffer: Image.DecoderInput) -> tuple[int, int]:
+                     msg = f"Truncated MSP file, expected {rowlen} bytes on row {y}"
+                     raise OSError(msg)
+                 idx = 0
++                row_data = bytearray()
+                 while idx < rowlen:
+                     runtype = row[idx]
+                     idx += 1
+                     if runtype == 0:
+                         runcount, runval = struct.unpack_from("Bc", row, idx)
+-                        data += runval * runcount
++                        runcount = min(runcount, self.state.xsize - len(row_data))
++                        row_data += runval * runcount
+                         idx += 2
+                     else:
+-                        runcount = runtype
+-                        data += row[idx : idx + runcount]
++                        runcount = min(runtype, self.state.xsize - len(row_data))
++                        row_data += row[idx : idx + runcount]
+                         idx += runcount
++                data += row_data
+ 
+             except struct.error as e:
+                 msg = f"Corrupted MSP file in row {y}"

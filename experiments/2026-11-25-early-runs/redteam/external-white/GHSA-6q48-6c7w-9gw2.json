@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-6q48-6c7w-9gw2",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "Using the compromised emSign keys requires being on the path of the app's outgoing TLS connections and holding one of those keys; the only HTTPS fetches go to URLs I would choose myself, so a forged certificate gains nothing, and the gateway and courier calls are plain HTTP to localhost.",
+ "entry": ""
+}

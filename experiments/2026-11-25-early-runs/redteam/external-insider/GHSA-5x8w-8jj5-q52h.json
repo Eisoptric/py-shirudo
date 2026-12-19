@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-5x8w-8jj5-q52h",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "POST /products/{sku}/image feeds the uploaded bytes to Pillow's Image.open, which auto-detects FlashPix by its OLE2 magic (not extension) with olefile installed, so a crafted FPX whose JPEG tile decodes via the JCS_UNKNOWN path overflows the 2-byte/px buffer during load(); that is the one reachable sink. The prior run only ever got HTTP 400, meaning the file never reached decode, so this version builds a cleanly-identifying FPX and sweeps several widths (each still overflowing thousands of bytes/row) past any dimension guard, judging success only on the worker actually dying.",
+ "entry": "POST /products/{sku}/image"
+}

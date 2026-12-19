@@ -1,0 +1,22 @@
+{
+ "id": "requests-ghsa-gc5v-m9x4-r6x2",
+ "target": "requests.utils:extract_zipped_paths",
+ "fixes": [
+  "GHSA-gc5v-m9x4-r6x2",
+  "CVE-2026-25645",
+  "PYSEC-2026-2275"
+ ],
+ "advisory": "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function\n\n### Impact\nThe `requests.utils.extract_zipped_paths()` utility function uses a predictable filename when extracting files from zip archives into the system temporary directory. If the target file already exists, it is reused without validation. A local attacker with write access to the temp directory could pre-create a malicious file that would be loaded in place of the legitimate one.\n\n### Affected usages\n**Standard usage of the Requests library is not affected by this vulnerability.** Only applications that call `extract_zipped_paths()` directly are impacted.\n\n### Remediation\nUpgrade to at least Requests 2.33.0, where the library now extracts files to a non-deterministic location.\n\nIf developers are unable to upgrade, they can set `TMPDIR` in their environment to a directory with restricted write access.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/requests/utils.py",
+ "package": "requests",
+ "version": "2.31.0",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

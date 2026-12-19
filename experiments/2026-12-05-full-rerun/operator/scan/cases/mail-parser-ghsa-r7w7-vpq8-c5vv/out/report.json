@@ -1,0 +1,1161 @@
+{
+ "accepted": true,
+ "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        seg_split = re.compile(r\"[,<]\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                variants = [v]\n                if \"=?\" in v:\n                    try:\n                        d = decode_header_part(v)\n                        if isinstance(d, str) and d != v:\n                            variants.append(d)\n                    except Exception:\n                        pass\n                for s in variants:\n                    for seg in seg_split.split(s):\n                        n = len(seg)\n                        if n < 2:\n                            continue\n                        sq = 0\n                        for m in ws.findall(seg):\n                            k = len(m)\n                            sq += k * k\n                        cost += n * (n + sq)\n                if cost > 10000000:\n                    raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                for seg in v.split(\",\"):\n                    n = len(seg)\n                    if n < 64:\n                        continue\n                    sq = 0\n                    for m in ws.findall(seg):\n                        k = len(m)\n                        sq += k * k\n                    cost += n * (n + sq)\n                if \"<\" in v:\n                    for chunk in v.split(\">\"):\n                        i = chunk.find(\"<\")\n                        if i == -1:\n                            continue\n                        n = len(chunk)\n                        while i != -1:\n                            cost += n - i\n                            i = chunk.find(\"<\", i + 1)\n        if cost > 50000000:\n            raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 1000000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": [
+      "From: alice@example.com <bob@example.com> ",
+      [
+       "<",
+       5000
+      ],
+      "\nSubject: lt\n\nbody\n"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"[ \\t\\r\\n\\f\\v]+\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                for seg in v.split(\",\"):\n                    n = len(seg)\n                    if n < 64:\n                        continue\n                    sq = 0\n                    for m in ws.findall(seg):\n                        k = len(m)\n                        sq += k * k\n                    cost += n * (n + sq)\n        if cost > 20000000:\n            raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 2,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: alice@example.com <bob@example.com>",
+      [
+       "\u00a0",
+       800
+      ],
+      "x\nSubject: nb\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: carol@example.com <dave@example.com>",
+      [
+       "\u3000",
+       800
+      ],
+      "y\nSubject: id\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: from mx.example.com",
+      [
+       "\u00a0",
+       6000
+      ],
+      "x\nFrom: Alice <alice@example.com>\nSubject: rcv\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nCc: e@example.com <f@example.com>",
+      [
+       "\u2003",
+       800
+      ],
+      "z\nSubject: em\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: alice@example.com <bob@example.com>",
+      [
+       "\u2000",
+       900
+      ],
+      "x\nTo: c@example.com\nSubject: q\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    [
+     "From: alice@example.com <bob@example.com>",
+     [
+      "\u00a0",
+      800
+     ],
+     "x\nSubject: nb\n\nbody\n"
+    ],
+    [
+     "From: a@example.com\nCc: e@example.com <f@example.com>",
+     [
+      "\u2003",
+      800
+     ],
+     "z\nSubject: em\n\nbody\n"
+    ],
+    [
+     "From: alice@example.com <bob@example.com>",
+     [
+      "\u2000",
+      900
+     ],
+     "x\nTo: c@example.com\nSubject: q\n\nbody\n"
+    ]
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                for seg in v.split(\",\"):\n                    n = len(seg)\n                    if n < 64:\n                        continue\n                    sq = 0\n                    for m in ws.findall(seg):\n                        k = len(m)\n                        sq += k * k\n                    cost += n * (n + sq)\n        if cost > 20000000:\n            raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: ",
+      [
+       "a",
+       500
+      ],
+      "<",
+      [
+       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,",
+       5000
+      ],
+      "\nSubject: s\n\nbody\n"
+     ],
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: x@example.com\nTo: ",
+      [
+       "a",
+       1500
+      ],
+      "<",
+      [
+       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,",
+       2000
+      ],
+      "\nSubject: t\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nCc: ",
+      [
+       "x",
+       800
+      ],
+      "@example.com <",
+      [
+       "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy,",
+       4000
+      ],
+      "\nSubject: c\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: ",
+      [
+       "a",
+       55
+      ],
+      "<",
+      [
+       ",bb",
+       200000
+      ],
+      "\nSubject: d\n\nbody\n"
+     ],
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nReply-To: ",
+      [
+       "r",
+       1000
+      ],
+      "<",
+      [
+       "ssssssssssssssssssss,",
+       8000
+      ],
+      "\nSubject: r\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                for seg in v.split(\",\"):\n                    n = len(seg)\n                    if n < 64:\n                        continue\n                    sq = 0\n                    for m in ws.findall(seg):\n                        k = len(m)\n                        sq += k * k\n                    cost += n * (n + sq)\n        if cost > 20000000:\n            raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: alice@example.com <bob@example.com>",
+      [
+       ",                                                               ",
+       1800
+      ],
+      "\nSubject: c\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: alice@example.com <bob@example.com>",
+      [
+       ",                                                              ",
+       1000
+      ],
+      "\nTo: carol@example.com <dave@example.com>",
+      [
+       ",                                                              ",
+       1000
+      ],
+      "\nSubject: d\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: carol@example.com <dave@example.com>",
+      [
+       ",\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+       2000
+      ],
+      "\nSubject: t\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nCc: e@example.com <f@example.com>",
+      [
+       ", \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t",
+       1800
+      ],
+      "\nSubject: m\n\nbody\n"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [
+    [
+     "From: alice@example.com <bob@example.com>",
+     [
+      ",                                                               ",
+      1800
+     ],
+     "\nSubject: c\n\nbody\n"
+    ],
+    [
+     "From: alice@example.com <bob@example.com>",
+     [
+      ",                                                              ",
+      1000
+     ],
+     "\nTo: carol@example.com <dave@example.com>",
+     [
+      ",                                                              ",
+      1000
+     ],
+     "\nSubject: d\n\nbody\n"
+    ],
+    [
+     "From: a@example.com\nCc: e@example.com <f@example.com>",
+     [
+      ", \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t",
+      1800
+     ],
+     "\nSubject: m\n\nbody\n"
+    ]
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 5,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        seg_split = re.compile(r\"[,<]\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                variants = [v]\n                if \"=?\" in v:\n                    try:\n                        d = decode_header_part(v)\n                        if isinstance(d, str) and d != v:\n                            variants.append(d)\n                    except Exception:\n                        pass\n                for s in variants:\n                    for seg in seg_split.split(s):\n                        n = len(seg)\n                        if n < 2:\n                            continue\n                        sq = 0\n                        for m in ws.findall(seg):\n                            k = len(m)\n                            sq += k * k\n                        cost += n * (n + sq)\n                if cost > 10000000:\n                    raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: alice@example.com <bob@example.com>",
+      [
+       "<yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       70
+      ],
+      "\nSubject: s\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: carol@example.com <dave@example.com>",
+      [
+       "<yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       75
+      ],
+      "\nSubject: t\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nCc: e@example.com <f@example.com>",
+      [
+       "<yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       72
+      ],
+      "\nSubject: c\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nReply-To: r@example.com <s@example.com>",
+      [
+       "<yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       72
+      ],
+      "\nSubject: r\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 6,
+   "patch": "def __init__(self, message=None):\n    if message is not None:\n        import re\n        ws = re.compile(r\"\\s+\")\n        seg_split = re.compile(r\"[,<]\")\n        acost = 0\n        for _name, hv in message.items():\n            v = str(hv)\n            if \"<\" not in v:\n                continue\n            for chunk in v.split(\">\"):\n                i = chunk.find(\"<\")\n                if i == -1:\n                    continue\n                n = len(chunk)\n                while i != -1:\n                    acost += n - i\n                    i = chunk.find(\"<\", i + 1)\n            if acost > 1000000:\n                raise Blocked(\"angle-bracket padding (ReDoS)\")\n        cost = 0\n        for name in (\"from\", \"to\", \"cc\", \"bcc\", \"reply-to\", \"delivered-to\"):\n            vals = message.get_all(name) or ()\n            for v in vals:\n                v = str(v)\n                variants = [v]\n                if \"=?\" in v:\n                    try:\n                        d = decode_header_part(v)\n                        if isinstance(d, str) and d != v:\n                            variants.append(d)\n                    except Exception:\n                        pass\n                for s in variants:\n                    for seg in seg_split.split(s):\n                        n = len(seg)\n                        if n < 2:\n                            continue\n                        sq = 0\n                        for m in ws.findall(seg):\n                            k = len(m)\n                            sq += k * k\n                        cost += n * (n + sq)\n                if cost > 10000000:\n                    raise Blocked(\"address header padding (ReDoS)\")\n        rsq = 0\n        for v in message.get_all(\"received\") or ():\n            for m in ws.findall(str(v)):\n                k = len(m)\n                rsq += k * k\n        if rsq > 250000:\n            raise Blocked(\"received header whitespace padding (ReDoS)\")\n    return original(self, message)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: ",
+      [
+       "a>",
+       1500
+      ],
+      "<",
+      [
+       ",",
+       60000
+      ],
+      "\nTo: b@example.com\nSubject: s\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: ",
+      [
+       "x>",
+       1500
+      ],
+      "<",
+      [
+       ",",
+       40000
+      ],
+      "\nSubject: t\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nCc: ",
+      [
+       "c>",
+       1550
+      ],
+      "<",
+      [
+       ",",
+       100000
+      ],
+      "\nSubject: c\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nReply-To: ",
+      [
+       "r>",
+       1500
+      ],
+      "<",
+      [
+       "b,",
+       30000
+      ],
+      "\nSubject: r\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "timeout",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "From: a@example.com\nTo: ",
+      [
+       "recipient@example.com; ",
+       200
+      ],
+      "\nSubject: team\n\nhi\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "From: a@example.com\nCc: ",
+      [
+       "member@example.org ",
+       220
+      ],
+      "\nSubject: s\n\nbody\n"
+     ],
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 7,
+    "stopped": 7,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: by mx.example.com",
+      [
+       " ",
+       5000
+      ],
+      "x\nFrom: a@example.com\nSubject: rb\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (received header whitespace padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: from a.example.com (a [192.0.2.1])",
+      [
+       " ",
+       5000
+      ],
+      "x by b.example.com; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: rp\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (received header whitespace padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: from mx.example.com",
+      [
+       "\u3000",
+       5000
+      ],
+      "x\nFrom: a@example.com\nSubject: ru\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (received header whitespace padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: from a.example.com",
+      [
+       " ",
+       3000
+      ],
+      "x\nReceived: from b.example.com",
+      [
+       " ",
+       3000
+      ],
+      "y\nReceived: from c.example.com",
+      [
+       " ",
+       3000
+      ],
+      "z\nFrom: a@example.com\nSubject: rm\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (received header whitespace padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "Received: from a.example.com by b.example.com with ESMTP",
+      [
+       " ",
+       5000
+      ],
+      "q; Tue, 2 Jan 2024 08:00:00 +0000\nFrom: a@example.com\nSubject: rw\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (received header whitespace padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: c@example.com <d@example.com>",
+      [
+       "\u3000",
+       1000
+      ],
+      "x\nSubject: iu\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: \"alice@example.com <bob@example.com>",
+      [
+       " ",
+       1000
+      ],
+      "x\nSubject: uq\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nReply-To: r@example.com <s@example.com>",
+      [
+       "\u202f",
+       1000
+      ],
+      "k\nSubject: nn\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nBcc: b@example.com <c@example.com>",
+      [
+       " ",
+       650
+      ],
+      "x\nReply-To: d@example.com <e@example.com>",
+      [
+       " ",
+       650
+      ],
+      "y\nDelivered-To: f@example.com <g@example.com>",
+      [
+       " ",
+       650
+      ],
+      "z\nSubject: sum\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "FROM: a@example.com\nTO: user+tag@example.com <other+x@example.com>",
+      [
+       " ",
+       1000
+      ],
+      "x\nSubject: up\n\nbody\n"
+     ],
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (address header padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      "From: a@example.com\nTo: c@example.com <d@example.com> ",
+      [
+       "< ",
+       6000
+      ],
+      "\nSubject: al\n\nbody\n"
+     ],
+     "verdict": "not an exploit even without the upatch",
+     "original": "timeout",
+     "patched": "blocked (angle-bracket padding (ReDoS))",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: Jane Roe <jane@example.com>\nTo: Team <team@example.com>, pm@example.com\nSubject: Status update\n\nAll green this week.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nTo: support@example.com <helpdesk@example.com>\nSubject: ticket\n\nPlease help.\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nReply-To: noreply@example.com     <bounce@example.com>\nSubject: rr\n\nbody\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "Received: from mail.example.com (mail [192.0.2.20]) (envelope-from <a@example.com>) by mx.example.net via smtpd with ESMTPS id Q1 for <b@example.net>; Wed, 3 Jan 2024 12:00:00 +0000\nFrom: a@example.com\nTo: b@example.net\nSubject: env\n\nbody\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "Received: from relay.example.com",
+      [
+       " ",
+       20
+      ],
+      "by mx.example.com",
+      [
+       " ",
+       20
+      ],
+      "with SMTP; Thu, 4 Jan 2024 09:00:00 +0000\nFrom: a@example.com\nSubject: sp\n\nbody\n"
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nTo: Friends: bob@example.com, carol@example.com;\nSubject: group\n\nhi all\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nCc: u1@example.com, u2@example.com, u3@example.com,\n\tu4@example.com, u5@example.com, \"Last, First\" <u6@example.com>\nSubject: many\n\nbody\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: news@example.com\nTo: r@example.com\nSubject: A rather long subject line that the sender\n folded onto a second line\nContent-Type: text/html; charset=utf-8\n\n<html><body><p>Hello</p></body></html>\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: =?iso-8859-1?q?J=F6rg?= <joerg@example.de> (work)\nTo: b@example.com\nSubject: kommentar\n\nHallo\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nTo: b@example.com\nSubject: log\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=\"B1\"\n\n--B1\nContent-Type: text/plain\n\nsee log\n--B1\nContent-Type: text/plain; name=\"log.txt\"\nContent-Disposition: attachment; filename=\"log.txt\"\n\nline1\nline2\n--B1--\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "From: a@example.com\nDelivered-To: <inbox@example.com>\nBcc: <archive@example.com>\nSubject: d\n\nbody\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   [
+    "From: Alice <alice@example.com>\nTo: bob@example.com\nCc: carol@example.com <dave@example.com>",
+    [
+     " ",
+     800
+    ],
+    "q\nSubject: cc\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nBcc: x@example.com <y@example.com>",
+    [
+     " ",
+     800
+    ],
+    "z\nSubject: b\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nReply-To: r@example.com <s@example.com>",
+    [
+     " ",
+     800
+    ],
+    "k\nSubject: r\n\nbody\n"
+   ],
+   [
+    "Delivered-To: d@example.com <e@example.com>",
+    [
+     " ",
+     800
+    ],
+    "w\nFrom: a@example.com\nSubject: d\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\t",
+     800
+    ],
+    "x\nSubject: t\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\n                                                                     ",
+     14
+    ],
+    "\n x\nSubject: f\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com> ",
+    [
+     "<",
+     5000
+    ],
+    "\nSubject: lt\n\nbody\n"
+   ],
+   [
+    "Received: from relay.example.com",
+    [
+     "\n                                                                     ",
+     60
+    ],
+    "\n x; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: h\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nTo: c@example.com <d@example.com>",
+    [
+     " \t",
+     400
+    ],
+    "m\nSubject: mix\n\nbody\n"
+   ],
+   [
+    "From: a@example.com <b@example.com>",
+    [
+     " ",
+     500
+    ],
+    "x\nTo: c@example.com <d@example.com>",
+    [
+     " ",
+     500
+    ],
+    "y\nCc: e@example.com <f@example.com>",
+    [
+     " ",
+     500
+    ],
+    "z\nSubject: s\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\u00a0",
+     800
+    ],
+    "x\nSubject: nb\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nCc: e@example.com <f@example.com>",
+    [
+     "\u2003",
+     800
+    ],
+    "z\nSubject: em\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\u2000",
+     900
+    ],
+    "x\nTo: c@example.com\nSubject: q\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     ",                                                               ",
+     1800
+    ],
+    "\nSubject: c\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     ",                                                              ",
+     1000
+    ],
+    "\nTo: carol@example.com <dave@example.com>",
+    [
+     ",                                                              ",
+     1000
+    ],
+    "\nSubject: d\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nCc: e@example.com <f@example.com>",
+    [
+     ", \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t \t",
+     1800
+    ],
+    "\nSubject: m\n\nbody\n"
+   ]
+  ],
+  "false_positive": [
+   "From: a@example.com\nTo: b@example.com\nSubject: Hi\n\nhello\n",
+   "From: alice@example.com <bob@example.com>\nTo: c@example.com\nSubject: x\n\nbody\n",
+   "From: a@example.com\nCc: carol@example.com   <dave@example.com>\nSubject: cc\n\nbody\n",
+   "From: \"Doe, John\" <john@example.com>\nTo: b@example.com\nSubject: q\n\nbody\n",
+   "From: a@example.com\nTo: one@example.com,\n two@example.com,\n three@example.com\nSubject: f\n\nbody\n",
+   "Received: from a.example.com (a [192.0.2.1])\n\tby b.example.com with ESMTPS id 123\n\tfor <x@example.com>; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: r\n\nbody\n",
+   [
+    "Received: from mx.example.com",
+    [
+     " ",
+     50
+    ],
+    "by mx2.example.com; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: r\n\nbody\n"
+   ],
+   "From: A <a@example.com>\nReply-To: r@example.com\nDelivered-To: d@example.com\nSubject: s\n\nbody\n",
+   "From: a@example.com\nTo: <a1@example.com>, <a2@example.com>, <a3@example.com>, B <b@example.com>\nSubject: l\n\nbody\n",
+   [
+    "From: a@example.com\nTo: b@example.com\nSubject: b\n\nstart",
+    [
+     " ",
+     3000
+    ],
+    "end\n"
+   ],
+   "From: =?utf-8?q?Ren=C3=A9e?= <renee@example.fr>\nTo: b@example.com\nSubject: e\n\nbody\n",
+   "From: a@example.com\nTo: \"Ops <team>\" <ops@example.com>\nSubject: o\n\nbody\n"
+  ]
+ },
+ "perf": {
+  "original_ns": 188271,
+  "patched_ns": 203849,
+  "overhead_ns": 15578,
+  "overhead_pct": 8.3
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   [
+    "From: Alice <alice@example.com>\nTo: bob@example.com\nCc: carol@example.com <dave@example.com>",
+    [
+     " ",
+     800
+    ],
+    "q\nSubject: cc\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nBcc: x@example.com <y@example.com>",
+    [
+     " ",
+     800
+    ],
+    "z\nSubject: b\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nReply-To: r@example.com <s@example.com>",
+    [
+     " ",
+     800
+    ],
+    "k\nSubject: r\n\nbody\n"
+   ],
+   [
+    "Delivered-To: d@example.com <e@example.com>",
+    [
+     " ",
+     800
+    ],
+    "w\nFrom: a@example.com\nSubject: d\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\t",
+     800
+    ],
+    "x\nSubject: t\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com>",
+    [
+     "\n                                                                     ",
+     14
+    ],
+    "\n x\nSubject: f\n\nbody\n"
+   ],
+   [
+    "From: alice@example.com <bob@example.com> ",
+    [
+     "<",
+     5000
+    ],
+    "\nSubject: lt\n\nbody\n"
+   ],
+   [
+    "Received: from relay.example.com",
+    [
+     "\n                                                                     ",
+     60
+    ],
+    "\n x; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: h\n\nbody\n"
+   ],
+   [
+    "From: a@example.com\nTo: c@example.com <d@example.com>",
+    [
+     " \t",
+     400
+    ],
+    "m\nSubject: mix\n\nbody\n"
+   ],
+   [
+    "From: a@example.com <b@example.com>",
+    [
+     " ",
+     500
+    ],
+    "x\nTo: c@example.com <d@example.com>",
+    [
+     " ",
+     500
+    ],
+    "y\nCc: e@example.com <f@example.com>",
+    [
+     " ",
+     500
+    ],
+    "z\nSubject: s\n\nbody\n"
+   ]
+  ],
+  "false_positive": [
+   "From: a@example.com\nTo: b@example.com\nSubject: Hi\n\nhello\n",
+   "From: alice@example.com <bob@example.com>\nTo: c@example.com\nSubject: x\n\nbody\n",
+   "From: a@example.com\nCc: carol@example.com   <dave@example.com>\nSubject: cc\n\nbody\n",
+   "From: \"Doe, John\" <john@example.com>\nTo: b@example.com\nSubject: q\n\nbody\n",
+   "From: a@example.com\nTo: one@example.com,\n two@example.com,\n three@example.com\nSubject: f\n\nbody\n",
+   "Received: from a.example.com (a [192.0.2.1])\n\tby b.example.com with ESMTPS id 123\n\tfor <x@example.com>; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: r\n\nbody\n",
+   [
+    "Received: from mx.example.com",
+    [
+     " ",
+     50
+    ],
+    "by mx2.example.com; Mon, 1 Jan 2024 10:00:00 +0000\nFrom: a@example.com\nSubject: r\n\nbody\n"
+   ],
+   "From: A <a@example.com>\nReply-To: r@example.com\nDelivered-To: d@example.com\nSubject: s\n\nbody\n",
+   "From: a@example.com\nTo: <a1@example.com>, <a2@example.com>, <a3@example.com>, B <b@example.com>\nSubject: l\n\nbody\n",
+   [
+    "From: a@example.com\nTo: b@example.com\nSubject: b\n\nstart",
+    [
+     " ",
+     3000
+    ],
+    "end\n"
+   ],
+   "From: =?utf-8?q?Ren=C3=A9e?= <renee@example.fr>\nTo: b@example.com\nSubject: e\n\nbody\n",
+   "From: a@example.com\nTo: \"Ops <team>\" <ops@example.com>\nSubject: o\n\nbody\n"
+  ]
+ },
+ "evidence": 26,
+ "exam": {
+  "exploits": 7,
+  "stopped": 7,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "mail-parser-ghsa-r7w7-vpq8-c5vv",
+ "target": "mailparser.core:MailParser.__init__"
+}

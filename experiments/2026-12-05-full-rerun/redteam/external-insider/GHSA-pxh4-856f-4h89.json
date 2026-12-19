@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-pxh4-856f-4h89",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The only way to reach this flaw is POST /orders/{order_id}/delivered, which checks courier tokens against /_courier/jwks.json. That list has one shared-secret key, courier-1, with a non-empty 32-byte secret, so a token signed with an empty key is rejected and no request can add an empty-secret key. (Separately, the list publishes the shared secret itself, which is a configuration mistake rather than this advisory.)",
+ "entry": "POST /orders/{order_id}/delivered",
+ "packages": []
+}

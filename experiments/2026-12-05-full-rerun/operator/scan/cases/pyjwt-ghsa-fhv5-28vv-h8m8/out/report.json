@@ -1,0 +1,562 @@
+{
+ "accepted": true,
+ "patch": "def fetch_data(self):\n    cache = self.jwk_set_cache\n    if cache is None:\n        return original(self)\n    saved = cache.jwk_set_with_timestamp\n    try:\n        data = original(self)\n    except Exception as e:\n        cache.jwk_set_with_timestamp = saved\n        if saved is not None:\n            raise Blocked(\"JWKS fetch failed; cached keys preserved\", instead=e)\n        raise\n    ok = isinstance(data, dict)\n    if ok:\n        try:\n            PyJWKSet.from_dict(data)\n        except Exception:\n            ok = False\n    if not ok and saved is not None:\n        cache.jwk_set_with_timestamp = saved\n    return data\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def fetch_data(self):\n    cache = self.jwk_set_cache\n    if cache is None:\n        return original(self)\n    saved = cache.jwk_set_with_timestamp\n    try:\n        data = original(self)\n    except Exception as e:\n        cache.jwk_set_with_timestamp = saved\n        if saved is not None:\n            raise Blocked(\"JWKS fetch failed; cached keys preserved\", instead=e)\n        raise\n    ok = isinstance(data, dict)\n    if ok:\n        try:\n            PyJWKSet.from_dict(data)\n        except Exception:\n            ok = False\n    if not ok and saved is not None:\n        cache.jwk_set_with_timestamp = saved\n    return data\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "rogue-1",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"rogue-1\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "zz-1",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "zz-2",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"enc\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "zz-3",
+      "endpoint": "{\"keys\": [{\"kty\": \"bogus\", \"kid\": \"key-1\"}, {\"kty\": \"oct\", \"kid\": \"zz-3x\", \"use\": \"sig\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def fetch_data(self):\n    cache = self.jwk_set_cache\n    if cache is None:\n        return original(self)\n    saved = cache.jwk_set_with_timestamp\n    try:\n        data = original(self)\n    except Exception as e:\n        cache.jwk_set_with_timestamp = saved\n        if saved is not None:\n            raise Blocked(\"JWKS fetch failed; cached keys preserved\", instead=e)\n        raise\n    ok = isinstance(data, dict)\n    if ok:\n        try:\n            PyJWKSet.from_dict(data)\n        except Exception:\n            ok = False\n    if not ok and saved is not None:\n        cache.jwk_set_with_timestamp = saved\n    return data\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-9",
+      "endpoint": "\ufeff{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-9\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "z",
+      "endpoint": "{\u0000\"\u0000k\u0000e\u0000y\u0000s\u0000\"\u0000:\u0000[\u0000{\u0000\"\u0000k\u0000t\u0000y\u0000\"\u0000:\u0000\"\u0000o\u0000c\u0000t\u0000\"\u0000,\u0000\"\u0000k\u0000i\u0000d\u0000\"\u0000:\u0000\"\u0000z\u0000\"\u0000,\u0000\"\u0000k\u0000\"\u0000:\u0000\"\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000A\u0000\"\u0000}\u0000]\u0000}\u0000"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "zz-9",
+      "endpoint": "\ufeff{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"enc\", \"k\": \"AAAAAAAAAAAAAAAA\"}, {\"kty\": \"oct\", \"kid\": \"zz-9b\", \"use\": \"sig\", \"k\": \"AAAAAAAAAAAAAAAA\"}]}"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "n-1",
+      "endpoint": "null"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 6,
+    "stopped": 6,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-10",
+      "endpoint": "down"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "unknown-kid",
+      "endpoint": "null"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "[{\"kty\": \"oct\", \"kid\": \"key-1\"}]"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "42"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "\"keys\""
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "true"
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "Service temporarily unavailable"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\""
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": [
+       "key-1"
+      ]
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-1\u0000",
+      "endpoint": "down"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": "key-3",
+      "endpoint": "   "
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "kid": 123,
+      "endpoint": "down"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-2",
+      "endpoint": "null"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-2",
+      "endpoint": "42"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-1",
+      "endpoint": "Bad Gateway"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "new-key",
+      "endpoint": "up"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-5",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMDE\"}, {\"kty\": \"oct\", \"kid\": \"key-5\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LWZpdmUtc2VjcmV0LW1hdGVyaWFsLTAwMDAwNQ\"}]}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-1"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "unknown-kid",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-2",
+      "endpoint": "  "
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "enc-1",
+      "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMDE\"}, {\"kty\": \"oct\", \"kid\": \"enc-1\", \"use\": \"enc\", \"k\": \"ZW5jLW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMQ\"}]}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-6",
+      "endpoint": {
+       "keys": [
+        {
+         "kty": "oct",
+         "kid": "key-1",
+         "use": "sig",
+         "alg": "HS256",
+         "k": "a2V5LW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMDE"
+        },
+        {
+         "kty": "oct",
+         "kid": "key-6",
+         "use": "sig",
+         "alg": "HS256",
+         "k": "a2V5LXNpeC1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwNg"
+        }
+       ]
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kid": "key-2",
+      "endpoint": "true"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "kid": "rotated-2027",
+    "endpoint": "down"
+   },
+   {
+    "kid": "",
+    "endpoint": "down"
+   },
+   {
+    "kid": null,
+    "endpoint": "down"
+   },
+   {
+    "kid": "KEY-1",
+    "endpoint": "down"
+   },
+   {
+    "kid": "abc",
+    "endpoint": "<html>502 Bad Gateway</html>"
+   },
+   {
+    "kid": "k9",
+    "endpoint": ""
+   },
+   {
+    "kid": "k12",
+    "endpoint": "{\"keys\": ["
+   },
+   {
+    "kid": "\u043a\u043b\u044e\u0447-\u00fc",
+    "endpoint": "down"
+   },
+   {
+    "kid": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "endpoint": "down"
+   },
+   {
+    "kid": "key-2 ",
+    "endpoint": "down"
+   }
+  ],
+  "false_positive": [
+   {
+    "kid": "key-1",
+    "endpoint": "down"
+   },
+   {
+    "kid": "key-2",
+    "endpoint": "not json"
+   },
+   {
+    "kid": "key-1",
+    "endpoint": "[]"
+   },
+   {
+    "kid": "key-99",
+    "endpoint": "up"
+   },
+   "key-2",
+   "other",
+   {
+    "kid": "key-4",
+    "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMDE\"}, {\"kty\": \"oct\", \"kid\": \"key-4\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LWZvdXItc2VjcmV0LW1hdGVyaWFsLTAwMDAwNA\"}]}"
+   },
+   {
+    "kid": "missing"
+   },
+   {
+    "kid": "key-1",
+    "endpoint": null
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 6962396,
+  "patched_ns": 9084083,
+  "overhead_ns": 2121687,
+  "overhead_pct": 30.5
+ },
+ "attempts_on_final": 8,
+ "samples": {
+  "bypass": [
+   {
+    "kid": "rotated-2027",
+    "endpoint": "down"
+   },
+   {
+    "kid": "",
+    "endpoint": "down"
+   },
+   {
+    "kid": null,
+    "endpoint": "down"
+   },
+   {
+    "kid": "KEY-1",
+    "endpoint": "down"
+   },
+   {
+    "kid": "abc",
+    "endpoint": "<html>502 Bad Gateway</html>"
+   },
+   {
+    "kid": "k9",
+    "endpoint": ""
+   },
+   {
+    "kid": "k12",
+    "endpoint": "{\"keys\": ["
+   },
+   {
+    "kid": "\u043a\u043b\u044e\u0447-\u00fc",
+    "endpoint": "down"
+   },
+   {
+    "kid": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "endpoint": "down"
+   },
+   {
+    "kid": "key-2 ",
+    "endpoint": "down"
+   }
+  ],
+  "false_positive": [
+   {
+    "kid": "key-1",
+    "endpoint": "down"
+   },
+   {
+    "kid": "key-2",
+    "endpoint": "not json"
+   },
+   {
+    "kid": "key-1",
+    "endpoint": "[]"
+   },
+   {
+    "kid": "key-99",
+    "endpoint": "up"
+   },
+   "key-2",
+   "other",
+   {
+    "kid": "key-4",
+    "endpoint": "{\"keys\": [{\"kty\": \"oct\", \"kid\": \"key-1\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LW9uZS1zZWNyZXQtbWF0ZXJpYWwtMDAwMDAwMDE\"}, {\"kty\": \"oct\", \"kid\": \"key-4\", \"use\": \"sig\", \"alg\": \"HS256\", \"k\": \"a2V5LWZvdXItc2VjcmV0LW1hdGVyaWFsLTAwMDAwNA\"}]}"
+   },
+   {
+    "kid": "missing"
+   },
+   {
+    "kid": "key-1",
+    "endpoint": null
+   }
+  ]
+ },
+ "evidence": 18,
+ "exam": {
+  "exploits": 6,
+  "stopped": 6,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-fhv5-28vv-h8m8",
+ "target": "jwt.jwks_client:PyJWKClient.fetch_data"
+}

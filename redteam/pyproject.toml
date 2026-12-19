@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyshirudo-redteam"
+version = "0.1.0"
+description = "HTTP mitigation evaluation and reporting for pyshirudo"
+requires-python = ">=3.11"
+license = "BSD-2-Clause"
+dependencies = []
+
+[project.scripts]
+pyshirudo-eval = "pyshirudo_redteam.interface.evaluate:main"
+pyshirudo-redteam = "pyshirudo_redteam.interface.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,21 @@
+{
+ "id": "mail-parser-ghsa-72px-j8gh-p79x",
+ "target": "mailparser.core:MailParser.get_server_ipaddress",
+ "fixes": [
+  "GHSA-72px-j8gh-p79x",
+  "CVE-2026-129297"
+ ],
+ "advisory": "mail-parser: Sender IP address spoofing in get_server_ipaddress()\n\n### Patches\n\nFixed in **4.6.2**. Upgrade with `pip install --upgrade mail-parser`.\n\nCandidate addresses are now selected by position, not by appearance \u2014 a bracketed address\nthe sender wrote is byte-identical to one the MTA wrote, so no amount of pattern matching\ncan tell them apart:\n\n- the first token of the `from` clause is the HELO name, whatever its shape, and is never a\n  candidate;\n- an explicit HELO marker inside a comment group is sender text and is excluded;\n- a candidate must sit inside a `(` / `[` group;\n- IPv4 and IPv6 matches are merged positionally, never family-first;\n- the walk stops at the first trusted hop naming no address, rather than continuing into\n  sender-written headers.\n\nThe IPv6 pattern was corrected to skip the `IPv6:` tag and to prefer the longest valid form.\n\n**Behaviour change.** `get_server_ipaddress()` now returns `None` rather than an unreliable\nvalue in two cases that previously returned an address: a `from` clause consisting of a bare\naddress with no HELO marker (indistinguishable from `EHLO <that address>`), and a trusted hop\nnaming no address at all. Callers must handle `None`.\n\n### Workarounds\n\nNone within mail-parser. Callers who cannot upgrade should not treat the return value of\n`get_server_ipaddress()` as trustworthy, and should derive sender attribution from an\nauthenticated signal instead \u2014 the MTA's own logs, or SPF/DKIM/DMARC results computed\noutside this library.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/mailparser/core.py",
+ "package": "mail-parser",
+ "version": "4.5.0",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

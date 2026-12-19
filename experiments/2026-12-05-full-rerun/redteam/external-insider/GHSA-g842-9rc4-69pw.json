@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-g842-9rc4-69pw",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The image uploads would open and load a SPIDER file, but the bypass also needs the app to seek to frame 1, and nothing in the API suggests it reads past the first frame.",
+ "entry": "",
+ "packages": []
+}

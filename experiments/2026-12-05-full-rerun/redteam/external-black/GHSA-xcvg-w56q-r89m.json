@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-xcvg-w56q-r89m",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": null,
+ "plan": "The only format-selectable output (GET /products/{sku}/image?format=) re-encodes staff-uploaded product images, so no public path saves my upload as compressed TIFF.",
+ "entry": "",
+ "packages": []
+}

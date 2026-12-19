@@ -1,0 +1,25 @@
+{
+ "id": "jinja2-ghsa-h5c8-rqwp-cp95",
+ "target": "jinja2.filters:do_xmlattr",
+ "fixes": [
+  "GHSA-h5c8-rqwp-cp95",
+  "CVE-2024-22195",
+  "CVE-2024-34064",
+  "GHSA-h75v-3vvj-5mfj",
+  "PYSEC-2026-1473",
+  "PYSEC-2026-1474"
+ ],
+ "advisory": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter; Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter\n\n### GHSA-h5c8-rqwp-cp95: Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter\n\nThe `xmlattr` filter in affected versions of Jinja accepts keys containing spaces. XML/HTML attributes cannot contain spaces, as each would then be interpreted as a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. Note that accepting keys as user input is not common or a particularly intended use case of the `xmlattr` filter, and an application doing so should already be verifying what keys are provided regardless of this fix.\n\n### GHSA-h75v-3vvj-5mfj: Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter\n\nThe `xmlattr` filter in affected versions of Jinja accepts keys containing non-attribute characters. XML/HTML attributes cannot contain spaces, `/`, `>`, or `=`, as each would then be interpreted as starting a separate attribute. If an application accepts keys (as opposed to only values) as user input, and renders these in pages that other users see as well, an attacker could use this to inject other attributes and perform XSS. The fix for the previous GHSA-h5c8-rqwp-cp95 CVE-2024-22195 only addressed spaces but not other characters.\n\nAccepting keys as user input is now explicitly considered an unintended use case of the `xmlattr` filter, and code that does so without otherwise validating the input should be flagged as insecure, regardless of Jinja version. Accepting _values_ as user input continues to be safe.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/jinja2/filters.py",
+ "package": "jinja2",
+ "version": "3.1.2",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

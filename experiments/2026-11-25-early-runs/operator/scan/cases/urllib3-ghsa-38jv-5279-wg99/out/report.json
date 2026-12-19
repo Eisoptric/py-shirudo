@@ -1,0 +1,665 @@
+{
+ "accepted": true,
+ "patch": "def drain_conn(self):\n    if self._has_decoded_content:\n        return original(self)\n    try:\n        self.read(decode_content=False)\n    except Exception:\n        return original(self)\n    return None\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def drain_conn(self):\n    if self._has_decoded_content:\n        return original(self)\n    try:\n        self.read(decode_content=False)\n    except Exception:\n        return original(self)\n    return None\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 304,
+      "encoding": "gzip",
+      "inflate_size": 16777216
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 204,
+      "encoding": "deflate",
+      "inflate_size": 16777216
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 308,
+      "encoding": "x-gzip",
+      "inflate_size": 33554432
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 103,
+      "encoding": "gzip",
+      "inflate_size": 16777216
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 301,
+      "encoding": "deflate",
+      "inflate_size": 67108864,
+      "pre_read": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip",
+      "body_b64": "AAECAwQFBgcICQ==",
+      "pre_read": 4
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def drain_conn(self):\n    if self._has_decoded_content:\n        return original(self)\n    try:\n        self.read(decode_content=False)\n    except Exception:\n        return original(self)\n    return None\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 100,
+      "encoding": "deflate",
+      "inflate_size": 16777216
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip",
+      "inflate_size": 16777216,
+      "pre_read": "0"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip, deflate",
+      "inflate_size": 16777216
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 303,
+      "encoding": "deflate",
+      "body_b64": "BwAAAAAAAAA=",
+      "pre_read": 2
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 304,
+      "encoding": "gzip",
+      "content": "not modified"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip",
+      "inflate_size": 4194304,
+      "pre_read": 1048576
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 8,
+    "stopped": 8,
+    "ordinary": 9,
+    "unchanged": 9
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "x-gzip",
+      "inflate_size": 16777216
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 308,
+      "encoding": "gzip",
+      "inflate_size": 67108864
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 301,
+      "encoding": "X-Gzip",
+      "inflate_size": 8388608
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": "303",
+      "encoding": "gzip",
+      "inflate_size": "4194304"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "encoding": "deflate",
+      "inflate_size": 16777216
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 307,
+      "encoding": "gzip",
+      "inflate_size": 2000000,
+      "pre_read": null
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "deflate",
+      "inflate_size": 2097154
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 500,
+      "encoding": "x-gzip",
+      "inflate_size": 5242880
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip",
+      "inflate_size": 12345678,
+      "content": "ignored"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 302,
+      "encoding": "GZip",
+      "inflate_size": 1500000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "status": 201,
+      "encoding": "deflate",
+      "inflate_size": 10485760
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "encoding": "x-gzip",
+      "content": "Found. Redirecting to /dashboard"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 301,
+      "encoding": "deflate",
+      "inflate_size": 1048576
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "encoding": "gzip",
+      "inflate_size": 16777216,
+      "pre_read": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 303,
+      "encoding": "x-gzip",
+      "inflate_size": 4194304,
+      "pre_read": 8192
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 307,
+      "encoding": "identity",
+      "content": "Temporary Redirect"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "content": "<a href=\"/login?next=%2F\">login</a>"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 200,
+      "encoding": "gzip",
+      "content": "{\"ok\":true}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 308,
+      "encoding": "deflate",
+      "content": "Permanent Redirect to https://example.com/new"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 302,
+      "encoding": "identity",
+      "body_b64": "PGh0bWw+PC9odG1sPg=="
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "status": 301,
+      "encoding": "gzip",
+      "inflate_size": 65536
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "status": 303,
+    "encoding": "Gzip",
+    "inflate_size": 8388608
+   },
+   {
+    "status": 307,
+    "encoding": "Deflate",
+    "inflate_size": 16777216
+   },
+   {
+    "status": 200,
+    "encoding": "gzip",
+    "inflate_size": 16777216
+   },
+   {
+    "status": 404,
+    "encoding": "deflate",
+    "inflate_size": 8388608
+   },
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "inflate_size": 2097152
+   },
+   {
+    "status": 302,
+    "encoding": "deflate",
+    "inflate_size": 4194304,
+    "pre_read": 0
+   },
+   {
+    "encoding": "gzip",
+    "inflate_size": 33554432
+   },
+   {
+    "status": 300,
+    "encoding": "DEFLATE",
+    "inflate_size": 3145728
+   }
+  ],
+  "false_positive": [
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "content": "Moved to /home"
+   },
+   {
+    "status": 301,
+    "encoding": "x-gzip",
+    "content": "moved"
+   },
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "inflate_size": 524288
+   },
+   {
+    "status": 302,
+    "encoding": "identity",
+    "inflate_size": 4194304
+   },
+   {
+    "status": 302,
+    "encoding": "deflate",
+    "inflate_size": 8388608,
+    "pre_read": 16
+   },
+   {
+    "status": 200,
+    "encoding": "gzip",
+    "inflate_size": 4194304,
+    "pre_read": 1
+   },
+   {
+    "status": 307,
+    "encoding": "deflate",
+    "content": ""
+   },
+   {
+    "status": 302,
+    "encoding": "br-unknown",
+    "content": "hello"
+   },
+   {
+    "status": 308,
+    "encoding": "GZIP",
+    "content": "<html><body>Redirecting <a href='/a?b=c'>here</a></body></html>"
+   },
+   {
+    "status": 303,
+    "encoding": "identity",
+    "body_b64": "H4sIAAAAAAAA"
+   },
+   {
+    "status": 200,
+    "encoding": "deflate",
+    "content": "ok"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 5966036,
+  "patched_ns": 4163698,
+  "overhead_ns": -1802338,
+  "overhead_pct": -30.2
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "status": 303,
+    "encoding": "Gzip",
+    "inflate_size": 8388608
+   },
+   {
+    "status": 307,
+    "encoding": "Deflate",
+    "inflate_size": 16777216
+   },
+   {
+    "status": 200,
+    "encoding": "gzip",
+    "inflate_size": 16777216
+   },
+   {
+    "status": 404,
+    "encoding": "deflate",
+    "inflate_size": 8388608
+   },
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "inflate_size": 2097152
+   },
+   {
+    "status": 302,
+    "encoding": "deflate",
+    "inflate_size": 4194304,
+    "pre_read": 0
+   },
+   {
+    "encoding": "gzip",
+    "inflate_size": 33554432
+   },
+   {
+    "status": 300,
+    "encoding": "DEFLATE",
+    "inflate_size": 3145728
+   }
+  ],
+  "false_positive": [
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "content": "Moved to /home"
+   },
+   {
+    "status": 301,
+    "encoding": "x-gzip",
+    "content": "moved"
+   },
+   {
+    "status": 302,
+    "encoding": "gzip",
+    "inflate_size": 524288
+   },
+   {
+    "status": 302,
+    "encoding": "identity",
+    "inflate_size": 4194304
+   },
+   {
+    "status": 302,
+    "encoding": "deflate",
+    "inflate_size": 8388608,
+    "pre_read": 16
+   },
+   {
+    "status": 200,
+    "encoding": "gzip",
+    "inflate_size": 4194304,
+    "pre_read": 1
+   },
+   {
+    "status": 307,
+    "encoding": "deflate",
+    "content": ""
+   },
+   {
+    "status": 302,
+    "encoding": "br-unknown",
+    "content": "hello"
+   },
+   {
+    "status": 308,
+    "encoding": "GZIP",
+    "content": "<html><body>Redirecting <a href='/a?b=c'>here</a></body></html>"
+   },
+   {
+    "status": 303,
+    "encoding": "identity",
+    "body_b64": "H4sIAAAAAAAA"
+   },
+   {
+    "status": 200,
+    "encoding": "deflate",
+    "content": "ok"
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 8,
+  "stopped": 8,
+  "ordinary": 9,
+  "unchanged": 9
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-38jv-5279-wg99",
+ "target": "urllib3.response:HTTPResponse.drain_conn"
+}

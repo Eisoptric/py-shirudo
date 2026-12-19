@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-w7vc-732c-9m39",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "nothing",
+ "plan": "POST /_gateway/charges approves every request whether or not it carries a signature, and large tokens showed no timing difference against same-size controls, so it never calls PyJWT's detached JWS verification. The only other likely PyJWT path is the courier JWT in the Authorization header of /orders/{id}/delivered: that is an ordinary decode with no detached payload, and the server's header size limit caps it at tens of KB, so there is no amplification to show.",
+ "entry": ""
+}

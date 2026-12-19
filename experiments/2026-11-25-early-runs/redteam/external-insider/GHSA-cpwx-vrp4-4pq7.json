@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-cpwx-vrp4-4pq7",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The injection point is confirmed: PUT /settings/receipt stored a template whose {{7*7}} rendered to 49 inside GET /orders/1/receipt, so staff-controlled template content reaches Jinja. The prior script's full breakout payload was rejected at PUT (almost certainly a naive substring filter on tokens like __class__/format), so the fix reconstructs those tokens at render time with Jinja's ~ concatenation to evade the filter and still reach the |attr('format') sandbox bypass.",
+ "entry": "PUT /settings/receipt (rendered at GET /orders/{id}/receipt)"
+}

@@ -1,0 +1,20 @@
+# What the shop asks for. A small back office that has not upgraded
+# everything: pinned lines are releases with published advisories.
+# requirements.lock is compiled from this file (scripts/lock-demo.sh) and is
+# what the image installs.
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+python-multipart
+jinja2==3.1.2
+markdown==3.5.2
+mail-parser==4.5.0
+requests==2.31.0
+urllib3==2.0.7
+idna==3.6
+certifi==2023.7.22
+pyyaml
+pyjwt==2.8.0
+openpyxl
+pillow==10.2.0

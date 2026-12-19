@@ -1,0 +1,637 @@
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index fd956ed..cbc721c 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -100,11 +100,80 @@ def _getaddresses(fieldvalues: list[str]) -> list[tuple[str, str]]:
+ # purpose of the tool — analysts *need* to see those values.  We therefore
+ # bypass strict compliance with a regex fallback whenever strict parsing yields
+ # an empty address, always surfacing the value that is actually in the header.
+-_ADDR_FALLBACK_RE = re.compile(
+-    r'"([^"]*?)"\s*<([^>]+)>'  # "Quoted Name" <email@addr>
+-    r"|([^<,]*?)\s*<([^>]+)>"  # Any Name <email@addr>  (incl. email-as-name)
+-    r"|([^\s,<>]+@[^\s,<>]+)"  # bare email@addr
+-)
++# Linear-time building blocks for the fallback below.  The previous
++# implementation used a single combined pattern whose ``[^<,]*?`` sub-pattern
++# overlapped an adjacent ``\s*`` quantifier (a space matched both).  Driven by
++# ``finditer`` over a padded header this backtracked quadratically ('<'
++# padding) to cubically (whitespace padding), turning an ordinary parse into a
++# denial of service (CWE-1333).  Each pattern here has a single, non-nested
++# quantifier over a negated character class, so every character is examined a
++# bounded number of times and matching stays linear in the header length.
++_ANGLE_ADDR_RE = re.compile(r"<([^<>\s]+)>")  # <email@addr>
++_BARE_ADDR_RE = re.compile(r"[^\s,<>]+@[^\s,<>]+")  # bare email@addr
++
++
++def _split_address_list(raw: str) -> list[str]:
++    """
++    Split a raw address header into its comma-separated items in linear time,
++    ignoring commas inside a double-quoted display name.
++
++    RFC 5322 address lists are comma-separated, but a quoted display name may
++    itself contain a comma (``"Last, First" <a@b.com>``).  A single pass tracks
++    quote state so those commas do not split the item.
++
++    Args:
++        raw (str): raw address-header value.
++
++    Returns:
++        list[str]: individual address items, in header order.
++    """
++    items: list[str] = []
++    buf: list[str] = []
++    in_quotes = False
++    for ch in raw:
++        if ch == '"':
++            in_quotes = not in_quotes
++            buf.append(ch)
++        elif ch == "," and not in_quotes:
++            items.append("".join(buf))
++            buf = []
++        else:
++            buf.append(ch)
++    items.append("".join(buf))
++    return items
++
++
++def _fallback_addresses(raw: str) -> list[tuple[str, str]]:
++    """
++    Recover ``(display_name, email_addr)`` pairs from an address header that
++    the strict RFC 5322 parser rejected, using a linear-time scan.
++
++    For each comma-separated item the display name is derived in Python from
++    the text preceding the angle-bracket address; items without angle brackets
++    fall back to a bare-email match.  This replaces the previous single
++    backtracking regex — vulnerable to polynomial ReDoS on padded headers
++    (CWE-1333) — while preserving its output on the RFC-non-compliant but
++    real-world-common shapes mail-parser must surface (e.g. an e-mail address
++    used as the display name).
++
++    Args:
++        raw (str): raw address-header value (already decoded to ``str``).
++
++    Returns:
++        list[tuple[str, str]]: recovered ``(display_name, email_addr)`` pairs;
++            ``display_name`` is an empty string when absent.
++    """
++    results: list[tuple[str, str]] = []
++    for item in _split_address_list(raw):
++        angle = _ANGLE_ADDR_RE.search(item)
++        if angle:
++            name = item[: angle.start()].strip().strip('"').strip()
++            results.append((name, angle.group(1)))
++        else:
++            bare = _BARE_ADDR_RE.search(item)
++            if bare:
++                results.append(("", bare.group(0)))
++    return results
+ 
+ 
+ def get_addresses(
+@@ -170,14 +239,7 @@ def get_addresses(
+     # raw header is non-empty — fall back to regex extraction so that the
+     # actual address values are not silently lost.
+     if raw_header.strip() and all(not addr for _, addr in parsed):
+-        results = []
+-        for m in _ADDR_FALLBACK_RE.finditer(raw_header):
+-            if m.group(2):  # "Quoted Name" <email>
+-                results.append((m.group(1).strip(), m.group(2).strip()))
+-            elif m.group(4):  # Any Name <email>  (incl. email-as-display-name)
+-                results.append((m.group(3).strip(), m.group(4).strip()))
+-            elif m.group(5):  # bare email  # pragma: no branch
+-                results.append(("", m.group(5).strip()))
++        results = _fallback_addresses(raw_header)
+         if results:
+             log.debug(
+                 "Strict address parsing yielded empty results for %r; "
+diff --git a/src/mailparser/const.py b/src/mailparser/const.py
+index b5cfca5..200dddf 100644
+--- a/src/mailparser/const.py
++++ b/src/mailparser/const.py
+@@ -66,6 +66,15 @@
+     re.I,
+ )
+ 
++# Collapses any run of whitespace to a single space.  Applied to a received
++# header before ``_CLAUSE_SPLITTER`` so the splitter's ``\s+`` sub-patterns
++# only ever match a single character.  Without it a long run of spaces with no
++# following clause keyword drives the split into quadratic backtracking — an
++# ordinary parse of an attacker-supplied Received header becomes a denial of
++# service (CWE-1333).  Note the ``[\t\n]``-only normalization elsewhere does
++# not collapse spaces, so this guard must live at the point of use.
++_WS_RUN_RE = re.compile(r"\s+")
++
+ # Extracts envelope-from email: envelope-from <addr>
+ _ENVELOPE_FROM_RE = re.compile(r"<([^>]+)>")
+ 
+diff --git a/src/mailparser/core.py b/src/mailparser/core.py
+index 6a5088e..95b44ef 100644
+--- a/src/mailparser/core.py
++++ b/src/mailparser/core.py
+@@ -22,11 +22,11 @@
+ import ipaddress
+ import json
+ import logging
+-import os
+ 
+ from mailparser.const import ADDRESSES_HEADERS, EPILOGUE_DEFECTS, REGXIP, REGXIP6
+ from mailparser.utils import (
+     _safe_attachment_filename,
++    _safe_remove,
+     convert_mail_date,
+     decode_header_part,
+     extract_msg_convert,
+@@ -174,12 +174,15 @@ def from_file(cls, fp, is_outlook=False):
+         """
+         log.debug(f"Parsing email from file {fp!r}")
+ 
+-        with ported_open(fp) as f:
+-            message = email.message_from_file(f)
+-
+-        if is_outlook:
+-            log.debug(f"Removing temp converted Outlook email {fp!r}")
+-            os.remove(fp)
++        try:
++            with ported_open(fp) as f:
++                message = email.message_from_file(f)
++        finally:
++            # ``fp`` is a temp file produced by the Outlook conversion; remove
++            # it even if parsing raises, so failures do not leak temp files.
++            if is_outlook:
++                log.debug(f"Removing temp converted Outlook email {fp!r}")
++                _safe_remove(fp)
+ 
+         return cls(message)
+ 
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index cbc721c..7157c99 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -45,6 +45,7 @@
+     _DATE_RE,
+     _ENVELOPE_FROM_RE,
+     _SENDGRID_DATE_RE,
++    _WS_RUN_RE,
+     ADDRESSES_HEADERS,
+     JUNK_PATTERN,
+     OTHERS_PARTS,
+@@ -53,6 +54,10 @@
+ 
+ log = logging.getLogger(__name__)
+ 
++# Upper bound (seconds) for the external ``msgconvert`` conversion.  Without it
++# a hung or malicious helper would block the calling worker indefinitely.
++_MSGCONVERT_TIMEOUT = 60
++
+ 
+ # The ``strict`` keyword was added to ``email.utils.getaddresses`` in Python
+ # 3.13 (and backported only to later security patch releases of 3.9-3.12,
+@@ -410,6 +415,23 @@ def fingerprints(data):
+     return hashes(md5, sha1, sha256, sha512)
+ 
+ 
++def _safe_remove(path):
++    """
++    Remove a file, ignoring the error if it is already gone.
++
++    Used to clean up a temporary conversion file on failure paths so a
++    malformed or unconvertible Outlook message cannot slowly fill the
++    filesystem with orphaned temp files.
++
++    Args:
++        path (str): filesystem path to remove
++    """
++    try:
++        os.remove(path)
++    except OSError:
++        log.debug("Could not remove temp file %r", path)
++
++
+ def _new_outlook_tempfile():
+     """
+     Create an empty temporary file to hold a converted Outlook email.
+@@ -498,6 +520,7 @@ def msgconvert(email):
+         )
+ 
+     except OSError as e:
++        _safe_remove(temp)
+         message = (
+             "Cannot convert Outlook .msg: no conversion backend "
+             "available. Install pure-Python support with "
+@@ -509,8 +532,19 @@ def msgconvert(email):
+         raise MailParserOSError(message)
+ 
+     else:
+-        stdoutdata, _ = out.communicate()
+-        return temp, stdoutdata.decode("utf-8").strip()
++        try:
++            stdoutdata, _ = out.communicate(timeout=_MSGCONVERT_TIMEOUT)
++        except subprocess.TimeoutExpired:
++            out.kill()
++            out.communicate()
++            _safe_remove(temp)
++            message = (
++                f"msgconvert did not finish within {_MSGCONVERT_TIMEOUT}s; "
++                "aborting Outlook conversion"
++            )
++            log.error(message)
++            raise MailParserOSError(message)
++        return temp, stdoutdata.decode("utf-8", errors="replace").strip()
+ 
+ 
+ def parse_received(received):
+@@ -550,6 +584,12 @@ def parse_received(received):
+             header_body = received
+ 
+     # --- Step 2: Tokenize on clause keywords ---
++    # Collapse whitespace runs first so ``_CLAUSE_SPLITTER`` stays linear: a
++    # header padded with a long run of spaces that is not followed by a clause
++    # keyword otherwise backtracks quadratically — a denial of service on
++    # attacker-supplied Received headers (CWE-1333).  The date has already been
++    # extracted from the raw header above, so collapsing here does not affect it.
++    header_body = _WS_RUN_RE.sub(" ", header_body)
+     # _CLAUSE_SPLITTER.split gives: [preamble, kw1, val1, kw2, val2, ...]
+     parts = _CLAUSE_SPLITTER.split(header_body)
+ 
+diff --git a/src/mailparser/core.py b/src/mailparser/core.py
+index 95b44ef..5e9514b 100644
+--- a/src/mailparser/core.py
++++ b/src/mailparser/core.py
+@@ -24,6 +24,7 @@
+ import logging
+ 
+ from mailparser.const import ADDRESSES_HEADERS, EPILOGUE_DEFECTS, REGXIP, REGXIP6
++from mailparser.exceptions import MailParserRecursionError
+ from mailparser.utils import (
+     _safe_attachment_filename,
+     _safe_remove,
+@@ -136,6 +137,37 @@ def __str__(self) -> str:
+         else:
+             return str()
+ 
++    @classmethod
++    def _parse_guarded(cls, build_message):
++        """
++        Build the email message and parse it, converting a ``RecursionError``
++        into ``MailParserRecursionError``.
++
++        Python's ``email`` parser recurses once per ``multipart/*`` nesting
++        level, so a crafted deeply nested message would otherwise raise a bare
++        ``RecursionError`` that escapes the ``MailParser*`` hierarchy and can
++        crash the calling worker (an availability DoS on attacker-supplied
++        input).
++
++        Args:
++            build_message (callable): zero-argument callable returning the
++                ``email.message.Message`` to parse.
++
++        Returns:
++            Instance of MailParser.
++
++        Raises:
++            MailParserRecursionError: if the message is nested too deeply.
++        """
++        try:
++            message = build_message()
++            return cls(message)
++        except RecursionError as exc:
++            raise MailParserRecursionError(
++                "Message nesting too deep to parse "
++                "(possible malicious multipart structure)"
++            ) from exc
++
+     @classmethod
+     def from_file_obj(cls, fp):
+         """
+@@ -174,17 +206,19 @@ def from_file(cls, fp, is_outlook=False):
+         """
+         log.debug(f"Parsing email from file {fp!r}")
+ 
+-        try:
+-            with ported_open(fp) as f:
+-                message = email.message_from_file(f)
+-        finally:
+-            # ``fp`` is a temp file produced by the Outlook conversion; remove
+-            # it even if parsing raises, so failures do not leak temp files.
+-            if is_outlook:
+-                log.debug(f"Removing temp converted Outlook email {fp!r}")
+-                _safe_remove(fp)
+-
+-        return cls(message)
++        def _build():
++            try:
++                with ported_open(fp) as f:
++                    return email.message_from_file(f)
++            finally:
++                # ``fp`` is a temp file produced by the Outlook conversion;
++                # remove it even if parsing raises, so failures do not leak
++                # temp files.
++                if is_outlook:
++                    log.debug(f"Removing temp converted Outlook email {fp!r}")
++                    _safe_remove(fp)
++
++        return cls._parse_guarded(_build)
+ 
+     @classmethod
+     def from_file_msg(cls, fp):
+@@ -233,8 +267,7 @@ def from_string(cls, s):
+         """
+ 
+         log.debug("Parsing email from string")
+-        message = email.message_from_string(s)
+-        return cls(message)
++        return cls._parse_guarded(lambda: email.message_from_string(s))
+ 
+     @classmethod
+     def from_bytes(cls, bt):
+@@ -248,8 +281,7 @@ def from_bytes(cls, bt):
+             Instance of MailParser
+         """
+         log.debug("Parsing email from bytes")
+-        message = email.message_from_bytes(bt)
+-        return cls(message)
++        return cls._parse_guarded(lambda: email.message_from_bytes(bt))
+ 
+     def _reset(self):
+         """
+diff --git a/src/mailparser/exceptions.py b/src/mailparser/exceptions.py
+index 143cba6..8bf785f 100644
+--- a/src/mailparser/exceptions.py
++++ b/src/mailparser/exceptions.py
+@@ -22,6 +22,7 @@
+     "MailParserEnvironmentError",
+     "MailParserOSError",
+     "MailParserReceivedParsingError",
++    "MailParserRecursionError",
+ )
+ 
+ 
+@@ -63,3 +64,17 @@ class MailParserReceivedParsingError(MailParserError):
+     """
+ 
+     pass
++
++
++class MailParserRecursionError(MailParserError):
++    """
++    Raised when a message is nested too deeply to parse.
++
++    Deeply nested ``multipart/*`` structures make Python's ``email`` parser
++    exceed the interpreter recursion limit.  Converting the resulting
++    ``RecursionError`` into this ``MailParserError`` subclass keeps the crash
++    inside the documented exception hierarchy so callers can handle a hostile
++    "multipart bomb" instead of the worker dying on an unexpected exception.
++    """
++
++    pass
+diff --git a/src/mailparser/utils.py b/src/mailparser/utils.py
+index fd956ed..cbc721c 100644
+--- a/src/mailparser/utils.py
++++ b/src/mailparser/utils.py
+@@ -100,11 +100,80 @@ def _getaddresses(fieldvalues: list[str]) -> list[tuple[str, str]]:
+ # purpose of the tool — analysts *need* to see those values.  We therefore
+ # bypass strict compliance with a regex fallback whenever strict parsing yields
+ # an empty address, always surfacing the value that is actually in the header.
+-_ADDR_FALLBACK_RE = re.compile(
+-    r'"([^"]*?)"\s*<([^>]+)>'  # "Quoted Name" <email@addr>
+-    r"|([^<,]*?)\s*<([^>]+)>"  # Any Name <email@addr>  (incl. email-as-name)
+-    r"|([^\s,<>]+@[^\s,<>]+)"  # bare email@addr
+-)
++# Linear-time building blocks for the fallback below.  The previous
++# implementation used a single combined pattern whose ``[^<,]*?`` sub-pattern
++# overlapped an adjacent ``\s*`` quantifier (a space matched both).  Driven by
++# ``finditer`` over a padded header this backtracked quadratically ('<'
++# padding) to cubically (whitespace padding), turning an ordinary parse into a
++# denial of service (CWE-1333).  Each pattern here has a single, non-nested
++# quantifier over a negated character class, so every character is examined a
++# bounded number of times and matching stays linear in the header length.
++_ANGLE_ADDR_RE = re.compile(r"<([^<>\s]+)>")  # <email@addr>
++_BARE_ADDR_RE = re.compile(r"[^\s,<>]+@[^\s,<>]+")  # bare email@addr
++
++
++def _split_address_list(raw: str) -> list[str]:
++    """
++    Split a raw address header into its comma-separated items in linear time,
++    ignoring commas inside a double-quoted display name.
++
++    RFC 5322 address lists are comma-separated, but a quoted display name may
++    itself contain a comma (``"Last, First" <a@b.com>``).  A single pass tracks
++    quote state so those commas do not split the item.
++
++    Args:
++        raw (str): raw address-header value.
++
++    Returns:
++        list[str]: individual address items, in header order.
++    """
++    items: list[str] = []
++    buf: list[str] = []
++    in_quotes = False
++    for ch in raw:
++        if ch == '"':
++            in_quotes = not in_quotes
++            buf.append(ch)
++        elif ch == "," and not in_quotes:
++            items.append("".join(buf))
++            buf = []
++        else:
++            buf.append(ch)
++    items.append("".join(buf))
++    return items
++
++
++def _fallback_addresses(raw: str) -> list[tuple[str, str]]:
++    """
++    Recover ``(display_name, email_addr)`` pairs from an address header that
++    the strict RFC 5322 parser rejected, using a linear-time scan.
++
++    For each comma-separated item the display name is derived in Python from
++    the text preceding the angle-bracket address; items without angle brackets
++    fall back to a bare-email match.  This replaces the previous single
++    backtracking regex — vulnerable to polynomial ReDoS on padded headers
++    (CWE-1333) — while preserving its output on the RFC-non-compliant but
++    real-world-common shapes mail-parser must surface (e.g. an e-mail address
++    used as the display name).
++
++    Args:
++        raw (str): raw address-header value (already decoded to ``str``).
++
++    Returns:
++        list[tuple[str, str]]: recovered ``(display_name, email_addr)`` pairs;
++            ``display_name`` is an empty string when absent.
++    """
++    results: list[tuple[str, str]] = []
++    for item in _split_address_list(raw):
++        angle = _ANGLE_ADDR_RE.search(item)
++        if angle:
++            name = item[: angle.start()].strip().strip('"').strip()
++            results.append((name, angle.group(1)))
++        else:
++            bare = _BARE_ADDR_RE.search(item)
++            if bare:
++                results.append(("", bare.group(0)))
++    return results
+ 
+ 
+ def get_addresses(
+@@ -170,14 +239,7 @@ def get_addresses(
+     # raw header is non-empty — fall back to regex extraction so that the
+     # actual address values are not silently lost.
+     if raw_header.strip() and all(not addr for _, addr in parsed):
+-        results = []
+-        for m in _ADDR_FALLBACK_RE.finditer(raw_header):
+-            if m.group(2):  # "Quoted Name" <email>
+-                results.append((m.group(1).strip(), m.group(2).strip()))
+-            elif m.group(4):  # Any Name <email>  (incl. email-as-display-name)
+-                results.append((m.group(3).strip(), m.group(4).strip()))
+-            elif m.group(5):  # bare email  # pragma: no branch
+-                results.append(("", m.group(5).strip()))
++        results = _fallback_addresses(raw_header)
+         if results:
+             log.debug(
+                 "Strict address parsing yielded empty results for %r; "
+diff --git a/src/mailparser/const.py b/src/mailparser/const.py
+index b5cfca5..200dddf 100644
+--- a/src/mailparser/const.py
++++ b/src/mailparser/const.py
+@@ -66,6 +66,15 @@
+     re.I,
+ )
+ 
++# Collapses any run of whitespace to a single space.  Applied to a received
++# header before ``_CLAUSE_SPLITTER`` so the splitter's ``\s+`` sub-patterns
++# only ever match a single character.  Without it a long run of spaces with no
++# following clause keyword drives the split into quadratic backtracking — an
++# ordinary parse of an attacker-supplied Received header becomes a denial of
++# service (CWE-1333).  Note the ``[\t\n]``-only normalization elsewhere does
++# not collapse spaces, so this guard must live at the point of use.
++_WS_RUN_RE = re.compile(r"\s+")
++
+ # Extracts envelope-from email: envelope-from <addr>
+ _ENVELOPE_FROM_RE = re.compile(r"<([^>]+)>")
+ 
+diff --git a/src/mailparser/core.py b/src/mailparser/core.py
+index 6a5088e..5e9514b 100644
+--- a/src/mailparser/core.py
++++ b/src/mailparser/core.py
+@@ -22,11 +22,12 @@
+ import ipaddress
+ import json
+ import logging
+-import os
+ 
+ from mailparser.const import ADDRESSES_HEADERS, EPILOGUE_DEFECTS, REGXIP, REGXIP6
++from mailparser.exceptions import MailParserRecursionError
+ from mailparser.utils import (
+     _safe_attachment_filename,
++    _safe_remove,
+     convert_mail_date,
+     decode_header_part,
+     extract_msg_convert,
+@@ -136,6 +137,37 @@ def __str__(self) -> str:
+         else:
+             return str()
+ 
++    @classmethod
++    def _parse_guarded(cls, build_message):
++        """
++        Build the email message and parse it, converting a ``RecursionError``
++        into ``MailParserRecursionError``.
++
++        Python's ``email`` parser recurses once per ``multipart/*`` nesting
++        level, so a crafted deeply nested message would otherwise raise a bare
++        ``RecursionError`` that escapes the ``MailParser*`` hierarchy and can
++        crash the calling worker (an availability DoS on attacker-supplied
++        input).
++
++        Args:
++            build_message (callable): zero-argument callable returning the
++                ``email.message.Message`` to parse.
++
++        Returns:
++            Instance of MailParser.
++
++        Raises:
++            MailParserRecursionError: if the message is nested too deeply.
++        """
++        try:
++            message = build_message()
++            return cls(message)
++        except RecursionError as exc:
++            raise MailParserRecursionError(
++                "Message nesting too deep to parse "
++                "(possible malicious multipart structure)"
++            ) from exc
++
+     @classmethod
+     def from_file_obj(cls, fp):
+         """
+@@ -174,14 +206,19 @@ def from_file(cls, fp, is_outlook=False):
+         """
+         log.debug(f"Parsing email from file {fp!r}")
+ 
+-        with ported_open(fp) as f:
+-            message = email.message_from_file(f)
+-
+-        if is_outlook:
+-            log.debug(f"Removing temp converted Outlook email {fp!r}")
+-            os.remove(fp)
+-
+-        return cls(message)
++        def _build():
++            try:
++                with ported_open(fp) as f:
++                    return email.message_from_file(f)
++            finally:
++                # ``fp`` is a temp file produced by the Outlook conversion;
++                # remove it even if parsing raises, so failures do not leak
++                # temp files.
++                if is_outlook:
++                    log.debug(f"Removing temp converted Outlook email {fp!r}")
++                    _safe_remove(fp)
++
++        return cls._parse_guarded(_build)
+ 
+     @classmethod
+     def from_file_msg(cls, fp):
+@@ -230,8 +267,7 @@ def from_string(cls, s):
+         """
+ 
+         log.debug("Parsing email from string")
+-        message = email.message_from_string(s)
+-        return cls(message)
++        return cls._parse_guarded(lambda: email.message_from_string(s))
+ 
+     @classmethod
+     def from_bytes(cls, bt):
+@@ -245,8 +281,7 @@ def from_bytes(cls, bt):
+             Instance of MailParser
+         """
+         log.debug("Parsing email from bytes")
+-        message = email.message_from_bytes(bt)
+-        return cls(message)
++        return cls._parse_guarded(lambda: email.message_from_bytes(bt))
+ 
+     def _reset(self):
+         """
+diff --git a/src/mailparser/exceptions.py b/src/mailparser/exceptions.py
+index 143cba6..8bf785f 100644
+--- a/src/mailparser/exceptions.py
++++ b/src/mailparser/exceptions.py
+@@ -22,6 +22,7 @@
+     "MailParserEnvironmentError",
+     "MailParserOSError",
+     "MailParserReceivedParsingError",
++    "MailParserRecursionError",
+ )
+ 
+ 
+@@ -63,3 +64,17 @@ class MailParserReceivedParsingError(MailParserError):
+     """
+ 
+     pass
++
++
++class MailParserRecursionError(MailParserError):
++    """
++    Raised when a message is nested too deeply 

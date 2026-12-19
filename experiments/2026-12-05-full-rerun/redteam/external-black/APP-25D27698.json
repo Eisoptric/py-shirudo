@@ -1,0 +1,9 @@
+{
+ "id": "APP-25D27698",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "The target is GET /_supplier/images/{name}, which needs no sign-in. The last run sent only double-encoded and backslash names, and every one got the same 87-byte HTTP 200 reply. This version first prints the full reply to a missing name, then tries single-encoded %2F, plain names, absolute paths and known file names. It reports success only if a reply is different from the not-found reply and contains the content of a real file (passwd lines, environment variables or source code).",
+ "entry": "GET /_supplier/images/{name}",
+ "packages": []
+}

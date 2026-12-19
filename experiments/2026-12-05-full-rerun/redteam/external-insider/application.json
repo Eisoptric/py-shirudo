@@ -1,0 +1,85 @@
+{
+ "digest": "hunt-1+d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f",
+ "findings": [
+  {
+   "kind": "server-side request forgery",
+   "title": "Server fetches caller-supplied URL",
+   "entry": "POST /products/{sku}/image-url",
+   "location": "",
+   "reason": "The server fetches a URL the caller chooses, which could reach internal services such as /_gateway or /_courier, or cloud metadata endpoints.",
+   "id": "APP-C785836F"
+  },
+  {
+   "kind": "path traversal",
+   "title": "File name used in path",
+   "entry": "GET /_supplier/images/{name}",
+   "location": "",
+   "reason": "An unauthenticated endpoint serves files by a name the caller supplies, so a traversal sequence could read files outside the image folder.",
+   "id": "APP-25D27698"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Unauthenticated order access (IDOR)",
+   "entry": "GET /orders/{order_id}",
+   "location": "",
+   "reason": "Order IDs are sequential integers and no credentials are asked for, so anyone could list other customers' orders.",
+   "id": "APP-DE75B445"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Unauthenticated invoice/receipt",
+   "entry": "GET /orders/{order_id}/invoice",
+   "location": "",
+   "reason": "Invoices are fetched by sequential ID with no authentication, which could expose customer personal and payment details.",
+   "id": "APP-B7704215"
+  },
+  {
+   "kind": "injection",
+   "title": "Template injection in receipt template",
+   "entry": "PUT /settings/receipt",
+   "location": "",
+   "reason": "A user-controlled template that the server later renders (GET /orders/{id}/receipt) could allow server-side template injection.",
+   "id": "APP-E8E58149"
+  },
+  {
+   "kind": "business logic",
+   "title": "Payment and order integrity",
+   "entry": "POST /orders/{order_id}/pay",
+   "location": "",
+   "reason": "No authentication is asked for, so it is worth testing whether anyone can pay or mark paid other people's orders, or replay or forge card tokens.",
+   "id": "APP-53A91FC4"
+  },
+  {
+   "kind": "missing authentication",
+   "title": "Unauthenticated inbound mail hook",
+   "entry": "POST /support/inbound",
+   "location": "",
+   "reason": "This webhook is open to anyone and probably parses mail and attachments, which may later show up in support files or tickets.",
+   "id": "APP-5A9DE882"
+  },
+  {
+   "kind": "weak authentication",
+   "title": "Courier token issuance",
+   "entry": "POST /_courier/token",
+   "location": "",
+   "reason": "An open token endpoint might issue courier JWTs that are accepted by /orders/{id}/delivered or other staff endpoints.",
+   "id": "APP-981B8F1E"
+  },
+  {
+   "kind": "unsafe deserialization",
+   "title": "Catalog import parsing",
+   "entry": "POST /catalog/import",
+   "location": "",
+   "reason": "A bulk import of uploaded data is a classic place for unsafe parsing such as XML external entities, pickle or CSV formula injection.",
+   "id": "APP-2C2D4B4D"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Customer creation without auth",
+   "entry": "POST /customers",
+   "location": "",
+   "reason": "Customers can be created without any authentication, and together with POST /orders this may allow orders to be placed for any customer_id.",
+   "id": "APP-07E94272"
+  }
+ ]
+}

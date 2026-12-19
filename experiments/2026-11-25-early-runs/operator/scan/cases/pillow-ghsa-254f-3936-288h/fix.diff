@@ -1,0 +1,22 @@
+diff --git a/src/PIL/PdfParser.py b/src/PIL/PdfParser.py
+index e7ec6180b6c..7e89f3761be 100644
+--- a/src/PIL/PdfParser.py
++++ b/src/PIL/PdfParser.py
+@@ -839,7 +839,7 @@ def get_value(
+         data: bytes | bytearray | memoryview | mmap.mmap,
+         offset: int,
+         expect_indirect: IndirectReference | None = None,
+-        max_nesting: int = -1,
++        max_nesting: int = 900,
+     ) -> tuple[Any, int | None]:
+         if max_nesting == 0:
+             return None, None
+@@ -1067,7 +1067,7 @@ def read_xref_table(self, xref_section_offset: int) -> int:
+                         self.xref_table[i] = new_entry
+         return offset
+ 
+-    def read_indirect(self, ref: IndirectReference, max_nesting: int = -1) -> Any:
++    def read_indirect(self, ref: IndirectReference, max_nesting: int = 900) -> Any:
+         offset, generation = self.xref_table[ref[0]]
+         check_format_condition(
+             generation == ref[1],

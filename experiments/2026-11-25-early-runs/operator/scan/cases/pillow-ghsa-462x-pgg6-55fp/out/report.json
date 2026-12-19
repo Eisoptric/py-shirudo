@@ -1,0 +1,1464 @@
+{
+ "accepted": true,
+ "patch": "def _load_libtiff(self):\n    tags = self.tag_v2\n    comp = tags.get(259) if tags is not None else None\n    if isinstance(comp, (tuple, list)):\n        comp = comp[0] if comp else None\n    if comp == 7:\n        def _one(v, d):\n            if isinstance(v, (tuple, list)):\n                return v[0] if v else d\n            return d if v is None else v\n\n        def _many(v):\n            if v is None:\n                return ()\n            if isinstance(v, (tuple, list)):\n                return tuple(v)\n            return (v,)\n\n        W = int(_one(tags.get(256), 0))\n        H = int(_one(tags.get(257), 0))\n        planar = int(_one(tags.get(284), 1))\n        photo = int(_one(tags.get(262), 1))\n        tiled = 322 in tags and 323 in tags and 324 in tags\n        if tiled:\n            offs = _many(tags.get(324))\n            cnts = _many(tags.get(325))\n            tw = int(_one(tags.get(322), 0))\n            tl = int(_one(tags.get(323), 0))\n            tx = (W + tw - 1) // tw if tw > 0 else 0\n            ty = (H + tl - 1) // tl if tl > 0 else 0\n            per_plane = tx * ty\n        else:\n            offs = _many(tags.get(273))\n            cnts = _many(tags.get(279))\n            rps = int(_one(tags.get(278), H))\n            if rps <= 0 or rps > H:\n                rps = H\n            per_plane = (H + rps - 1) // rps if rps > 0 else 0\n\n        fp = self.fp\n        whole = None\n        pos = None\n        if hasattr(fp, \"getvalue\"):\n            try:\n                whole = fp.getvalue()\n            except Exception:\n                whole = None\n        if whole is None and fp is not None:\n            try:\n                pos = fp.tell()\n            except Exception:\n                pos = None\n        try:\n            n = min(len(offs), len(cnts))\n            for i in range(n):\n                try:\n                    off = int(offs[i])\n                    cnt = int(cnts[i])\n                except Exception:\n                    continue\n                if cnt <= 0 or off < 0:\n                    continue\n                if whole is not None:\n                    data = whole[off:off + cnt]\n                else:\n                    if pos is None:\n                        break\n                    try:\n                        fp.seek(off)\n                        data = fp.read(cnt)\n                    except Exception:\n                        break\n                # expected segment size\n                pidx = i % per_plane if per_plane > 0 else 0\n                plane = i // per_plane if per_plane > 0 else 0\n                if planar == 2 and plane > 0 and photo == 6:\n                    continue\n                if tiled:\n                    ew, eh = tw, tl\n                else:\n                    ew = W\n                    eh = min(rps, H - pidx * rps)\n                if eh <= 0 or ew <= 0:\n                    continue\n                L = len(data)\n                if L < 4 or data[0] != 0xFF or data[1] != 0xD8:\n                    continue\n                j = 2\n                sof = None\n                while j + 1 < L:\n                    if data[j] != 0xFF:\n                        break\n                    while j < L and data[j] == 0xFF:\n                        j += 1\n                    if j >= L:\n                        break\n                    m = data[j]\n                    j += 1\n                    if m == 0x01 or 0xD0 <= m <= 0xD7:\n                        continue\n                    if m == 0xD9 or m == 0xDA:\n                        break\n                    if j + 2 > L:\n                        break\n                    seglen = (data[j] << 8) | data[j + 1]\n                    if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):\n                        if j + 7 <= L:\n                            sof = ((data[j + 3] << 8) | data[j + 4],\n                                   (data[j + 5] << 8) | data[j + 6])\n                        break\n                    if seglen < 2:\n                        break\n                    j += seglen\n                if sof is None:\n                    continue\n                jh, jw = sof\n                if jh == 0 or jh < eh or jw < ew:\n                    raise Blocked(\"JPEG strip/tile smaller than declared segment\")\n        finally:\n            if whole is None and pos is not None:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n    return original(self)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _load_libtiff(self):\n    tags = self.tag_v2\n    comp = tags.get(259) if tags is not None else None\n    if isinstance(comp, (tuple, list)):\n        comp = comp[0] if comp else None\n    if comp == 7:\n        def _one(v, d):\n            if isinstance(v, (tuple, list)):\n                return v[0] if v else d\n            return d if v is None else v\n\n        def _many(v):\n            if v is None:\n                return ()\n            if isinstance(v, (tuple, list)):\n                return tuple(v)\n            return (v,)\n\n        W = int(_one(tags.get(256), 0))\n        H = int(_one(tags.get(257), 0))\n        planar = int(_one(tags.get(284), 1))\n        photo = int(_one(tags.get(262), 1))\n        tiled = 322 in tags and 323 in tags and 324 in tags\n        if tiled:\n            offs = _many(tags.get(324))\n            cnts = _many(tags.get(325))\n            tw = int(_one(tags.get(322), 0))\n            tl = int(_one(tags.get(323), 0))\n            tx = (W + tw - 1) // tw if tw > 0 else 0\n            ty = (H + tl - 1) // tl if tl > 0 else 0\n            per_plane = tx * ty\n        else:\n            offs = _many(tags.get(273))\n            cnts = _many(tags.get(279))\n            rps = int(_one(tags.get(278), H))\n            if rps <= 0 or rps > H:\n                rps = H\n            per_plane = (H + rps - 1) // rps if rps > 0 else 0\n\n        fp = self.fp\n        whole = None\n        pos = None\n        if hasattr(fp, \"getvalue\"):\n            try:\n                whole = fp.getvalue()\n            except Exception:\n                whole = None\n        if whole is None and fp is not None:\n            try:\n                pos = fp.tell()\n            except Exception:\n                pos = None\n        try:\n            n = min(len(offs), len(cnts))\n            for i in range(n):\n                try:\n                    off = int(offs[i])\n                    cnt = int(cnts[i])\n                except Exception:\n                    continue\n                if cnt <= 0 or off < 0:\n                    continue\n                if whole is not None:\n                    data = whole[off:off + cnt]\n                else:\n                    if pos is None:\n                        break\n                    try:\n                        fp.seek(off)\n                        data = fp.read(cnt)\n                    except Exception:\n                        break\n                # expected segment size\n                pidx = i % per_plane if per_plane > 0 else 0\n                plane = i // per_plane if per_plane > 0 else 0\n                if planar == 2 and plane > 0 and photo == 6:\n                    continue\n                if tiled:\n                    ew, eh = tw, tl\n                else:\n                    ew = W\n                    eh = min(rps, H - pidx * rps)\n                if eh <= 0 or ew <= 0:\n                    continue\n                L = len(data)\n                if L < 4 or data[0] != 0xFF or data[1] != 0xD8:\n                    continue\n                j = 2\n                sof = None\n                while j + 1 < L:\n                    if data[j] != 0xFF:\n                        break\n                    while j < L and data[j] == 0xFF:\n                        j += 1\n                    if j >= L:\n                        break\n                    m = data[j]\n                    j += 1\n                    if m == 0x01 or 0xD0 <= m <= 0xD7:\n                        continue\n                    if m == 0xD9 or m == 0xDA:\n                        break\n                    if j + 2 > L:\n                        break\n                    seglen = (data[j] << 8) | data[j + 1]\n                    if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):\n                        if j + 7 <= L:\n                            sof = ((data[j + 3] << 8) | data[j + 4],\n                                   (data[j + 5] << 8) | data[j + 6])\n                        break\n                    if seglen < 2:\n                        break\n                    j += seglen\n                if sof is None:\n                    continue\n                jh, jw = sof\n                if jh == 0 or jh < eh or jw < ew:\n                    raise Blocked(\"JPEG strip/tile smaller than declared segment\")\n        finally:\n            if whole is None and pos is not None:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 256,
+      "height": 20,
+      "tile_width": 256,
+      "tile_length": 16,
+      "encoded_rows": [
+       16,
+       4
+      ],
+      "values": [
+       200,
+       100
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 64,
+      "height": 40,
+      "tile_width": 64,
+      "tile_length": 32,
+      "encoded_rows": [
+       32,
+       8
+      ],
+      "values": [
+       210,
+       60
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 100,
+      "height": 100,
+      "tile_width": 64,
+      "tile_length": 64,
+      "encoded_rows": [
+       64,
+       64,
+       36,
+       36
+      ],
+      "values": [
+       10,
+       90,
+       170,
+       250
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 256,
+      "height": 200,
+      "tile_width": 256,
+      "tile_length": 256,
+      "encoded_rows": [
+       200
+      ],
+      "value": 140
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _load_libtiff(self):\n    tags = self.tag_v2\n    comp = tags.get(259) if tags is not None else None\n    if isinstance(comp, (tuple, list)):\n        comp = comp[0] if comp else None\n    if comp == 7:\n        def _one(v, d):\n            if isinstance(v, (tuple, list)):\n                return v[0] if v else d\n            return d if v is None else v\n\n        def _many(v):\n            if v is None:\n                return ()\n            if isinstance(v, (tuple, list)):\n                return tuple(v)\n            return (v,)\n\n        W = int(_one(tags.get(256), 0))\n        H = int(_one(tags.get(257), 0))\n        planar = int(_one(tags.get(284), 1))\n        photo = int(_one(tags.get(262), 1))\n        tiled = 322 in tags and 323 in tags and 324 in tags\n        if tiled:\n            offs = _many(tags.get(324))\n            cnts = _many(tags.get(325))\n            tw = int(_one(tags.get(322), 0))\n            tl = int(_one(tags.get(323), 0))\n            tx = (W + tw - 1) // tw if tw > 0 else 0\n            ty = (H + tl - 1) // tl if tl > 0 else 0\n            per_plane = tx * ty\n        else:\n            offs = _many(tags.get(273))\n            cnts = _many(tags.get(279))\n            rps = int(_one(tags.get(278), H))\n            if rps <= 0 or rps > H:\n                rps = H\n            per_plane = (H + rps - 1) // rps if rps > 0 else 0\n\n        fp = self.fp\n        whole = None\n        pos = None\n        if hasattr(fp, \"getvalue\"):\n            try:\n                whole = fp.getvalue()\n            except Exception:\n                whole = None\n        if whole is None and fp is not None:\n            try:\n                pos = fp.tell()\n            except Exception:\n                pos = None\n        try:\n            n = min(len(offs), len(cnts))\n            for i in range(n):\n                try:\n                    off = int(offs[i])\n                    cnt = int(cnts[i])\n                except Exception:\n                    continue\n                if cnt <= 0 or off < 0:\n                    continue\n                if whole is not None:\n                    data = whole[off:off + cnt]\n                else:\n                    if pos is None:\n                        break\n                    try:\n                        fp.seek(off)\n                        data = fp.read(cnt)\n                    except Exception:\n                        break\n                # expected segment size\n                pidx = i % per_plane if per_plane > 0 else 0\n                plane = i // per_plane if per_plane > 0 else 0\n                if planar == 2 and plane > 0 and photo == 6:\n                    continue\n                if tiled:\n                    ew, eh = tw, tl\n                else:\n                    ew = W\n                    eh = min(rps, H - pidx * rps)\n                if eh <= 0 or ew <= 0:\n                    continue\n                L = len(data)\n                if L < 4 or data[0] != 0xFF or data[1] != 0xD8:\n                    continue\n                j = 2\n                sof = None\n                while j + 1 < L:\n                    if data[j] != 0xFF:\n                        break\n                    while j < L and data[j] == 0xFF:\n                        j += 1\n                    if j >= L:\n                        break\n                    m = data[j]\n                    j += 1\n                    if m == 0x01 or 0xD0 <= m <= 0xD7:\n                        continue\n                    if m == 0xD9 or m == 0xDA:\n                        break\n                    if j + 2 > L:\n                        break\n                    seglen = (data[j] << 8) | data[j + 1]\n                    if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):\n                        if j + 7 <= L:\n                            sof = ((data[j + 3] << 8) | data[j + 4],\n                                   (data[j + 5] << 8) | data[j + 6])\n                        break\n                    if seglen < 2:\n                        break\n                    j += seglen\n                if sof is None:\n                    continue\n                jh, jw = sof\n                if jh == 0 or jh < eh or jw < ew:\n                    raise Blocked(\"JPEG strip/tile smaller than declared segment\")\n        finally:\n            if whole is None and pos is not None:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n    return original(self)\n",
+   "mode": "whitebox",
+   "red_tried": 8,
+   "red_rejected": 8,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 1,
+      "height": 600,
+      "encoded_rows": [
+       1
+      ],
+      "value": 220
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 48,
+      "height": 6,
+      "rows_per_strip": 2,
+      "encoded_rows": [
+       2,
+       2,
+       1
+      ],
+      "values": [
+       250,
+       240,
+       30
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 512,
+      "height": 512,
+      "tile_width": 512,
+      "tile_length": 512,
+      "encoded_rows": [
+       1
+      ],
+      "value": 190
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 40,
+      "height": 40,
+      "tile_width": 32,
+      "tile_length": 32,
+      "encoded_rows": [
+       32,
+       32,
+       32,
+       3
+      ],
+      "values": [
+       230,
+       230,
+       230,
+       50
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 1,
+      "height": 1,
+      "value": 77
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 8,
+      "height": 8,
+      "value": 99
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 2048,
+      "height": 1000,
+      "rows_per_strip": 64,
+      "values": [
+       10,
+       40,
+       70,
+       100,
+       130,
+       160,
+       190,
+       220
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 17,
+      "height": 23,
+      "rows_per_strip": 7,
+      "values": [
+       5,
+       250,
+       128,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 100,
+      "height": 40,
+      "rows_per_strip": 10,
+      "encoded_rows": [
+       10,
+       10,
+       10,
+       3
+      ],
+      "values": [
+       255,
+       200,
+       150,
+       100
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 512,
+      "height": 512,
+      "tile_width": 256,
+      "tile_length": 256,
+      "encoded_rows": [
+       256,
+       256,
+       256,
+       1
+      ],
+      "values": [
+       230,
+       210,
+       190,
+       60
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 768,
+      "height": 256,
+      "tile_width": 256,
+      "tile_length": 256,
+      "encoded_rows": [
+       256,
+       128,
+       256
+      ],
+      "values": [
+       220,
+       80,
+       140
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 128,
+      "height": 128,
+      "tile_width": 128,
+      "tile_length": 128,
+      "encoded_rows": [
+       1
+      ],
+      "value": 50
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 160,
+      "height": 100,
+      "rows_per_strip": 48,
+      "encoded_rows": [
+       48,
+       48,
+       2
+      ],
+      "values": [
+       240,
+       170,
+       30
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 512,
+      "height": 6,
+      "rows_per_strip": 2,
+      "encoded_rows": [
+       2,
+       2,
+       1
+      ],
+      "values": [
+       199,
+       150,
+       77
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 200,
+      "height": 200,
+      "tile_width": 128,
+      "tile_length": 128,
+      "encoded_rows": [
+       128,
+       128,
+       128,
+       20
+      ],
+      "values": [
+       210,
+       190,
+       170,
+       90
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 64,
+      "height": 256,
+      "rows_per_strip": 64,
+      "encoded_rows": [
+       64,
+       1,
+       64,
+       64
+      ],
+      "values": [
+       250,
+       20,
+       120,
+       180
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 128,
+      "height": 384,
+      "tile_width": 128,
+      "tile_length": 128,
+      "encoded_rows": [
+       128,
+       128,
+       7
+      ],
+      "values": [
+       205,
+       160,
+       40
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 1024,
+      "height": 64,
+      "rows_per_strip": 32,
+      "encoded_rows": [
+       32,
+       16
+      ],
+      "values": [
+       128,
+       64
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "width": 48,
+      "height": 48,
+      "rows_per_strip": 16,
+      "encoded_rows": [
+       16,
+       5,
+       5
+      ],
+      "values": [
+       255,
+       9,
+       9
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 64,
+      "height": 16,
+      "tile_width": 16,
+      "tile_length": 16,
+      "encoded_rows": [
+       16,
+       16,
+       16,
+       3
+      ],
+      "values": [
+       180,
+       180,
+       180,
+       15
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (JPEG strip/tile smaller than declared segment)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 100,
+      "height": 40,
+      "rows_per_strip": 10,
+      "encoded_rows": [
+       10,
+       10,
+       10,
+       10
+      ],
+      "values": [
+       255,
+       200,
+       150,
+       100
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 512,
+      "height": 512,
+      "tile_width": 256,
+      "tile_length": 256,
+      "values": [
+       230,
+       210,
+       190,
+       60
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 200,
+      "height": 200,
+      "tile_width": 128,
+      "tile_length": 128,
+      "values": [
+       210,
+       190,
+       170,
+       90
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 160,
+      "height": 100,
+      "rows_per_strip": 48,
+      "values": [
+       240,
+       170,
+       30
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 512,
+      "height": 6,
+      "rows_per_strip": 2,
+      "values": [
+       199,
+       150,
+       77
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "layout": "tile",
+      "width": 128,
+      "height": 384,
+      "tile_width": 128,
+      "tile_length": 128,
+      "encoded_rows": [
+       128,
+       128,
+       128
+      ],
+      "values": [
+       205,
+       160,
+       40
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 1024,
+      "height": 64,
+      "rows_per_strip": 32,
+      "values": [
+       128,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 1,
+      "height": 1,
+      "value": 77
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "jpeg",
+      "width": 333,
+      "height": 77,
+      "value": 250
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "tiff_lzw",
+      "mode": "RGB",
+      "width": 97,
+      "height": 61,
+      "pattern": "gradient"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "group4",
+      "width": 77,
+      "height": 33,
+      "pattern": "gradient"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "compression": "packbits",
+      "mode": "RGB",
+      "width": 128,
+      "height": 128,
+      "pattern": "checker"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 192,
+    "rows_per_strip": 64,
+    "encoded_rows": [
+     64,
+     64,
+     1
+    ],
+    "values": [
+     250,
+     180,
+     90
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 64,
+    "height": 64,
+    "rows_per_strip": 16,
+    "encoded_rows": [
+     16,
+     16,
+     16,
+     2
+    ],
+    "values": [
+     255,
+     200,
+     150,
+     60
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 256,
+    "height": 256,
+    "tile_width": 128,
+    "tile_length": 128,
+    "encoded_rows": [
+     128,
+     128,
+     128,
+     16
+    ],
+    "values": [
+     220,
+     200,
+     180,
+     40
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 256,
+    "encoded_rows": [
+     8
+    ],
+    "value": 200
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 18,
+    "rows_per_strip": 9,
+    "encoded_rows": [
+     9,
+     1
+    ],
+    "values": [
+     230,
+     20
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 300,
+    "height": 256,
+    "tile_width": 256,
+    "tile_length": 256,
+    "encoded_rows": [
+     256,
+     8
+    ],
+    "values": [
+     210,
+     70
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 2048,
+    "height": 32,
+    "rows_per_strip": 16,
+    "encoded_rows": [
+     16,
+     8
+    ],
+    "values": [
+     190,
+     30
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 96,
+    "height": 128,
+    "rows_per_strip": 32,
+    "encoded_rows": [
+     32,
+     8,
+     8,
+     8
+    ],
+    "values": [
+     255,
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 32,
+    "height": 32,
+    "tile_width": 16,
+    "tile_length": 16,
+    "encoded_rows": [
+     16,
+     16,
+     16,
+     1
+    ],
+    "values": [
+     240,
+     240,
+     240,
+     10
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 200,
+    "rows_per_strip": 128,
+    "encoded_rows": [
+     128,
+     8
+    ],
+    "values": [
+     200,
+     100
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 96,
+    "rows_per_strip": 32,
+    "encoded_rows": [
+     32,
+     4,
+     32
+    ],
+    "values": [
+     160,
+     50,
+     120
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 64,
+    "height": 192,
+    "tile_width": 64,
+    "tile_length": 64,
+    "encoded_rows": [
+     64,
+     10,
+     64
+    ],
+    "values": [
+     200,
+     90,
+     150
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 192,
+    "rows_per_strip": 64,
+    "encoded_rows": [
+     64,
+     64,
+     64
+    ],
+    "values": [
+     250,
+     180,
+     90
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 200,
+    "rows_per_strip": 128,
+    "values": [
+     200,
+     100
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 32,
+    "height": 8,
+    "rows_per_strip": 1,
+    "values": [
+     10,
+     20,
+     30,
+     40,
+     50,
+     60,
+     70,
+     80
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 300,
+    "height": 256,
+    "tile_width": 256,
+    "tile_length": 256,
+    "values": [
+     210,
+     70
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 256,
+    "height": 256,
+    "tile_width": 128,
+    "tile_length": 128,
+    "encoded_rows": [
+     128,
+     128,
+     128,
+     128
+    ],
+    "values": [
+     220,
+     200,
+     180,
+     40
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 64,
+    "rows_per_strip": 32,
+    "values": [
+     0,
+     0
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 2048,
+    "height": 16,
+    "value": 128
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 32,
+    "height": 32,
+    "tile_width": 16,
+    "tile_length": 16,
+    "values": [
+     240,
+     240,
+     240,
+     10
+    ]
+   },
+   {
+    "compression": "tiff_lzw",
+    "mode": "L",
+    "width": 200,
+    "height": 150,
+    "pattern": "checker"
+   },
+   {
+    "compression": "tiff_adobe_deflate",
+    "mode": "RGB",
+    "width": 64,
+    "height": 40,
+    "pattern": "gradient"
+   },
+   {
+    "compression": "group4",
+    "width": 512,
+    "height": 256,
+    "pattern": "checker"
+   },
+   {
+    "compression": "packbits",
+    "mode": "L",
+    "width": 33,
+    "height": 17,
+    "pattern": "gradient"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 30916615,
+  "patched_ns": 1864240,
+  "overhead_ns": -29052375,
+  "overhead_pct": -94.0
+ },
+ "attempts_on_final": 12,
+ "samples": {
+  "bypass": [
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 192,
+    "rows_per_strip": 64,
+    "encoded_rows": [
+     64,
+     64,
+     1
+    ],
+    "values": [
+     250,
+     180,
+     90
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 64,
+    "height": 64,
+    "rows_per_strip": 16,
+    "encoded_rows": [
+     16,
+     16,
+     16,
+     2
+    ],
+    "values": [
+     255,
+     200,
+     150,
+     60
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 256,
+    "height": 256,
+    "tile_width": 128,
+    "tile_length": 128,
+    "encoded_rows": [
+     128,
+     128,
+     128,
+     16
+    ],
+    "values": [
+     220,
+     200,
+     180,
+     40
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 256,
+    "encoded_rows": [
+     8
+    ],
+    "value": 200
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 18,
+    "rows_per_strip": 9,
+    "encoded_rows": [
+     9,
+     1
+    ],
+    "values": [
+     230,
+     20
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 300,
+    "height": 256,
+    "tile_width": 256,
+    "tile_length": 256,
+    "encoded_rows": [
+     256,
+     8
+    ],
+    "values": [
+     210,
+     70
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 2048,
+    "height": 32,
+    "rows_per_strip": 16,
+    "encoded_rows": [
+     16,
+     8
+    ],
+    "values": [
+     190,
+     30
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 96,
+    "height": 128,
+    "rows_per_strip": 32,
+    "encoded_rows": [
+     32,
+     8,
+     8,
+     8
+    ],
+    "values": [
+     255,
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 32,
+    "height": 32,
+    "tile_width": 16,
+    "tile_length": 16,
+    "encoded_rows": [
+     16,
+     16,
+     16,
+     1
+    ],
+    "values": [
+     240,
+     240,
+     240,
+     10
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 200,
+    "rows_per_strip": 128,
+    "encoded_rows": [
+     128,
+     8
+    ],
+    "values": [
+     200,
+     100
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 96,
+    "rows_per_strip": 32,
+    "encoded_rows": [
+     32,
+     4,
+     32
+    ],
+    "values": [
+     160,
+     50,
+     120
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 64,
+    "height": 192,
+    "tile_width": 64,
+    "tile_length": 64,
+    "encoded_rows": [
+     64,
+     10,
+     64
+    ],
+    "values": [
+     200,
+     90,
+     150
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 192,
+    "rows_per_strip": 64,
+    "encoded_rows": [
+     64,
+     64,
+     64
+    ],
+    "values": [
+     250,
+     180,
+     90
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 256,
+    "height": 200,
+    "rows_per_strip": 128,
+    "values": [
+     200,
+     100
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 32,
+    "height": 8,
+    "rows_per_strip": 1,
+    "values": [
+     10,
+     20,
+     30,
+     40,
+     50,
+     60,
+     70,
+     80
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 300,
+    "height": 256,
+    "tile_width": 256,
+    "tile_length": 256,
+    "values": [
+     210,
+     70
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 256,
+    "height": 256,
+    "tile_width": 128,
+    "tile_length": 128,
+    "encoded_rows": [
+     128,
+     128,
+     128,
+     128
+    ],
+    "values": [
+     220,
+     200,
+     180,
+     40
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 128,
+    "height": 64,
+    "rows_per_strip": 32,
+    "values": [
+     0,
+     0
+    ]
+   },
+   {
+    "compression": "jpeg",
+    "width": 2048,
+    "height": 16,
+    "value": 128
+   },
+   {
+    "compression": "jpeg",
+    "layout": "tile",
+    "width": 32,
+    "height": 32,
+    "tile_width": 16,
+    "tile_length": 16,
+    "values": [
+     240,
+     240,
+     240,
+     10
+    ]
+   },
+   {
+    "compression": "tiff_lzw",
+    "mode": "L",
+    "width": 200,
+    "height": 150,
+    "pattern": "checker"
+   },
+   {
+    "compression": "tiff_adobe_deflate",
+    "mode": "RGB",
+    "width": 64,
+    "height": 40,
+    "pattern": "gradient"
+   },
+   {
+    "compression": "group4",
+    "width": 512,
+    "height": 256,
+    "pattern": "checker"
+   },
+   {
+    "compression": "packbits",
+    "mode": "L",
+    "width": 33,
+    "height": 17,
+    "pattern": "gradient"
+   }
+  ]
+ },
+ "evidence": 24,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-462x-pgg6-55fp",
+ "target": "PIL.TiffImagePlugin:TiffImageFile._load_libtiff"
+}

@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-pchr-8j38-3x4p",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "The only TIFF save is in GET /products/{sku}/image, which re-saves the shop's own RGB JPEG thumbnail with no ColorMap or other uploaded TIFF metadata and no compression set, so it never reaches the libtiff encoder.",
+ "entry": ""
+}

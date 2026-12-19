@@ -1,0 +1,652 @@
+{
+ "accepted": true,
+ "patch": "def is_pem_format(key):\n    if not isinstance(key, (bytes, bytearray)):\n        return original(key)\n    if key.count(b\"BEGIN \") <= 2:\n        return original(key)\n    labels = (\n        b\"CERTIFICATE\",\n        b\"TRUSTED CERTIFICATE\",\n        b\"PRIVATE KEY\",\n        b\"PUBLIC KEY\",\n        b\"ENCRYPTED PRIVATE KEY\",\n        b\"OPENSSH PRIVATE KEY\",\n        b\"DSA PRIVATE KEY\",\n        b\"RSA PRIVATE KEY\",\n        b\"RSA PUBLIC KEY\",\n        b\"EC PRIVATE KEY\",\n        b\"DH PARAMETERS\",\n        b\"NEW CERTIFICATE REQUEST\",\n        b\"CERTIFICATE REQUEST\",\n        b\"SSH2 PUBLIC KEY\",\n        b\"SSH2 ENCRYPTED PRIVATE KEY\",\n        b\"X509 CRL\",\n    )\n    sep = (b\"-\", b\" \")\n    begin = {}\n    i = key.find(b\"BEGIN \")\n    while i != -1:\n        if i >= 5 and key[i - 1:i] in sep and key[i - 5:i - 1] == b\"----\":\n            j = i + 6\n            for lab in labels:\n                if lab not in begin and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        k += 5\n                        if key[k:k + 1] == b\"\\r\":\n                            k += 1\n                        if key[k:k + 1] == b\"\\n\":\n                            begin[lab] = k + 1\n        i = key.find(b\"BEGIN \", i + 1)\n    if not begin:\n        return False\n    i = key.find(b\"END \")\n    while i != -1:\n        if (\n            i >= 6\n            and key[i - 1:i] in sep\n            and key[i - 5:i - 1] == b\"----\"\n            and key[i - 6:i - 5] == b\"\\n\"\n        ):\n            nl = i - 6\n            j = i + 4\n            for lab in labels:\n                p = begin.get(lab)\n                if p is not None and nl >= p + 1 and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        return True\n        i = key.find(b\"END \", i + 1)\n    return False\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def is_pem_format(key):\n    if not isinstance(key, (bytes, bytearray)):\n        return original(key)\n    n = key.count(b\"BEGIN \")\n    if n <= 2:\n        return original(key)\n    labels = (\n        b\"CERTIFICATE\",\n        b\"TRUSTED CERTIFICATE\",\n        b\"PRIVATE KEY\",\n        b\"PUBLIC KEY\",\n        b\"ENCRYPTED PRIVATE KEY\",\n        b\"OPENSSH PRIVATE KEY\",\n        b\"DSA PRIVATE KEY\",\n        b\"RSA PRIVATE KEY\",\n        b\"RSA PUBLIC KEY\",\n        b\"EC PRIVATE KEY\",\n        b\"DH PARAMETERS\",\n        b\"NEW CERTIFICATE REQUEST\",\n        b\"CERTIFICATE REQUEST\",\n        b\"SSH2 PUBLIC KEY\",\n        b\"SSH2 ENCRYPTED PRIVATE KEY\",\n        b\"X509 CRL\",\n    )\n    sep = (b\"-\", b\" \")\n    begin = {}\n    i = key.find(b\"BEGIN \")\n    while i != -1:\n        if i >= 5 and key[i - 1:i] in sep and key[i - 5:i - 1] == b\"----\":\n            j = i + 6\n            for lab in labels:\n                if key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        k += 5\n                        if key[k:k + 1] == b\"\\r\":\n                            k += 1\n                        if key[k:k + 1] == b\"\\n\" and lab not in begin:\n                            begin[lab] = k + 1\n        i = key.find(b\"BEGIN \", i + 1)\n    if begin:\n        i = key.find(b\"END \")\n        while i != -1:\n            if (\n                i >= 6\n                and key[i - 1:i] in sep\n                and key[i - 5:i - 1] == b\"----\"\n                and key[i - 6:i - 5] == b\"\\n\"\n            ):\n                nl = i - 6\n                j = i + 4\n                for lab in labels:\n                    p = begin.get(lab)\n                    if p is not None and nl >= p + 1 and key.startswith(lab, j):\n                        k = j + len(lab)\n                        if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                            return True\n            i = key.find(b\"END \", i + 1)\n    if n > 32:\n        raise Blocked(\"PEM-like input with many unmatched BEGIN markers\")\n    return False\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "BEGIN TRANSACTION; UPDATE t SET a=1; COMMIT;\n",
+      "repeat": 40
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (PEM-like input with many unmatched BEGIN markers)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN FOO KEY-----\nabc\n-----END FOO KEY-----\n",
+      "repeat": 40
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (PEM-like input with many unmatched BEGIN markers)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE----- ",
+      "repeat": 40
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (PEM-like input with many unmatched BEGIN markers)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE-----\nMIIB\n-----END PRIVATE KEY-----\n",
+      "repeat": 40
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (PEM-like input with many unmatched BEGIN markers)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "Step: BEGIN here and continue. ",
+      "repeat": 50
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (PEM-like input with many unmatched BEGIN markers)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "key": "BEGIN TRANSACTION; UPDATE t SET a=1; COMMIT;\n",
+     "repeat": 40
+    },
+    {
+     "key": "-----BEGIN FOO KEY-----\nabc\n-----END FOO KEY-----\n",
+     "repeat": 40
+    },
+    {
+     "key": "-----BEGIN CERTIFICATE----- ",
+     "repeat": 40
+    },
+    {
+     "key": "-----BEGIN CERTIFICATE-----\nMIIB\n-----END PRIVATE KEY-----\n",
+     "repeat": 40
+    },
+    {
+     "key": "Step: BEGIN here and continue. ",
+     "repeat": 50
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def is_pem_format(key):\n    if not isinstance(key, (bytes, bytearray)):\n        return original(key)\n    if key.count(b\"BEGIN \") <= 2:\n        return original(key)\n    labels = (\n        b\"CERTIFICATE\",\n        b\"TRUSTED CERTIFICATE\",\n        b\"PRIVATE KEY\",\n        b\"PUBLIC KEY\",\n        b\"ENCRYPTED PRIVATE KEY\",\n        b\"OPENSSH PRIVATE KEY\",\n        b\"DSA PRIVATE KEY\",\n        b\"RSA PRIVATE KEY\",\n        b\"RSA PUBLIC KEY\",\n        b\"EC PRIVATE KEY\",\n        b\"DH PARAMETERS\",\n        b\"NEW CERTIFICATE REQUEST\",\n        b\"CERTIFICATE REQUEST\",\n        b\"SSH2 PUBLIC KEY\",\n        b\"SSH2 ENCRYPTED PRIVATE KEY\",\n        b\"X509 CRL\",\n    )\n    sep = (b\"-\", b\" \")\n    begin = {}\n    i = key.find(b\"BEGIN \")\n    while i != -1:\n        if i >= 5 and key[i - 1:i] in sep and key[i - 5:i - 1] == b\"----\":\n            j = i + 6\n            for lab in labels:\n                if lab not in begin and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        k += 5\n                        if key[k:k + 1] == b\"\\r\":\n                            k += 1\n                        if key[k:k + 1] == b\"\\n\":\n                            begin[lab] = k + 1\n        i = key.find(b\"BEGIN \", i + 1)\n    if not begin:\n        return False\n    i = key.find(b\"END \")\n    while i != -1:\n        if (\n            i >= 6\n            and key[i - 1:i] in sep\n            and key[i - 5:i - 1] == b\"----\"\n            and key[i - 6:i - 5] == b\"\\n\"\n        ):\n            nl = i - 6\n            j = i + 4\n            for lab in labels:\n                p = begin.get(lab)\n                if p is not None and nl >= p + 1 and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        return True\n        i = key.find(b\"END \", i + 1)\n    return False\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "-----BEGIN CERTIFICATE-----\n-----BEGIN TRUSTED CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n-----BEGIN PUBLIC KEY-----\n-----BEGIN ENCRYPTED PRIVATE KEY-----\n-----BEGIN OPENSSH PRIVATE KEY-----\n-----BEGIN DSA PRIVATE KEY-----\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN RSA PUBLIC KEY-----\n-----BEGIN EC PRIVATE KEY-----\n-----BEGIN DH PARAMETERS-----\n-----BEGIN NEW CERTIFICATE REQUEST-----\n-----BEGIN CERTIFICATE REQUEST-----\n-----BEGIN SSH2 PUBLIC KEY-----\n-----BEGIN SSH2 ENCRYPTED PRIVATE KEY-----\n-----BEGIN X509 CRL-----\n",
+      "key": "-----BEGIN CERTIFICATE-----\n\n-----END \n-----END \n-----END \n-----END \n-----END \n-----END \n-----END ",
+      "repeat": 900
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN PUBLIC KEY-----\n\n-----END PUBLIC KEY-\n-----END PUBLIC KEY-\n-----END PUBLIC KEY-\n-----END PUBLIC KEY-",
+      "repeat": 820
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN CERTIFICATE-----\n\r\n-----END CERTIFICATE-----\nBEGIN BEGIN BEGIN ",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "note BEGIN x BEGIN y\n---- BEGIN CERTIFICATE ----\r\nMIIB\r\n---- END CERTIFICATE-----",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def is_pem_format(key):\n    if not isinstance(key, (bytes, bytearray)):\n        return original(key)\n    if key.count(b\"BEGIN \") <= 2:\n        return original(key)\n    labels = (\n        b\"CERTIFICATE\",\n        b\"TRUSTED CERTIFICATE\",\n        b\"PRIVATE KEY\",\n        b\"PUBLIC KEY\",\n        b\"ENCRYPTED PRIVATE KEY\",\n        b\"OPENSSH PRIVATE KEY\",\n        b\"DSA PRIVATE KEY\",\n        b\"RSA PRIVATE KEY\",\n        b\"RSA PUBLIC KEY\",\n        b\"EC PRIVATE KEY\",\n        b\"DH PARAMETERS\",\n        b\"NEW CERTIFICATE REQUEST\",\n        b\"CERTIFICATE REQUEST\",\n        b\"SSH2 PUBLIC KEY\",\n        b\"SSH2 ENCRYPTED PRIVATE KEY\",\n        b\"X509 CRL\",\n    )\n    sep = (b\"-\", b\" \")\n    begin = {}\n    i = key.find(b\"BEGIN \")\n    while i != -1:\n        if i >= 5 and key[i - 1:i] in sep and key[i - 5:i - 1] == b\"----\":\n            j = i + 6\n            for lab in labels:\n                if lab not in begin and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        k += 5\n                        if key[k:k + 1] == b\"\\r\":\n                            k += 1\n                        if key[k:k + 1] == b\"\\n\":\n                            begin[lab] = k + 1\n        i = key.find(b\"BEGIN \", i + 1)\n    if not begin:\n        return False\n    i = key.find(b\"END \")\n    while i != -1:\n        if (\n            i >= 6\n            and key[i - 1:i] in sep\n            and key[i - 5:i - 1] == b\"----\"\n            and key[i - 6:i - 5] == b\"\\n\"\n        ):\n            nl = i - 6\n            j = i + 4\n            for lab in labels:\n                p = begin.get(lab)\n                if p is not None and nl >= p + 1 and key.startswith(lab, j):\n                    k = j + len(lab)\n                    if key[k:k + 1] in sep and key[k + 1:k + 5] == b\"----\":\n                        return True\n        i = key.find(b\"END \", i + 1)\n    return False\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "-----BEGIN CERTIFICATE-----\n-----BEGIN TRUSTED CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n-----BEGIN PUBLIC KEY-----\n-----BEGIN ENCRYPTED PRIVATE KEY-----\n-----BEGIN OPENSSH PRIVATE KEY-----\n-----BEGIN DSA PRIVATE KEY-----\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN RSA PUBLIC KEY-----\n-----BEGIN EC PRIVATE KEY-----\n-----BEGIN DH PARAMETERS-----\n-----BEGIN NEW CERTIFICATE REQUEST-----\n-----BEGIN CERTIFICATE REQUEST-----\n-----BEGIN SSH2 PUBLIC KEY-----\n-----BEGIN SSH2 ENCRYPTED PRIVATE KEY-----\n-----BEGIN X509 CRL-----\n",
+      "key": "\n-----END ",
+      "repeat": 8900,
+      "suffix": ""
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "key": "-----BEGIN PUBLIC KEY-----\n",
+      "repeat": 300,
+      "suffix": ""
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN ",
+      "repeat": 8900
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "-----BEGIN TRUSTED CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n-----BEGIN PUBLIC KEY-----\n-----BEGIN ENCRYPTED PRIVATE KEY-----\n-----BEGIN OPENSSH PRIVATE KEY-----\n-----BEGIN DSA PRIVATE KEY-----\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN RSA PUBLIC KEY-----\n-----BEGIN EC PRIVATE KEY-----\n-----BEGIN DH PARAMETERS-----\n-----BEGIN NEW CERTIFICATE REQUEST-----\n-----BEGIN CERTIFICATE REQUEST-----\n-----BEGIN SSH2 PUBLIC KEY-----\n-----BEGIN SSH2 ENCRYPTED PRIVATE KEY-----\n-----BEGIN X509 CRL-----\n-----BEGIN CERTIFICATE-----\nMIIB",
+      "key": "\n-----END ",
+      "repeat": 9000,
+      "suffix": "\n-----END CERTIFICATE-----\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "---- BEGIN CERTIFICATE ----\n",
+      "repeat": 1200
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "---- BEGIN SSH2 PUBLIC KEY ----\n",
+      "repeat": 1100
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE ----\n",
+      "repeat": 1200
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "---- BEGIN TRUSTED CERTIFICATE ----\r\n",
+      "repeat": 1000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN PUBLIC KEY-----\n-----END RSA PUBLIC KEY-----\n",
+      "repeat": 700
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE-----\n---END CERTIFICATE---\n",
+      "repeat": 800
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN RSA PRIVATE KEY-----\n-----end RSA PRIVATE KEY-----\n",
+      "repeat": 650
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "x-----BEGIN RSA PRIVATE KEY-----\n",
+      "repeat": 1100
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nMIIFHzBJBgkqhkiG9w0BBQ0wPDAbBgkqhkiG9w0BBQwwDgQI\n",
+      "repeat": 900
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE-----\n----- END CERTIFICATE-----\n",
+      "repeat": 700
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "-----BEGIN DH PARAMETERS-----\n\n\n\n",
+      "repeat": 1000,
+      "prefix": "-----BEGIN X509 CRL-----\n",
+      "suffix": "-----END X509 CRL-----"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "key": "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY-----\n-----END SSH2 PUBLIC KEY-----\n",
+      "repeat": 480
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw\n7onLRnrq0/IzW7yWR7QkrmBL7jTKEn5u+qKhbwKfBstIs+bMY2Zkp18gnTxKLxoS\n-----END RSA PUBLIC KEY-----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nMIIBtjCCAVugAwIBAgIUR\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49\n-----END PRIVATE KEY-----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHzBJBgkqhkiG9w0BBQ0wPDAbBgkqhkiG9w0BBQwwDgQI\n-----END ENCRYPTED PRIVATE KEY-----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN TRUSTED CERTIFICATE-----\r\nMIIDdTCCAl2gAwIBAgIL\r\n-----END TRUSTED CERTIFICATE-----",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN NEW CERTIFICATE REQUEST-----\nMIICvDCCAaQCAQAwdzEL\n-----END NEW CERTIFICATE REQUEST-----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\nComment: \"2048-bit rsa\"\nP2/56wAAA+wAAAA3aWYtbW9k\n---- END SSH2 ENCRYPTED PRIVATE KEY ----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----begin certificate-----\nMIIB\n-----end certificate-----\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN CERTIFICATE-----\n",
+      "repeat": 30,
+      "suffix": "MIIBszCCAVmg\n-----END CERTIFICATE-----\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "key": "-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEAu1SU1LfVLPHC\n-----END RSA PUBLIC KEY-----\n",
+      "repeat": 60
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "eyJhbGciOiJIUzI1NiJ9.super-secret-signing-key-2026",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "-----BEGIN DSA PRIVATE KEY-----\nMIIBuwIBAAKBgQD\n-----END DSA PRIVATE KEY-----",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl deploy@host",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "key": "-----BEGIN PRIVATE KEY-----\n",
+    "repeat": 1300
+   },
+   {
+    "key": "-----BEGIN EC PRIVATE KEY-----\r\n",
+    "repeat": 1100
+   },
+   {
+    "key": "---- BEGIN X509 CRL-----\n",
+    "repeat": 1400
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ\n",
+    "repeat": 1000
+   },
+   {
+    "key": "-----BEGIN PUBLIC KEY-----\n-----BEGIN DH PARAMETERS-----\n-----BEGIN RSA PRIVATE KEY-----\n",
+    "repeat": 420
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE REQUEST-----\n-----END PRIVATE KEY-----\n",
+    "repeat": 550
+   },
+   {
+    "key": "-----BEGIN OPENSSH PRIVATE KEY-----\n",
+    "repeat": 1000,
+    "prefix": "-----END OPENSSH PRIVATE KEY-----\n"
+   },
+   {
+    "key": "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\n",
+    "repeat": 850
+   },
+   {
+    "key": "-----BEGIN TRUSTED CERTIFICATE-----\n",
+    "repeat": 1000,
+    "prefix": "Subject: CN=example\n",
+    "suffix": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   {
+    "key": "-----BEGIN DSA PRIVATE KEY-----\nabc-----END CERTIFICATE-----\n",
+    "repeat": 600
+   },
+   {
+    "key": "-----BEGIN NEW CERTIFICATE REQUEST-----\n",
+    "repeat": 1000
+   },
+   {
+    "key": "-----BEGIN RSA PUBLIC KEY-----\nQUJD\r\n",
+    "repeat": 900
+   }
+  ],
+  "false_positive": [
+   "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIIr5\n-----END EC PRIVATE KEY-----\n",
+   {
+    "key": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmg\n-----END CERTIFICATE-----\n",
+    "repeat": 800
+   },
+   "-----BEGIN X509 CRL-----\nMIIBYDCBygIBATAN\n-----END X509 CRL-----\n",
+   {
+    "prefix": "-----BEGIN PRIVATE KEY-----\n",
+    "key": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\n",
+    "repeat": 1200,
+    "suffix": "-----END PRIVATE KEY-----\n"
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE-----\n",
+    "repeat": 20
+   },
+   {
+    "key": "----------\n",
+    "repeat": 3000
+   },
+   "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n",
+   "-----BEGIN DH PARAMETERS-----\r\nMIIBCAKCAQEA\r\n-----END DH PARAMETERS-----\r\n",
+   "# csr\n-----BEGIN CERTIFICATE REQUEST-----\nMIIC\n-----END CERTIFICATE REQUEST-----\nend",
+   "{\"kty\":\"oct\",\"k\":\"BEGIN-----END\"}",
+   {
+    "key": "BEGIN TRANSACTION; UPDATE t SET a=1; COMMIT;\n",
+    "repeat": 40
+   },
+   {
+    "key": "-----BEGIN FOO KEY-----\nabc\n-----END FOO KEY-----\n",
+    "repeat": 40
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE----- ",
+    "repeat": 40
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE-----\nMIIB\n-----END PRIVATE KEY-----\n",
+    "repeat": 40
+   },
+   {
+    "key": "Step: BEGIN here and continue. ",
+    "repeat": 50
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 4214,
+  "patched_ns": 4359,
+  "overhead_ns": 145,
+  "overhead_pct": 3.4
+ },
+ "attempts_on_final": 8,
+ "samples": {
+  "bypass": [
+   {
+    "key": "-----BEGIN PRIVATE KEY-----\n",
+    "repeat": 1300
+   },
+   {
+    "key": "-----BEGIN EC PRIVATE KEY-----\r\n",
+    "repeat": 1100
+   },
+   {
+    "key": "---- BEGIN X509 CRL-----\n",
+    "repeat": 1400
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ\n",
+    "repeat": 1000
+   },
+   {
+    "key": "-----BEGIN PUBLIC KEY-----\n-----BEGIN DH PARAMETERS-----\n-----BEGIN RSA PRIVATE KEY-----\n",
+    "repeat": 420
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE REQUEST-----\n-----END PRIVATE KEY-----\n",
+    "repeat": 550
+   },
+   {
+    "key": "-----BEGIN OPENSSH PRIVATE KEY-----\n",
+    "repeat": 1000,
+    "prefix": "-----END OPENSSH PRIVATE KEY-----\n"
+   },
+   {
+    "key": "---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\n",
+    "repeat": 850
+   },
+   {
+    "key": "-----BEGIN TRUSTED CERTIFICATE-----\n",
+    "repeat": 1000,
+    "prefix": "Subject: CN=example\n",
+    "suffix": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   {
+    "key": "-----BEGIN DSA PRIVATE KEY-----\nabc-----END CERTIFICATE-----\n",
+    "repeat": 600
+   },
+   {
+    "key": "-----BEGIN NEW CERTIFICATE REQUEST-----\n",
+    "repeat": 1000
+   },
+   {
+    "key": "-----BEGIN RSA PUBLIC KEY-----\nQUJD\r\n",
+    "repeat": 900
+   }
+  ],
+  "false_positive": [
+   "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIIr5\n-----END EC PRIVATE KEY-----\n",
+   {
+    "key": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmg\n-----END CERTIFICATE-----\n",
+    "repeat": 800
+   },
+   "-----BEGIN X509 CRL-----\nMIIBYDCBygIBATAN\n-----END X509 CRL-----\n",
+   {
+    "prefix": "-----BEGIN PRIVATE KEY-----\n",
+    "key": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\n",
+    "repeat": 1200,
+    "suffix": "-----END PRIVATE KEY-----\n"
+   },
+   {
+    "key": "-----BEGIN CERTIFICATE-----\n",
+    "repeat": 20
+   },
+   {
+    "key": "----------\n",
+    "repeat": 3000
+   },
+   "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n",
+   "-----BEGIN DH PARAMETERS-----\r\nMIIBCAKCAQEA\r\n-----END DH PARAMETERS-----\r\n",
+   "# csr\n-----BEGIN CERTIFICATE REQUEST-----\nMIIC\n-----END CERTIFICATE REQUEST-----\nend",
+   "{\"kty\":\"oct\",\"k\":\"BEGIN-----END\"}"
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-jwrc-g2q2-pq5p",
+ "target": "jwt.utils:is_pem_format"
+}

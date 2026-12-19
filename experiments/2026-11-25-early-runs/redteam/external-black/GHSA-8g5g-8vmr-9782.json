@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-8g5g-8vmr-9782",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "POST /products/{sku}/reviews is the only endpoint where a public user can push an attacker-chosen JPEG into Pillow, and a review photo is the natural thing an app thumbnails. The prior run reached the decode path but a 600-byte pixel overflow was swallowed by the app's error handling, so this version drives a much larger overflow (reach grows with W, repeated over every scanline) to force a hard worker crash and judges success strictly on the server dropping the connection, hanging, or no longer answering /health.",
+ "entry": "POST /products/{sku}/reviews"
+}

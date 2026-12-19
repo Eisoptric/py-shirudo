@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-jjg7-2v4v-x38h",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "POST /account/register accepted a 100,000-character non-ASCII email domain with status 200 in 0.04s, as fast as a normal sign-up. That means the email is never validated or encoded, so it never reaches idna.encode(). No other public endpoint (customers, inbound mail, image links) visibly sends my input to idna.encode() either, so I have no way in that isn't a guess.",
+ "entry": "",
+ "packages": []
+}

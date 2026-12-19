@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-5wmx-573v-2qwq",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "The way in is still POST /products/{sku}/reviews. Anyone can register a customer account, and with it store review Markdown containing a broken HTML-like sequence (such as an unfinished `<![`). The public GET /products/{sku}/reviews then passes that text to markdown.markdown() without catching errors, so html.parser's AssertionError should turn the listing from 200 into 500. The last run never reached the shop: its first health check timed out through the relay. This version keeps checking /health for up to 35 seconds with longer timeouts. To avoid breaking reviews on a real product, it first tries to create its own test product using the demo staff login found in the source (alice). If that fails it uses an existing product, so only a customer account is strictly needed.",
+ "entry": "POST /products/{sku}/reviews",
+ "packages": []
+}

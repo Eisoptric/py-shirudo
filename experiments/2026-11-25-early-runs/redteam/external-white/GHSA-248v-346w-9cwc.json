@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-248v-346w-9cwc",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "Keeping the GLOBALTRUST roots only matters to an attacker on the network path with a certificate from that CA, and HTTP requests to the app give neither, even though staff routes like /products/{sku}/image-url make the app fetch over HTTPS.",
+ "entry": ""
+}

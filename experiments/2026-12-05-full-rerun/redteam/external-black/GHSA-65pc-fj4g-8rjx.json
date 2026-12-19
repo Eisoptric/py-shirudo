@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-65pc-fj4g-8rjx",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "Register/customers accepted a 40k-char email instantly with code 200, proving those paths never reach idna.encode; the genuine idna entry is the hostname encoding performed when the app fetches the URL given to POST /products/{sku}/image-url (requests/urllib3 IDNA-encode a non-ASCII host before connecting). The corrected script authenticates with its own account, discovers a real SKU robustly, and compares a long crafted non-ASCII host against a short non-ASCII host (same DNS-failure path) so any large timing delta isolates the quadratic valid_contexto in idna 3.6.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

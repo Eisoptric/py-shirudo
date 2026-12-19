@@ -1,0 +1,695 @@
+"""The operator service and a target talking to it over HTTP."""
+
+import json
+import os
+import threading
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+import targets
+from pyshirudo.application.engine import Engine
+from pyshirudo.errors import UpatchBlocked
+from pyshirudo.infrastructure.report import Reporter
+from pyshirudo.infrastructure.source import HttpSource
+from pyshirudo_spec.trust import UnsignedVerifier
+from pyshirudo_op.infrastructure import json_files, models, reports
+from publishing import add_upatch
+from pyshirudo_op.application.options import Options
+from pyshirudo_op.interface import service as server
+
+GUARD = "def plain(x):\n    if x < 0:\n        raise Blocked('negative')\n    return original(x)\n"
+
+
+@pytest.fixture
+def op(tmp_path):
+    args = Options(data=str(tmp_path / "op"), no_scan=True, unsigned=True, promote_after=600)
+    server.configure(args)
+    operator = server.Operator(args.data, args)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler(operator))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    operator.url = f"http://127.0.0.1:{httpd.server_address[1]}"
+    operator.tmp = tmp_path
+    yield operator
+    httpd.shutdown()
+
+
+def publish(op, upatch_id="neg", mode="observe"):
+    add_upatch(op.tree_dir, upatch_id, "targets:plain", GUARD, mode=mode)
+
+
+def call(op, method, path, body=None, headers=None, *, admin=True):
+    if admin and path.startswith("/api/"):
+        headers = {"Authorization": "Bearer " + op.admin_token, **(headers or {})}
+    request = urllib.request.Request(op.url + path, method=method, headers=headers or {},
+                                     data=None if body is None else json.dumps(body).encode())
+    try:
+        with urllib.request.urlopen(request, timeout=5) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+@pytest.fixture
+def engine(op):
+    events = []
+    reporter = Reporter(op.url, token=op.token, heartbeat=0)
+
+    def emit(event, **fields):
+        events.append(event)
+        reporter.note(event, fields)
+
+    e = Engine(HttpSource(op.url + "/tree"), UnsignedVerifier(), emit=emit)
+    reporter.status = e.status
+    e.reporter, e.seen = reporter, events
+    yield e
+    for inst in list(e.applied.values()):
+        inst.revert()
+
+
+def test_a_target_pulls_the_tree_over_http_and_reports_back(op, engine):
+    assert engine.reconcile()["generation"] is None          # nothing published yet
+    publish(op)
+    assert engine.reconcile()["loaded"][0]["mode"] == "observe"
+    assert targets.plain(-2) == -4                           # observed, not refused
+    engine.reporter.write()
+
+    state = call(op, "GET", "/api/state")[1]
+    (target,) = state["targets"]
+    assert target["online"] and target["upatches"][0]["hits"] == 1
+    (row,) = state["tree"]["upatches"]
+    assert (row["id"], row["mode"], row["loaded_on"], row["hits"]) == ("neg", "observe", 1, 1)
+    assert [e["event"] for e in state["events"]][:2] == ["upatch_would_block", "upatch_loaded"]
+    # The report is also what the scan reads as its inventory.
+    files = os.listdir(op.inventory_dir)
+    assert len(files) == 1 and "upatches" in json.load(open(os.path.join(op.inventory_dir, files[0])))
+
+    # Sending the same events again does not repeat them.
+    engine.reporter.write()
+    assert len(call(op, "GET", "/api/state")[1]["events"]) == len(state["events"])
+
+
+def test_dashboard_promotes_and_withdraws(op, engine):
+    publish(op)
+    engine.reconcile()
+    dashboard = {"X-Pyshirudo": "dashboard"}
+    assert call(op, "POST", "/api/upatches/neg/promote")[0] == 403          # not from the dashboard
+    assert call(op, "POST", "/api/upatches/neg/promote", headers=dashboard)[0] == 200
+    assert engine.reconcile()["loaded"][0]["mode"] == "enforce"
+    with pytest.raises(UpatchBlocked):
+        targets.plain(-1)
+    assert call(op, "POST", "/api/upatches/neg/promote", headers=dashboard)[0] == 409
+    assert call(op, "POST", "/api/upatches/neg/withdraw", headers=dashboard)[0] == 200
+    assert engine.reconcile()["loaded"] == [] and targets.plain(-1) == -2
+    assert call(op, "POST", "/api/upatches/nope/withdraw", headers=dashboard)[0] == 404
+
+
+def test_reports_need_the_token_and_the_right_shape(op):
+    good = {"host": "shop", "pid": 1, "packages": [], "started": 1.0}
+    assert call(op, "POST", "/v1/reports", good)[0] == 401
+    auth = {"Authorization": "Bearer " + op.token}
+    assert call(op, "POST", "/v1/reports", good, auth)[0] == 200
+    for bad in ({"host": "../x", "pid": 1, "packages": []}, {"host": "shop", "packages": []}, [1]):
+        assert call(op, "POST", "/v1/reports", bad, auth)[0] == 400
+    assert os.listdir(op.inventory_dir) == ["shop-1.json"]
+
+
+def test_tree_endpoints_serve_only_what_is_published(op):
+    assert call(op, "GET", "/tree/tree.json")[0] == 404
+    publish(op)
+    status, tree = call(op, "GET", "/tree/tree.json")
+    digest = tree["operations"][0]["payload_sha256"]
+    assert status == 200 and call(op, "GET", "/tree/tree.json.sig")[0] == 404      # unsigned in this test
+    with urllib.request.urlopen(op.url + "/tree/blobs/" + digest + ".py") as r:
+        assert r.read().decode() == GUARD
+    assert call(op, "GET", "/tree/blobs/" + "0" * 64 + ".py")[0] == 404
+    assert call(op, "GET", "/tree/blobs/..%2F..%2Fkeys")[0] == 400
+
+
+def test_an_unreachable_operator_does_not_disturb_the_engine():
+    events = []
+    engine = Engine(HttpSource("http://127.0.0.1:9", timeout=0.2), UnsignedVerifier(),
+                    emit=lambda event, **f: events.append((event, f.get("category"))))
+    engine.reporters.append(Reporter("http://127.0.0.1:9", timeout=0.2))
+    engine.reconcile()
+    engine.reconcile()
+    assert events == [("tree_refused", "source_error")]   # said once, and the process goes on
+    assert targets.plain(2) == 4
+
+
+# -- model settings and the OpenAI-compatible backend ------------------------
+
+DASH = {"X-Pyshirudo": "dashboard"}
+
+
+def test_settings_keep_the_key_and_never_return_it(op):
+    assert call(op, "POST", "/api/settings", {"backend": "openai"})[0] == 403
+    key = "sk-test-" + "a" * 30 + "WXYZ"
+    status, answer = call(op, "POST", "/api/settings", {
+        "backend": "openai", "endpoint": "http://127.0.0.1:1/v1/", "model": "some-model",
+        "api_key": key}, DASH)
+    assert status == 200
+    public = answer["settings"]
+    assert public["key_set"] and public["key_hint"] == "WXYZ" and "api_key" not in public
+    assert public["endpoint"] == "http://127.0.0.1:1/v1"
+    assert key not in json.dumps(call(op, "GET", "/api/state")[1])
+    saved = os.path.join(op.data, "settings.json")
+    assert oct(os.stat(saved).st_mode & 0o777) == "0o600" and key in open(saved).read()
+    # The pipeline now uses them...
+    assert (op.args.backend, op.args.endpoint, op.args.api_key) == ("openai", "http://127.0.0.1:1/v1", key)
+    # ...a save without a key keeps the old one, and the key is not logged.
+    call(op, "POST", "/api/settings", {"model": "other-model"}, DASH)
+    assert op.settings()["api_key"] == key and op.args.model == "other-model"
+    assert not any(key in line["line"] for line in op.log_lines)
+    call(op, "POST", "/api/settings", {"clear_key": True}, DASH)
+    assert op.settings()["api_key"] == ""
+    for bad in ({"backend": "nope"}, {"backend": "openai", "endpoint": "ftp://x"},
+                {"model": "a b"}, {"api_key": "has space"}):
+        assert call(op, "POST", "/api/settings", bad, DASH)[0] == 400
+
+
+class FakeOpenAI:
+    """A chat completions server that only understands some response formats."""
+
+    def __init__(self, accepts, answer='{"ok": true}', status=200, error=None):
+        from http.server import BaseHTTPRequestHandler
+
+        self.requests = requests = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                requests.append((self.path, self.headers.get("Authorization"), body))
+                kind = (body.get("response_format") or {}).get("type", "none")
+                if status != 200:
+                    code, out = status, {"error": error}
+                elif kind not in accepts:
+                    code, out = 400, {"error": {"message": f"response_format {kind} not supported"}}
+                else:
+                    code, out = 200, {"choices": [{"message": {"content": answer},
+                                                   "finish_reason": "stop"}],
+                                      "usage": {"prompt_tokens": 7, "completion_tokens": 3}}
+                data = json.dumps(out).encode()
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/v1"
+
+
+SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+
+
+def test_openai_backend_falls_back_to_what_the_server_accepts():
+    from pyshirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
+
+    fake = FakeOpenAI(accepts={"json_object"}, answer='Sure:\n```json\n{"ok": true}\n```')
+    model = OpenAICompatModel(fake.url, "sk-secret", "m")
+    assert model._call("sys", "user", SCHEMA) == {"ok": True}
+    kinds = [(r[2].get("response_format") or {}).get("type", "none") for r in fake.requests]
+    assert kinds == ["json_schema", "json_object"]
+    assert fake.requests[0][:2] == ("/v1/chat/completions", "Bearer sk-secret")
+    assert "JSON Schema" in fake.requests[1][2]["messages"][1]["content"]
+    model._call("sys", "user", SCHEMA)
+    assert len(fake.requests) == 3       # it remembered; no second failed attempt
+    assert model.usage == {"input_tokens": 14, "output_tokens": 6, "calls": 2}
+    fake.httpd.shutdown()
+
+
+def test_openai_backend_reports_a_bad_key_and_a_spent_quota_and_stops():
+    from pyshirudo_op.domain.case import ForgeError
+    from pyshirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
+
+    for status, error, category in (
+            (401, {"message": "Incorrect API key"}, "model_auth"),
+            (429, {"message": "You exceeded your current quota", "code": "insufficient_quota"},
+             "model_quota")):
+        fake = FakeOpenAI(accepts=set(), status=status, error=error)
+        model = OpenAICompatModel(fake.url, "k", "m")
+        with pytest.raises(ForgeError) as e:
+            model._call("s", "u", SCHEMA)
+        assert e.value.category == category and len(fake.requests) == 1
+        with pytest.raises(ForgeError):
+            model._call("s", "u", SCHEMA)
+        assert len(fake.requests) == 1   # nothing more is sent this pass
+        fake.httpd.shutdown()
+
+    fake = FakeOpenAI(accepts={"json_schema"}, answer='{"wrong": 1}')
+    bad = OpenAICompatModel(fake.url, "k", "m")
+    bad.retries = 0
+    with pytest.raises(ForgeError, match="lacks ok"):
+        bad._call("s", "u", SCHEMA)
+    fake.httpd.shutdown()
+
+
+def test_the_dashboard_can_test_the_saved_settings(op):
+    fake = FakeOpenAI(accepts={"json_schema"})
+    call(op, "POST", "/api/settings", {"backend": "openai", "endpoint": fake.url, "model": "m",
+                                       "api_key": "sk-" + "k" * 20}, DASH)
+    status, answer = call(op, "POST", "/api/settings/test", {}, DASH)
+    assert status == 200 and answer["ok"] and "m answered" in answer["message"]
+    fake.httpd.shutdown()
+    fake.httpd.server_close()   # so that the next connection is refused, not left waiting
+    answer = call(op, "POST", "/api/settings/test", {}, DASH)[1]
+    assert not answer["ok"] and "model_unreachable" in answer["message"]
+
+
+# -- Claude Code: sign-in, disable, enable -----------------------------------
+
+def fake_claude(tmp_path, logged_in=True):
+    """A stand-in for the claude CLI: `auth status` and `auth login`."""
+    script = tmp_path / "claude"
+    script.write_text(f"""#!/bin/sh
+if [ "$1 $2" = "auth status" ]; then
+  echo '{{"loggedIn": {str(logged_in).lower()}, "authMethod": "claude.ai", "email": "someone@example.com", "orgName": "Secret Org", "loginExpiresAt": "2027-01-01T00:00:00Z"}}'
+elif [ "$1 $2" = "auth login" ]; then
+  echo "Opening browser to sign in: https://claude.example/oauth?code=abc"
+  touch "{tmp_path}/login-ran"
+fi
+""")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_claude_code_status_shows_no_account_details(op, monkeypatch):
+    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    status = call(op, "GET", "/api/state")[1]["settings"]["claude_code"]
+    assert status["available"] and status["logged_in"] and status["enabled"]
+    assert status["method"] == "claude.ai" and status["expires"].startswith("2027")
+    text = json.dumps(call(op, "GET", "/api/state")[1])
+    assert "someone@example.com" not in text and "Secret Org" not in text
+
+
+def test_claude_code_sign_in_is_started_by_the_cli(op, monkeypatch):
+    import time
+
+    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    assert call(op, "POST", "/api/claude/login")[0] == 403
+    status, answer = call(op, "POST", "/api/claude/login", {}, DASH)
+    assert status == 200 and answer["ok"]
+    deadline = time.time() + 5
+    while not (op.tmp / "login-ran").exists() and time.time() < deadline:
+        time.sleep(0.05)
+    assert (op.tmp / "login-ran").exists()
+
+    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", str(op.tmp / "missing"))
+    op._login = None
+    answer = call(op, "POST", "/api/claude/login", {}, DASH)[1]
+    assert not answer["ok"] and "not found" in answer["message"]
+
+
+def test_disabling_claude_code_stops_model_calls_now_and_later(op, monkeypatch):
+    from pyshirudo_op.infrastructure.models.claude_code import ClaudeCodeModel
+
+    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    running = ClaudeCodeModel(cli="/bin/true")
+    op.args.current_model = running                 # a pass is in the middle of its work
+    answer = call(op, "POST", "/api/claude/disable", {}, DASH)[1]
+    assert answer["ok"] and answer["claude_code"]["enabled"] is False
+    assert "disabled" in running.exhausted          # the running pass makes no further call
+    assert op.paused() == "Claude Code is disabled"
+    # A pass that had not reached its first model call yet gets a model that makes none.
+    assert models.make(op.args).exhausted == "Claude Code is disabled"
+    assert call(op, "GET", "/api/state")[1]["scan"]["paused"] == "Claude Code is disabled"
+    assert call(op, "POST", "/api/settings/test", {}, DASH)[1] == {
+        "ok": False, "message": "Claude Code is disabled"}
+    # Saving other settings does not switch it back on by accident.
+    call(op, "POST", "/api/settings", {"model": "claude-opus-5-5"}, DASH)
+    assert op.settings()["claude_code_enabled"] is False
+    # Another backend is not affected by the switch.
+    call(op, "POST", "/api/settings", {"backend": "openai", "endpoint": "http://127.0.0.1:1/v1",
+                                       "model": "m"}, DASH)
+    assert op.paused() is None
+    call(op, "POST", "/api/settings", {"backend": "claude-code", "model": "claude-opus-5-5"}, DASH)
+    assert call(op, "POST", "/api/claude/enable", {}, DASH)[1]["claude_code"]["enabled"] is True
+    assert op.paused() is None
+
+
+def test_engine_status_counts_refusals_and_goes_into_the_inventory(tmp_path):
+    from pyshirudo.application.engine import Engine
+    from pyshirudo.infrastructure import inventory
+    from pyshirudo.infrastructure.source import LocalDirSource
+    from pyshirudo_spec.trust import UnsignedVerifier
+    import targets
+
+    tree = str(tmp_path / "tree")
+    add_upatch(tree, "neg", "targets:plain", GUARD, mode="observe")
+    engine = Engine(LocalDirSource(tree), UnsignedVerifier(), emit=lambda *a, **k: None)
+    try:
+        engine.reconcile()
+        targets.plain(-1), targets.plain(-2), targets.plain(3)
+        writer = inventory.Writer(str(tmp_path / "inv"), status=engine.status)
+        assert writer.write() is True and writer.write() is False
+        targets.plain(-5)
+        assert writer.write() is True   # the count changed
+        report = reports.upatches([str(tmp_path / "inv")])["neg"]
+        assert report["hits"] == 3 and [m for _, m in report["modes"]] == ["observe"]
+    finally:
+        for inst in list(engine.applied.values()):
+            inst.revert()
+
+
+def test_the_service_starts_as_the_command_starts_it(tmp_path):
+    """The path `pyshirudo-op` takes: key, lock, operator, socket."""
+    data = str(tmp_path / "op")
+
+    def options():
+        return Options(data=data, no_scan=True, listen="127.0.0.1:0")
+
+    operator, httpd = server.start(options())
+    try:
+        assert os.path.exists(os.path.join(data, "keys", "signing_key.pem"))
+        assert len(os.listdir(os.path.join(data, "trusted"))) == 1      # the public key, for targets
+        assert operator.args.key and operator.token
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        operator.url = f"http://127.0.0.1:{httpd.server_address[1]}"
+        assert call(operator, "GET", "/api/state")[1]["operator"]["signing"] is True
+        # A second operator on the same directory is refused.
+        with pytest.raises(SystemExit, match="another operator"):
+            server.start(options())
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+# -- reports through logs, a tree on a web server, keys from the environment --
+
+def test_reports_arrive_through_a_log(op, monkeypatch):
+    """A target that only writes to its log; a collector forwards the lines."""
+    from pyshirudo.infrastructure import identity, report
+    from pyshirudo_op.interface.service import ingest
+
+    monkeypatch.setenv("PYSHIRUDO_SERVICE", "checkout")
+    monkeypatch.setenv("PYSHIRUDO_SERVICE_VERSION", "v7")
+    publish(op)
+    lines = []
+
+    def emit(event, **fields):
+        lines.append("2026-11-27T00:00:00Z stdout F " + json.dumps(   # what a collector prefixes
+            dict({"ts": 1.0 + len(lines), "event": event}, **identity.fields(), **fields)))
+
+    engine = Engine(HttpSource(op.url + "/tree"), UnsignedVerifier(), emit=emit)
+    reporter = report.LogReporter(status=engine.status, heartbeat=0, emit=emit)
+    try:
+        engine.reconcile()
+        targets.plain(-3)
+        reporter.write()
+        reporter.write()                                  # a heartbeat
+        noise = ["INFO: 10.0.0.1 GET /health 200", "{not json", '{"event": "other app line"}']
+        sent = ingest.forward(iter(lines + noise), op.url, op.token)
+        assert sent == len(lines)                         # other application logs stay local
+        assert op.ingest.taken == len(lines)
+        state = call(op, "GET", "/api/state")[1]
+        (target,) = state["targets"]
+        assert target["online"] and target["service"] == "checkout" and target["version"] == "v7"
+        assert target["upatches"][0]["hits"] == 1
+        kinds = [e["event"] for e in state["events"]]
+        assert "upatch_would_block" in kinds and "upatch_loaded" in kinds
+        # The same log sent again changes nothing.
+        ingest.forward(iter(lines), op.url, op.token)
+        assert len(call(op, "GET", "/api/state")[1]["events"]) == len(kinds)
+    finally:
+        for inst in list(engine.applied.values()):
+            inst.revert()
+    assert call(op, "POST", "/v1/logs", {})[0] == 401
+
+
+def test_processes_that_stop_reporting_are_forgotten(op):
+    auth = {"Authorization": "Bearer " + op.token}
+    for pid in (1, 2):
+        call(op, "POST", "/v1/reports", {"host": "pod", "pid": pid, "packages": [], "started": 1.0}, auth)
+    old = os.path.join(op.inventory_dir, "pod-1.json")
+    os.utime(old, (1, 1))
+    op.prune(older_than=900)
+    assert os.listdir(op.inventory_dir) == ["pod-2.json"] and list(op.targets) == ["pod-2"]
+    op.touch("pod-2")
+    assert op.targets["pod-2"]["last_seen"] > 0
+
+
+def test_a_tree_copied_to_any_web_server_is_enough(op, tmp_path):
+    """The operator is not involved: a directory of files behind a web server."""
+    import functools
+    import http.server
+    import shutil
+
+    publish(op, mode="enforce")
+    served = tmp_path / "bucket" / "tree"
+    hook_log = []
+    hook = __import__("pyshirudo_op.application.publish", fromlist=["x"]).command_hook(
+        f"cp -R {{dir}}/. {served}", hook_log.append)
+    served.mkdir(parents=True)
+    hook(op.tree_dir)
+    assert hook_log == ["published the tree with: cp"] and (served / "tree.json").exists()
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path / "bucket"))
+    handler.log_message = lambda *a: None
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    engine = Engine(HttpSource(f"http://127.0.0.1:{httpd.server_address[1]}/tree"),
+                    UnsignedVerifier(), emit=lambda *a, **k: None)
+    try:
+        assert engine.reconcile()["loaded"][0]["id"] == "neg"
+        with pytest.raises(UpatchBlocked):
+            targets.plain(-1)
+    finally:
+        for inst in list(engine.applied.values()):
+            inst.revert()
+        httpd.shutdown()
+        httpd.server_close()
+    bad = __import__("pyshirudo_op.application.publish", fromlist=["x"]).command_hook("false {dir}", hook_log.append)
+    bad(op.tree_dir)
+    assert "exited 1" in hook_log[-1]
+    shutil.rmtree(served)
+
+
+def test_one_replica_shows_its_dependency_chain_and_each_advisory(op, engine):
+    """What the dashboard shows when a replica is picked."""
+    publish(op, upatch_id="lib-ghsa-aaaa", mode="observe")
+    tree = json.load(open(os.path.join(op.tree_dir, "tree.json")))
+    engine.reconcile()
+    targets.plain(-1)
+    engine.reporter.write()
+    (instance,) = op.targets
+    # What the scan would have recorded for two advisories of one package of this replica.
+    doc_path = os.path.join(op.inventory_dir, instance + ".json")
+    doc = json.load(open(doc_path))
+    doc["packages"] = [{"name": "app", "version": "1.0", "loaded": True, "modules": ["app"],
+                        "requires": ["lib", "not-installed"]},
+                       {"name": "lib", "version": "2.0", "loaded": True, "modules": ["lib.core"],
+                        "requires": []}]
+    json.dump(doc, open(doc_path, "w"))
+    json_files.save(os.path.join(op.work, "advisories.json"), {
+        "GHSA-aaaa|lib==2.0": {"id": "GHSA-aaaa", "package": "lib", "version": "2.0", "summary": "a"},
+        "GHSA-bbbb|lib==2.0": {"id": "GHSA-bbbb", "package": "lib", "version": "2.0", "summary": "b"}})
+    json_files.save(os.path.join(op.work, "state.json"), {
+        "GHSA-aaaa|lib==2.0": "staged_observe", "GHSA-bbbb|lib==2.0": "upgrade_only"})
+    # The published upatch answers GHSA-aaaa.
+    tree["operations"][0]["fixes"] = ["GHSA-aaaa"]
+    json.dump(tree, open(os.path.join(op.tree_dir, "tree.json"), "w"))
+
+    status, replica = call(op, "GET", "/api/replica/" + instance)
+    assert status == 200 and replica["online"] and replica["has_requires"]
+    app, lib = replica["packages"]
+    assert app["requires"] == ["lib"]                        # only what is installed here
+    first, second = lib["advisories"]
+    assert (first["id"], first["outcome"]) == ("GHSA-aaaa", "staged_observe")
+    assert first["upatch"] == {"id": "lib-ghsa-aaaa", "mode": "observe", "target": "targets:plain",
+                               "loaded": True, "hits": 1, "why_not": None}
+    assert (second["id"], second["outcome"], second["upatch"]) == ("GHSA-bbbb", "upgrade_only", None)
+    assert call(op, "GET", "/api/replica/nope-1")[0] == 404
+    assert call(op, "GET", "/api/replica/..%2Fsettings")[0] == 404
+
+
+def test_how_much_runs_at_once_is_a_setting_and_defaults_to_everything(op):
+    from pyshirudo_op.application import scan
+
+    public = call(op, "GET", "/api/state")[1]["settings"]
+    assert (public["jobs"], public["budget_calls"]) == (0, 0)          # no limit unless set
+    assert scan.workers(0, 12) == 12 and scan.workers(3, 12) == 3 and scan.workers(0, 0) == 1
+    assert scan.workers(0, 500) == scan.MOST_AT_ONCE
+    assert call(op, "POST", "/api/settings", {"jobs": 4, "budget_calls": 120}, DASH)[0] == 200
+    assert (op.args.jobs, op.args.budget_calls) == (4, 120)
+    assert call(op, "GET", "/api/state")[1]["operator"]["budget"] == 120
+    # Other saves leave them alone; nonsense is refused.
+    call(op, "POST", "/api/settings", {"model": "claude-opus-5-5"}, DASH)
+    assert op.settings()["jobs"] == 4
+    for bad in ({"jobs": -1}, {"jobs": "many"}, {"budget_calls": 1.5}, {"jobs": True}):
+        assert call(op, "POST", "/api/settings", bad, DASH)[0] == 400
+    call(op, "POST", "/api/settings", {"jobs": 0, "budget_calls": 0}, DASH)
+    assert (op.args.jobs, op.args.budget_calls) == (0, 0)
+
+
+DASHBOARD = {"X-Pyshirudo": "dashboard"}
+
+
+def test_a_upatch_written_by_hand_is_published_from_the_dashboard(op):
+    body = {"id": "by-hand", "target": "targets:plain", "source": GUARD,
+            "fixes": ["CVE-0000-0009"], "package": "somepkg", "specifier": "<2.0"}
+    # Only the dashboard may: another site's page cannot send the header.
+    assert call(op, "POST", "/api/upatches", body)[0] == 403
+    status, answer = call(op, "POST", "/api/upatches", body, DASHBOARD)
+    assert status == 200 and "observe mode" in answer["message"]      # observe unless told otherwise
+    (published,) = call(op, "GET", "/api/state")[1]["tree"]["upatches"]
+    assert (published["id"], published["mode"], published["fixes"]) == (
+        "by-hand", "observe", ["CVE-0000-0009"])
+    assert published["selector"] == {"dist": "somepkg", "specifier": "<2.0"}
+
+    # What a person writes goes through the same gate as what a model writes.
+    bad = dict(body, id="bad", source="def plain(x):\n    import os\n    return x\n")
+    status, answer = call(op, "POST", "/api/upatches", bad, DASHBOARD)
+    assert status == 400 and not answer["ok"]
+    assert call(op, "POST", "/api/upatches", dict(body, target="no colon"), DASHBOARD)[0] == 400
+    assert len(call(op, "GET", "/api/state")[1]["tree"]["upatches"]) == 1
+
+
+def test_an_audit_runs_in_the_background_and_its_result_is_shown(op):
+    import time
+
+    assert call(op, "POST", "/api/audits/neighbours/run")[0] == 403
+    status, answer = call(op, "POST", "/api/audits/neighbours/run", None, DASHBOARD)
+    assert status == 200 and answer["ok"]
+    for _ in range(100):
+        audit = call(op, "GET", "/api/state")[1]["audits"]["neighbours"]
+        if not audit["running"]:
+            break
+        time.sleep(0.05)
+    assert audit["result"] == {"checked": 0, "at_fault": []}           # no case has been built
+    assert call(op, "POST", "/api/audits/nonsense/run", None, DASHBOARD)[0] == 404
+
+
+def test_admin_and_report_tokens_are_not_interchangeable(op):
+    read = "/api/state"
+    assert call(op, "GET", read, admin=False)[0] == 401
+    assert call(op, "GET", read, headers={"Authorization": "Bearer " + op.token})[0] == 401
+    assert call(op, "POST", "/api/target-settings", {}, DASH, admin=False)[0] == 401
+    assert call(op, "GET", read, headers={"Host": "unrelated.example"})[0] == 401
+    assert call(op, "GET", read, headers={"Origin": "https://unrelated.example"})[0] == 401
+    assert call(op, "POST", "/v1/reports", {},
+                {"Authorization": "Bearer " + op.admin_token})[0] == 401
+    state = json.dumps(call(op, "GET", read)[1])
+    assert op.token not in state and op.admin_token not in state
+    for name in ("admin_token", "report_token"):
+        assert os.stat(os.path.join(op.data, name)).st_mode & 0o777 == 0o600
+
+
+def test_authorized_operator_cannot_generate_an_unsigned_env_file(op):
+    assert call(op, "POST", "/api/target-settings", {}, DASH)[0] == 503
+
+
+def test_switching_endpoint_discards_key_and_never_reuses_environment(op, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "environment-one")
+    monkeypatch.setenv("PYSHIRUDO_API_KEY", "environment-two")
+    op.save_settings({"backend": "openai", "endpoint": "https://one.example/v1", "api_key": "example"})
+    assert models.make(op.args).api_key == "example"
+    op.save_settings({"endpoint": "https://one.example/v1/"})
+    assert models.make(op.args).api_key == "example"
+    for endpoint in ["https://one.example/v2", "https://two.example/v1", "http://127.0.0.1:8030/v1"]:
+        op.save_settings({"endpoint": endpoint})
+        assert not op.public_settings()["key_set"]
+        assert not models.make(op.args).api_key
+    op.save_settings({"endpoint": "https://api.openai.com/v1"})
+    assert models.make(op.args).api_key == "environment-two"
+
+
+def test_old_settings_need_explicit_key_and_promotion_confirmation(tmp_path):
+    args = Options(data=str(tmp_path))
+    assert args.promote_after is None
+    (tmp_path / "settings.json").write_text(json.dumps({
+        "endpoint": "https://example.org/v1", "backend": "openai", "api_key": "previous",
+        "promote_after": 900,
+    }))
+    operator = server.Operator(tmp_path, args)
+    assert args.promote_after is None and not args.api_key
+    operator.save_settings({"jobs": 1})
+    assert args.promote_after is None and not args.api_key
+    operator.save_settings({"promote_after": 600, "api_key": "new"})
+    restored = server.Operator(tmp_path, Options())
+    assert restored.args.promote_after == 600 and restored.args.api_key == "new"
+    restored.save_settings({"promote_after": -1})
+    assert restored.args.promote_after is None
+
+
+def test_ingest_removes_other_logs_and_unrelated_fields():
+    from pyshirudo_op.interface.service.ingest import forward
+
+    lines = ['{"event":"other","instance":"svc","data":"private"}',
+             'private prefix {"event":"heartbeat","instance":"svc","argv":"private"}']
+    sent = []
+    assert forward(lines, "https://reports.example", "test", post=sent.extend) == 1
+    assert json.loads(sent[0]) == {"event": "heartbeat", "instance": "svc"}
+
+
+def test_legacy_argv_is_not_exposed(op):
+    op.take_report({"host": "demo", "pid": 2, "packages": [], "argv": "private"})
+    assert "argv" not in op.targets["demo-2"]
+    assert "private" not in json.dumps(op.targets)
+
+
+@pytest.mark.parametrize("address", ["0.0.0.0:8780", ":8780", "operator.example:8780"])
+def test_management_listener_is_local(tmp_path, address):
+    with pytest.raises(SystemExit, match="127.0.0.1"):
+        server.start(Options(data=str(tmp_path), listen=address))
+
+
+def test_startup_requires_the_original_signer_and_valid_tree(tmp_path):
+    from pyshirudo_op.infrastructure import signing
+    from pyshirudo_spec.errors import TrustError
+    from pyshirudo_spec.trust import MLDSAVerifier
+
+    private, pub, _ = signing.genkey(str(tmp_path / "keys"))
+    args = Options(data=str(tmp_path), listen="127.0.0.1:0", no_scan=True)
+    trusted = tmp_path / "trusted"
+    with pytest.raises(TrustError, match="trusted public keys"):
+        server.start(args)
+    assert not (tmp_path / "target.env").exists()
+    trusted.mkdir()
+    for invalid in (None, b"short", bytes(2592)):
+        if invalid is not None:
+            (trusted / "trusted.pub").write_bytes(invalid)
+        with pytest.raises(TrustError):
+            server.start(args)
+        assert not (tmp_path / "target.env").exists()
+    (trusted / "trusted.pub").write_bytes(signing.public_key(private))
+    op = server.Operator(tmp_path, args)
+    env = dict(line.split("=", 1) for line in op.target_settings("127.0.0.1:8780").splitlines())
+    assert "PYSHIRUDO_ALLOW_UNSIGNED" not in env and op.admin_token not in env.values()
+    assert signing.public_key(private) in MLDSAVerifier.from_text(env["PYSHIRUDO_KEYS"]).keys.values()
+    (tmp_path / "tree" / "tree.json").write_bytes(b"{}")
+    with pytest.raises(TrustError):
+        server.start(args)
+    assert not (tmp_path / "tree" / "tree.json.sig").exists()
+
+
+def test_old_report_chunks_and_non_inventory_logs_are_rejected(op):
+    from pyshirudo_op.interface.service.ingest import forward
+
+    sensitive = {"host": "test", "pid": 4, "packages": [], "argv": "private"}
+    chunk = {"event": "report", "instance": "test-4", "report": 3, "started": 1.0,
+             "part": 1, "parts": 1, "data": json.dumps(sensitive)}
+    sent = []
+    assert forward([json.dumps(chunk)], "https://reports.example", "test", post=sent.extend) == 0
+    assert sent == []
+    assert not op.ingest.feed(json.dumps(chunk))
+    assert not op.ingest.feed(json.dumps(dict(chunk, format="inventory-v1", part=0)))
+    op.ingest.feed(json.dumps(dict(chunk, format="inventory-v1")))
+    assert not op.targets
+
+
+def test_saved_credentials_and_tokens_are_private(op):
+    from pathlib import Path
+    from stat import S_IMODE
+
+    data = Path(op.data)
+    op.save_settings({"backend": "openai", "endpoint": "https://example.invalid/v1",
+                      "api_key": "placeholder"})
+    for name in ("settings.json", "report_token", "admin_token"):
+        assert S_IMODE((data / name).stat().st_mode) == 0o600
+    assert not list(data.glob(".settings-*"))

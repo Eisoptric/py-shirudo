@@ -1,0 +1,614 @@
+{
+ "accepted": false,
+ "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        s = s.decode('utf-8')\n    n = len(s)\n    if n > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    chars = set(s)\n    has_kdot = '\u30fb' in chars\n    has_ar = False\n    has_fa = False\n    for c in chars:\n        if '\u0660' <= c <= '\u0669':\n            has_ar = True\n        elif '\u06f0' <= c <= '\u06f9':\n            has_fa = True\n    if not (has_kdot or has_ar or has_fa):\n        return original(label)\n\n    check_nfc(s)\n    check_hyphen_ok(s)\n    check_initial_combiner(s)\n\n    kdot_ok = False\n    if has_kdot:\n        for c in chars:\n            if c == '\u30fb':\n                continue\n            if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                kdot_ok = True\n                break\n\n    classes = idnadata.codepoint_classes\n    pvalid = classes['PVALID']\n    contextj = classes['CONTEXTJ']\n    contexto = classes['CONTEXTO']\n    for (pos, cp) in enumerate(s):\n        cp_value = ord(cp)\n        if intranges_contain(cp_value, pvalid):\n            continue\n        elif intranges_contain(cp_value, contextj):\n            try:\n                if not valid_contextj(s, pos):\n                    raise InvalidCodepointContext('Joiner %s not allowed at position %d in %r' % (\n                        _unot(cp_value), pos + 1, s))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner %s at position %d in %r' % (\n                    _unot(cp_value), pos + 1, s))\n        elif intranges_contain(cp_value, contexto):\n            if cp_value == 0x30fb:\n                ok = kdot_ok\n            elif 0x660 <= cp_value <= 0x669:\n                ok = not has_fa\n            elif 0x6f0 <= cp_value <= 0x6f9:\n                ok = not has_ar\n            else:\n                ok = valid_contexto(s, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint %s not allowed at position %d in %r' % (\n                    _unot(cp_value), pos + 1, s))\n        else:\n            raise InvalidCodepoint('Codepoint %s at position %d of %r not allowed' % (\n                _unot(cp_value), pos + 1, s))\n\n    check_bidi(s)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        try:\n            s = s.decode('utf-8')\n        except Exception:\n            return original(label)\n    if len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    return original(label)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 1,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "verdict": "confirmed",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "domain": [
+       [
+        "\u06cc\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0\u06f0.",
+        1000
+       ],
+       "ir"
+      ],
+      "uts46": true
+     },
+     "verdict": "also works on the fixed release: not this vulnerability",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally and the exploit took effect",
+     "reached": false
+    }
+   ],
+   "bypasses": [
+    [
+     [
+      "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+      1000
+     ]
+    ],
+    [
+     [
+      "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+      1000
+     ]
+    ],
+    [
+     [
+      "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+      1000
+     ],
+     "jp"
+    ]
+   ],
+   "false_positives": [],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 2,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        try:\n            s = s.decode('utf-8')\n        except Exception:\n            return original(label)\n    if len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    risky = False\n    for ch in s:\n        o = ord(ch)\n        if o == 0x30fb or 0x660 <= o <= 0x669 or 0x6f0 <= o <= 0x6f9:\n            risky = True\n            break\n    if not risky:\n        return original(label)\n    label = s\n    if len(label) == 0:\n        raise IDNAError('Empty Label')\n    check_nfc(label)\n    check_hyphen_ok(label)\n    check_initial_combiner(label)\n    kana = None\n    ara = None\n    ext = None\n    for (pos, cp) in enumerate(label):\n        cp_value = ord(cp)\n        if intranges_contain(cp_value, idnadata.codepoint_classes['PVALID']):\n            continue\n        elif intranges_contain(cp_value, idnadata.codepoint_classes['CONTEXTJ']):\n            try:\n                if not valid_contextj(label, pos):\n                    raise InvalidCodepointContext('Joiner {} not allowed at position {} in {}'.format(\n                        _unot(cp_value), pos+1, repr(label)))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner {} at position {} in {}'.format(\n                    _unot(cp_value), pos+1, repr(label)))\n        elif intranges_contain(cp_value, idnadata.codepoint_classes['CONTEXTO']):\n            if cp_value == 0x30fb:\n                if kana is None:\n                    kana = False\n                    for c in label:\n                        if c == '\u30fb':\n                            continue\n                        if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                            kana = True\n                            break\n                ok = kana\n            elif 0x660 <= cp_value <= 0x669:\n                if ext is None:\n                    ext = False\n                    for c in label:\n                        if 0x6f0 <= ord(c) <= 0x6f9:\n                            ext = True\n                            break\n                ok = not ext\n            elif 0x6f0 <= cp_value <= 0x6f9:\n                if ara is None:\n                    ara = False\n                    for c in label:\n                        if 0x660 <= ord(c) <= 0x669:\n                            ara = True\n                            break\n                ok = not ara\n            else:\n                ok = valid_contexto(label, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint {} not allowed at position {} in {}'.format(_unot(cp_value), pos+1, repr(label)))\n        else:\n            raise InvalidCodepoint('Codepoint {} at position {} of {} not allowed'.format(_unot(cp_value), pos+1, repr(label)))\n    check_bidi(label)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 3,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) <= 63:\n            return original(label)\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    return original(label)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if not isinstance(s, str) or len(s) == 0:\n        return original(label)\n    chars = set(s)\n    has_dot = '\u30fb' in chars\n    has_zwnj = '\u200c' in chars\n    has_a = False\n    has_e = False\n    for c in chars:\n        o = ord(c)\n        if 0x660 <= o <= 0x669:\n            has_a = True\n        elif 0x6f0 <= o <= 0x6f9:\n            has_e = True\n    if not (has_dot or has_zwnj or has_a or has_e):\n        return original(label)\n    label = s\n    check_nfc(label)\n    check_hyphen_ok(label)\n    check_initial_combiner(label)\n    dot_ok = False\n    if has_dot:\n        for c in chars:\n            if c == '\u30fb':\n                continue\n            if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                dot_ok = True\n                break\n    first_ld = -1\n    last_rd = -1\n    if has_zwnj:\n        jt = idnadata.joining_types\n        n = len(label)\n        for i in range(n):\n            if jt.get(ord(label[i])) in (76, 68):\n                first_ld = i\n                break\n        for i in range(n - 1, -1, -1):\n            if jt.get(ord(label[i])) in (82, 68):\n                last_rd = i\n                break\n    pv = idnadata.codepoint_classes['PVALID']\n    cj = idnadata.codepoint_classes['CONTEXTJ']\n    co = idnadata.codepoint_classes['CONTEXTO']\n    for (pos, cp) in enumerate(label):\n        cp_value = ord(cp)\n        if intranges_contain(cp_value, pv):\n            continue\n        elif intranges_contain(cp_value, cj):\n            try:\n                if cp_value == 0x200c:\n                    ok = False\n                    if pos > 0 and _combining_class(ord(label[pos - 1])) == _virama_combining_class:\n                        ok = True\n                    elif 0 <= first_ld < pos and last_rd > pos:\n                        ok = True\n                else:\n                    ok = valid_contextj(label, pos)\n                if not ok:\n                    raise InvalidCodepointContext('Joiner {} not allowed at position {} in {}'.format(\n                        _unot(cp_value), pos+1, repr(label)))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner {} at position {} in {}'.format(\n                    _unot(cp_value), pos+1, repr(label)))\n        elif intranges_contain(cp_value, co):\n            if cp_value == 0x30fb:\n                ok = dot_ok\n            elif 0x660 <= cp_value <= 0x669:\n                ok = not has_e\n            elif 0x6f0 <= cp_value <= 0x6f9:\n                ok = not has_a\n            else:\n                ok = valid_contexto(label, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint {} not allowed at position {} in {}'.format(_unot(cp_value), pos+1, repr(label)))\n        else:\n            raise InvalidCodepoint('Codepoint {} at position {} of {} not allowed'.format(_unot(cp_value), pos+1, repr(label)))\n    check_bidi(label)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 5,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        if len(s) <= 63:\n            return original(label)\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str) and len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    return original(label)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if not isinstance(s, str):\n        return original(label)\n    if len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    import re\n    if re.search('[\u0660-\u0669\u06f0-\u06f9\u200c\u30fb]', s) is None:\n        return original(label)\n    check_nfc(s)\n    check_hyphen_ok(s)\n    check_initial_combiner(s)\n    has_ai = re.search('[\u0660-\u0669]', s) is not None\n    has_ep = re.search('[\u06f0-\u06f9]', s) is not None\n    kana = None\n    first_ld = None\n    last_rd = -1\n    pv = idnadata.codepoint_classes['PVALID']\n    cj = idnadata.codepoint_classes['CONTEXTJ']\n    co = idnadata.codepoint_classes['CONTEXTO']\n    for (pos, cp) in enumerate(s):\n        v = ord(cp)\n        if intranges_contain(v, pv):\n            continue\n        elif intranges_contain(v, cj):\n            try:\n                if v == 0x200c:\n                    ok = pos > 0 and _combining_class(ord(s[pos - 1])) == _virama_combining_class\n                    if not ok:\n                        if first_ld is None:\n                            n = len(s)\n                            first_ld = n\n                            jt = idnadata.joining_types\n                            oL = ord('L')\n                            oD = ord('D')\n                            oR = ord('R')\n                            for (i, c) in enumerate(s):\n                                t = jt.get(ord(c))\n                                if (t == oL or t == oD) and first_ld == n:\n                                    first_ld = i\n                                if t == oR or t == oD:\n                                    last_rd = i\n                        ok = first_ld < pos and last_rd > pos\n                else:\n                    ok = valid_contextj(s, pos)\n                if not ok:\n                    raise InvalidCodepointContext('Joiner {} not allowed at position {} in {}'.format(\n                        _unot(v), pos + 1, repr(s)))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner {} at position {} in {}'.format(\n                    _unot(v), pos + 1, repr(s)))\n        elif intranges_contain(v, co):\n            if v == 0x30fb:\n                if kana is None:\n                    kana = False\n                    for c in s:\n                        if c == '\u30fb':\n                            continue\n                        if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                            kana = True\n                            break\n                ok = kana\n            elif 0x660 <= v <= 0x669:\n                ok = not has_ep\n            elif 0x6f0 <= v <= 0x6f9:\n                ok = not has_ai\n            else:\n                ok = valid_contexto(s, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint {} not allowed at position {} in {}'.format(_unot(v), pos + 1, repr(s)))\n        else:\n            raise InvalidCodepoint('Codepoint {} at position {} of {} not allowed'.format(_unot(v), pos + 1, repr(s)))\n    check_bidi(s)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 7,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        try:\n            s = bytes(s).decode('utf-8')\n        except Exception:\n            return original(label)\n    if isinstance(s, str) and len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    return original(label)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 8,
+   "patch": "def check_label(label):\n    if isinstance(label, (bytes, bytearray)):\n        label = label.decode('utf-8')\n    if len(label) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    if len(label) == 0:\n        raise IDNAError('Empty Label')\n\n    check_nfc(label)\n    check_hyphen_ok(label)\n    check_initial_combiner(label)\n\n    classes = idnadata.codepoint_classes\n    pv = classes['PVALID']\n    cj = classes['CONTEXTJ']\n    co = classes['CONTEXTO']\n    n = len(label)\n    has_ai = any('\u0660' <= c <= '\u0669' for c in label)\n    has_ei = any('\u06f0' <= c <= '\u06f9' for c in label)\n    kana = None\n    ld_before = None\n    rd_after = None\n\n    for (pos, cp) in enumerate(label):\n        cp_value = ord(cp)\n        if intranges_contain(cp_value, pv):\n            continue\n        elif intranges_contain(cp_value, cj):\n            try:\n                if cp_value == 0x200c:\n                    ok = False\n                    if pos > 0 and _combining_class(ord(label[pos - 1])) == _virama_combining_class:\n                        ok = True\n                    else:\n                        if ld_before is None:\n                            jt = idnadata.joining_types\n                            ld_before = [False] * (n + 1)\n                            seen = False\n                            for i in range(n):\n                                ld_before[i] = seen\n                                t = jt.get(ord(label[i]))\n                                if t == 76 or t == 68:\n                                    seen = True\n                            ld_before[n] = seen\n                            rd_after = [False] * n\n                            seen = False\n                            for i in range(n - 1, -1, -1):\n                                rd_after[i] = seen\n                                t = jt.get(ord(label[i]))\n                                if t == 82 or t == 68:\n                                    seen = True\n                        ok = ld_before[pos] and rd_after[pos]\n                else:\n                    ok = valid_contextj(label, pos)\n                if not ok:\n                    raise InvalidCodepointContext('Joiner {} not allowed at position {} in {}'.format(\n                        _unot(cp_value), pos + 1, repr(label)))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner {} at position {} in {}'.format(\n                    _unot(cp_value), pos + 1, repr(label)))\n        elif intranges_contain(cp_value, co):\n            if cp_value == 0x30fb:\n                if kana is None:\n                    kana = False\n                    for c in label:\n                        if c == '\u30fb':\n                            continue\n                        if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                            kana = True\n                            break\n                ok = kana\n            elif 0x660 <= cp_value <= 0x669:\n                ok = not has_ei\n            elif 0x6f0 <= cp_value <= 0x6f9:\n                ok = not has_ai\n            else:\n                ok = valid_contexto(label, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint {} not allowed at position {} in {}'.format(\n                    _unot(cp_value), pos + 1, repr(label)))\n        else:\n            raise InvalidCodepoint('Codepoint {} at position {} of {} not allowed'.format(\n                _unot(cp_value), pos + 1, repr(label)))\n\n    check_bidi(label)\n",
+   "outcome": "gate_rejected"
+  },
+  {
+   "round": 9,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        s = s.decode('utf-8')\n    if len(s) > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    return original(label)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "patch": "def check_label(label):\n    s = label\n    if isinstance(s, (bytes, bytearray)):\n        s = s.decode('utf-8')\n    n = len(s)\n    if n > 63:\n        raise Blocked(\"label too long\", instead=IDNAError('Label too long'))\n    chars = set(s)\n    has_kdot = '\u30fb' in chars\n    has_ar = False\n    has_fa = False\n    for c in chars:\n        if '\u0660' <= c <= '\u0669':\n            has_ar = True\n        elif '\u06f0' <= c <= '\u06f9':\n            has_fa = True\n    if not (has_kdot or has_ar or has_fa):\n        return original(label)\n\n    check_nfc(s)\n    check_hyphen_ok(s)\n    check_initial_combiner(s)\n\n    kdot_ok = False\n    if has_kdot:\n        for c in chars:\n            if c == '\u30fb':\n                continue\n            if _is_script(c, 'Hiragana') or _is_script(c, 'Katakana') or _is_script(c, 'Han'):\n                kdot_ok = True\n                break\n\n    classes = idnadata.codepoint_classes\n    pvalid = classes['PVALID']\n    contextj = classes['CONTEXTJ']\n    contexto = classes['CONTEXTO']\n    for (pos, cp) in enumerate(s):\n        cp_value = ord(cp)\n        if intranges_contain(cp_value, pvalid):\n            continue\n        elif intranges_contain(cp_value, contextj):\n            try:\n                if not valid_contextj(s, pos):\n                    raise InvalidCodepointContext('Joiner %s not allowed at position %d in %r' % (\n                        _unot(cp_value), pos + 1, s))\n            except ValueError:\n                raise IDNAError('Unknown codepoint adjacent to joiner %s at position %d in %r' % (\n                    _unot(cp_value), pos + 1, s))\n        elif intranges_contain(cp_value, contexto):\n            if cp_value == 0x30fb:\n                ok = kdot_ok\n            elif 0x660 <= cp_value <= 0x669:\n                ok = not has_fa\n            elif 0x6f0 <= cp_value <= 0x6f9:\n                ok = not has_ar\n            else:\n                ok = valid_contexto(s, pos)\n            if not ok:\n                raise InvalidCodepointContext('Codepoint %s not allowed at position %d in %r' % (\n                    _unot(cp_value), pos + 1, s))\n        else:\n            raise InvalidCodepoint('Codepoint %s at position %d of %r not allowed' % (\n                _unot(cp_value), pos + 1, s))\n\n    check_bidi(s)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 13,
+     "payload": [
+      [
+       "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 14,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+       1000
+      ]
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 15,
+     "payload": [
+      [
+       "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+       1000
+      ],
+      "jp"
+     ],
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   [
+    [
+     "\u0669",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+     400
+    ]
+   ],
+   [
+    [
+     "\u06f5",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u30ab"
+   ],
+   [
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u3072"
+   ],
+   {
+    "domain": [
+     [
+      "\uff65",
+      3000
+     ],
+     "\uff76"
+    ],
+    "uts46": true
+   },
+   [
+    "a.b.",
+    [
+     "\u0660",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u0663",
+     3000
+    ],
+    "."
+   ],
+   [
+    "a",
+    [
+     "\u0660",
+     3000
+    ]
+   ],
+   {
+    "domain": [
+     "example\u3002",
+     [
+      "\u0660",
+      3000
+     ]
+    ],
+    "uts46": true
+   },
+   [
+    "x",
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u5b57"
+   ],
+   {
+    "domain": [
+     [
+      "\u06f9",
+      3000
+     ],
+     ".com"
+    ],
+    "uts46": true
+   },
+   [
+    [
+     "\u0627\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0660.",
+     1000
+    ]
+   ],
+   [
+    [
+     "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30ab.",
+     1000
+    ]
+   ],
+   [
+    [
+     "\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u30fb\u6f22.",
+     1000
+    ],
+    "jp"
+   ]
+  ],
+  "false_positive": [
+   "\u30fb\u6f22.jp",
+   "\u0645\u062b\u0627\u0644\u0663.com",
+   "\u0627\u06cc\u0631\u0627\u0646\u06f1\u06f2.ir",
+   {
+    "domain": "\uff8a\uff9b\uff70.jp",
+    "uts46": true
+   },
+   {
+    "domain": "\u65e5\u672c\u8a9e\u3002jp",
+    "uts46": true
+   },
+   [
+    [
+     "a",
+     63
+    ],
+    ".com"
+   ],
+   "\u05e6\u05d4\u05f4\u05dc.il"
+  ]
+ },
+ "perf": {
+  "original_ns": 171208,
+  "patched_ns": 206646,
+  "overhead_ns": 35438,
+  "overhead_pct": 20.7
+ },
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   [
+    [
+     "\u0669",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+     400
+    ]
+   ],
+   [
+    [
+     "\u06f5",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u30ab"
+   ],
+   [
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u3072"
+   ],
+   {
+    "domain": [
+     [
+      "\uff65",
+      3000
+     ],
+     "\uff76"
+    ],
+    "uts46": true
+   },
+   [
+    "a.b.",
+    [
+     "\u0660",
+     3000
+    ]
+   ],
+   [
+    [
+     "\u0663",
+     3000
+    ],
+    "."
+   ],
+   [
+    "a",
+    [
+     "\u0660",
+     3000
+    ]
+   ],
+   {
+    "domain": [
+     "example\u3002",
+     [
+      "\u0660",
+      3000
+     ]
+    ],
+    "uts46": true
+   },
+   [
+    "x",
+    [
+     "\u30fb",
+     3000
+    ],
+    "\u5b57"
+   ],
+   {
+    "domain": [
+     [
+      "\u06f9",
+      3000
+     ],
+     ".com"
+    ],
+    "uts46": true
+   }
+  ],
+  "false_positive": [
+   "\u30fb\u6f22.jp",
+   "\u0645\u062b\u0627\u0644\u0663.com",
+   "\u0627\u06cc\u0631\u0627\u0646\u06f1\u06f2.ir",
+   {
+    "domain": "\uff8a\uff9b\uff70.jp",
+    "uts46": true
+   },
+   {
+    "domain": "\u65e5\u672c\u8a9e\u3002jp",
+    "uts46": true
+   },
+   [
+    [
+     "a",
+     63
+    ],
+    ".com"
+   ],
+   "\u05e6\u05d4\u05f4\u05dc.il"
+  ]
+ },
+ "evidence": 15,
+ "exam": null,
+ "reason": "rounds",
+ "conflicts": [],
+ "case": "idna-ghsa-65pc-fj4g-8rjx",
+ "target": "idna.core:check_label"
+}

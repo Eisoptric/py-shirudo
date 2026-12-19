@@ -1,0 +1,1376 @@
+{
+ "GHSA-22hg-r758-rrw9|pillow==10.2.0": {
+  "advisory": "GHSA-22hg-r758-rrw9",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The hang only happens when a MIC file's embedded TIFF stream has more than one chained IFD. In that case `_n_frames` is still None after `MicImageFile.seek()` \u2192 `TiffImageFile._open()`, and the inherited `n_frames` loop never moves forward. A wrapper on `MicImageFile.seek` could call the original and then raise if `self._n_frames` is None, which refuses these files before `n_frames` can spin. Legitimate MIC files have single-IFD streams, so they pass. The check reads object state after the call rather than the arguments or the return value, so it should be confirmed with a build.",
+  "triage": {
+   "reason": "The hang only happens when a MIC file's embedded TIFF stream has more than one chained IFD. In that case `_n_frames` is still None after `MicImageFile.seek()` \u2192 `TiffImageFile._open()`, and the inherited `n_frames` loop never moves forward. A wrapper on `MicImageFile.seek` could call the original and then raise if `self._n_frames` is None, which refuses these files before `n_frames` can spin. Legitimate MIC files have single-IFD streams, so they pass. The check reads object state after the call rather than the arguments or the return value, so it should be confirmed with a build.",
+   "source_file": "PIL/MicImagePlugin.py",
+   "target": "PIL.MicImagePlugin:MicImageFile.seek",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-248v-346w-9cwc|certifi==2023.7.22": {
+  "advisory": "GHSA-248v-346w-9cwc",
+  "case": null,
+  "fixed_version": "2024.7.4",
+  "outcome": "upgrade_only",
+  "package": "certifi",
+  "reason": "The problem is in data: the GLOBALTRUST roots are inside the bundled cacert.pem file, and no function call is faulty. where() only returns a file path, and TLS libraries read that file directly. That leaves no single Python function that could refuse a bad call, so the fix is to upgrade or remove those certificates from the bundle.",
+  "triage": {
+   "reason": "The problem is in data: the GLOBALTRUST roots are inside the bundled cacert.pem file, and no function call is faulty. where() only returns a file path, and TLS libraries read that file directly. That leaves no single Python function that could refuse a bad call, so the fix is to upgrade or remove those certificates from the bundle.",
+   "source_file": "",
+   "target": "",
+   "verdict": "upgrade_only"
+  },
+  "version": "2023.7.22"
+ },
+ "GHSA-24mq-4vc6-2prf|mail-parser==4.5.0": {
+  "advisory": "GHSA-24mq-4vc6-2prf",
+  "case": null,
+  "fixed_version": "4.6.2",
+  "outcome": "to_build",
+  "package": "mail-parser",
+  "reason": "The fix spans several functions, but MailParser.parse is the one place every message enters. A wrapper there could refuse messages with no headers, header names containing '_' or matching a method or property, and 8-bit header values. Whether that is enough, and whether refusing benign 8-bit mail is acceptable, needs a build to decide.",
+  "triage": {
+   "reason": "The fix spans several functions, but MailParser.parse is the one place every message enters. A wrapper there could refuse messages with no headers, header names containing '_' or matching a method or property, and 8-bit header values. Whether that is enough, and whether refusing benign 8-bit mail is acceptable, needs a build to decide.",
+   "source_file": "mailparser/core.py",
+   "target": "mailparser.core:MailParser.parse",
+   "verdict": "unsure"
+  },
+  "version": "4.5.0"
+ },
+ "GHSA-24rc-8hj2-v98c|pillow==10.2.0": {
+  "advisory": "GHSA-24rc-8hj2-v98c",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The flaw is in the pure-Python BmpRleDecoder.decode, where delta-escape and absolute-mode runs grow `data` without any limit; the upstream fix only clamps that growth. The decoder reads from self.fd, not from its buffer argument, so a guard would have to pre-scan the RLE stream from the file and raise if output would pass xsize*ysize, then seek back. That should work, but whether it can be done reliably needs a build to confirm.",
+  "triage": {
+   "reason": "The flaw is in the pure-Python BmpRleDecoder.decode, where delta-escape and absolute-mode runs grow `data` without any limit; the upstream fix only clamps that growth. The decoder reads from self.fd, not from its buffer argument, so a guard would have to pre-scan the RLE stream from the file and raise if output would pass xsize*ysize, then seek back. That should work, but whether it can be done reliably needs a build to confirm.",
+   "source_file": "PIL/BmpImagePlugin.py",
+   "target": "PIL.BmpImagePlugin:BmpRleDecoder.decode",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-254f-3936-288h|pillow==10.2.0": {
+  "advisory": "GHSA-254f-3936-288h",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "All nesting paths (arrays, dicts, indirect objects) recurse through PdfParser.get_value. Because the counter starts at -1 and only counts down, max_nesting shows how deep the parser is. A wrapper can raise PdfFormatError once max_nesting drops below about -900, which closes the unbounded recursion and matches the upstream fix's limit.",
+  "triage": {
+   "reason": "All nesting paths (arrays, dicts, indirect objects) recurse through PdfParser.get_value. Because the counter starts at -1 and only counts down, max_nesting shows how deep the parser is. A wrapper can raise PdfFormatError once max_nesting drops below about -900, which closes the unbounded recursion and matches the upstream fix's limit.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfParser.get_value",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-27h8-gf7j-v5hc|pillow==10.2.0": {
+  "advisory": "GHSA-27h8-gf7j-v5hc",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The crash is in C (ImagingExpand), but every public path to it goes through RankFilter.filter, which calls image.expand() for Median/Min/Max/RankFilter. If the image has width or height 0, that function can return an empty copy (which unpatched Pillow already does for every other filter) or raise, and otherwise call the original. The advisory itself suggests this Python check.",
+  "triage": {
+   "reason": "The crash is in C (ImagingExpand), but every public path to it goes through RankFilter.filter, which calls image.expand() for Median/Min/Max/RankFilter. If the image has width or height 0, that function can return an empty copy (which unpatched Pillow already does for every other filter) or raise, and otherwise call the original. The advisory itself suggests this Python check.",
+   "source_file": "PIL/ImageFilter.py",
+   "target": "PIL.ImageFilter:RankFilter.filter",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-2gx3-rcp4-g85q|pyjwt==2.8.0": {
+  "advisory": "GHSA-2gx3-rcp4-g85q",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The fix is entirely in PyJWKClient.get_signing_key, which every attack path goes through. A wrapper could refuse unknown kids while the cached JWKS set is fresh or a fetch was recent, copying the upstream cooldown. But that needs memory between calls, and an attacker's unknown kid looks the same as one from legitimate key rotation, so whether a single-function guard is enough has to be settled by a build.",
+  "triage": {
+   "reason": "The fix is entirely in PyJWKClient.get_signing_key, which every attack path goes through. A wrapper could refuse unknown kids while the cached JWKS set is fresh or a fetch was recent, copying the upstream cooldown. But that needs memory between calls, and an attacker's unknown kid looks the same as one from legitimate key rotation, so whether a single-function guard is enough has to be settled by a build.",
+   "source_file": "jwt/jwks_client.py",
+   "target": "jwt.jwks_client:PyJWKClient.get_signing_key",
+   "verdict": "unsure"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-2xpw-w6gg-jr37|urllib3==2.0.7": {
+  "advisory": "GHSA-2xpw-w6gg-jr37",
+  "case": null,
+  "fixed_version": "2.6.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The fix rewrites every decoder so it stops once the requested amount is produced. All streaming paths go through HTTPResponse._decode, but you can't tell a bomb from a normal compressed chunk without decompressing it. A guard would have to test-decompress a copy with a size cap and refuse large expansions, and only a build can show whether that works without breaking normal responses.",
+  "triage": {
+   "reason": "The fix rewrites every decoder so it stops once the requested amount is produced. All streaming paths go through HTTPResponse._decode, but you can't tell a bomb from a normal compressed chunk without decompressing it. A guard would have to test-decompress a copy with a size cap and refuse large expansions, and only a build can show whether that works without breaking normal responses.",
+   "source_file": "urllib3/response.py",
+   "target": "urllib3.response:HTTPResponse._decode",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-332p-7hrc-92wf|pillow==10.2.0": {
+  "advisory": "GHSA-332p-7hrc-92wf",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The flaw is in the C write callback _tiffWriteProc, which can't be patched. Every vulnerable save goes through TiffImagePlugin._save, which can see that the target has no fileno(), that the save uses libtiff compression, and how big the long tag values (tag_v2, XMP, ICC profile) are, so it could refuse the dangerous combination. It is unclear whether that can be done without blocking normal saves, and fully stopping the leftover-heap-byte leak would mean refusing every compressed TIFF save to memory.",
+  "triage": {
+   "reason": "The flaw is in the C write callback _tiffWriteProc, which can't be patched. Every vulnerable save goes through TiffImagePlugin._save, which can see that the target has no fileno(), that the save uses libtiff compression, and how big the long tag values (tag_v2, XMP, ICC profile) are, so it could refuse the dangerous combination. It is unclear whether that can be done without blocking normal saves, and fully stopping the leftover-heap-byte leak would mean refusing every compressed TIFF save to memory.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:_save",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-34jh-p97f-mpxf|urllib3==2.0.7": {
+  "advisory": "GHSA-34jh-p97f-mpxf",
+  "case": null,
+  "fixed_version": "2.2.2",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The fix only adds Proxy-Authorization to the default list of headers stripped on redirects, which is a data change. PoolManager.urlopen follows redirects and strips headers on cross-origin hops, so a wrapper there might refuse a redirect that would carry Proxy-Authorization to another origin. It is unclear whether the wrapper can see the redirect without also blocking legitimate requests.",
+  "triage": {
+   "reason": "The fix only adds Proxy-Authorization to the default list of headers stripped on redirects, which is a data change. PoolManager.urlopen follows redirects and strips headers on cross-origin hops, so a wrapper there might refuse a redirect that would carry Proxy-Authorization to another origin. It is unclear whether the wrapper can see the redirect without also blocking legitimate requests.",
+   "source_file": "urllib3/poolmanager.py",
+   "target": "urllib3.poolmanager:PoolManager.urlopen",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-38jv-5279-wg99|urllib3==2.0.7": {
+  "advisory": "GHSA-38jv-5279-wg99",
+  "case": null,
+  "fixed_version": "2.6.3",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The fix changes only HTTPResponse.drain_conn, which every redirect path uses to clear the connection, so it is the choke point. But the fix changes what the function does, not which input it accepts. A guard could only refuse to drain a body with a Content-Encoding header before any decoding has started, and whether that works without breaking redirects in 2.0.7 needs a build.",
+  "triage": {
+   "reason": "The fix changes only HTTPResponse.drain_conn, which every redirect path uses to clear the connection, so it is the choke point. But the fix changes what the function does, not which input it accepts. A guard could only refuse to drain a body with a Content-Encoding header before any decoding has started, and whether that works without breaking redirects in 2.0.7 needs a build.",
+   "source_file": "urllib3/response.py",
+   "target": "urllib3.response:HTTPResponse.drain_conn",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-3j72-p6qg-6xp7|pillow==10.2.0": {
+  "advisory": "GHSA-3j72-p6qg-6xp7",
+  "case": null,
+  "fix_modules": [
+   "PIL.TarIO"
+  ],
+  "outcome": "target_not_loaded",
+  "package": "pillow",
+  "reason": "the fix changes only PIL.TarIO, which no process imported",
+  "version": "10.2.0"
+ },
+ "GHSA-42vr-xj54-vc7v|pyjwt==2.8.0": {
+  "advisory": "GHSA-42vr-xj54-vc7v",
+  "case": null,
+  "fixed_version": "2.15.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The fix changes only PyJWT._decode_payload, which every pre-verification payload parse goes through. A wrapper can refuse payloads that are nested too deeply (or turn the RecursionError into DecodeError), and ordinary tokens pass through unchanged.",
+  "triage": {
+   "reason": "The fix changes only PyJWT._decode_payload, which every pre-verification payload parse goes through. A wrapper can refuse payloads that are nested too deeply (or turn the RecursionError into DecodeError), and ordinary tokens pass through unchanged.",
+   "source_file": "jwt/api_jwt.py",
+   "target": "jwt.api_jwt:PyJWT._decode_payload",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-44wm-f244-xhp3|pillow==10.2.0": {
+  "advisory": "GHSA-44wm-f244-xhp3",
+  "case": null,
+  "fixed_version": "10.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in C (_imagingcms.c), where strcpy copies the input/output mode strings into small fixed-size buffers. In the public API, ImageCmsTransform.__init__ passes both mode strings to core.buildTransform and core.buildProofTransform, so it can refuse modes that are not strings or are too long. No fix diff was available, so the exact limit and any other affected fields are unconfirmed, and code calling PIL._imagingcms directly would skip this guard.",
+  "triage": {
+   "reason": "The overflow is in C (_imagingcms.c), where strcpy copies the input/output mode strings into small fixed-size buffers. In the public API, ImageCmsTransform.__init__ passes both mode strings to core.buildTransform and core.buildProofTransform, so it can refuse modes that are not strings or are too long. No fix diff was available, so the exact limit and any other affected fields are unconfirmed, and code calling PIL._imagingcms directly would skip this guard.",
+   "source_file": "PIL/ImageCms.py",
+   "target": "PIL.ImageCms:ImageCmsTransform.__init__",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-4558-3h8r-v8xp|pillow==10.2.0": {
+  "advisory": "GHSA-4558-3h8r-v8xp",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The over-read is in C, but the advisory says it is only reachable through Image.frombytes()/frombuffer(), and both go through the Image.frombytes method. That method can refuse P;2L/P;4L input whose byte size (memoryview(data).nbytes) is below planes*((width+7)//8)*height. Correctly sized data passes, so legitimate use is unaffected.",
+  "triage": {
+   "reason": "The over-read is in C, but the advisory says it is only reachable through Image.frombytes()/frombuffer(), and both go through the Image.frombytes method. That method can refuse P;2L/P;4L input whose byte size (memoryview(data).nbytes) is below planes*((width+7)//8)*height. Correctly sized data passes, so legitimate use is unaffected.",
+   "source_file": "PIL/Image.py",
+   "target": "PIL.Image:Image.frombytes",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-45hq-cxwh-f6vc|pillow==10.2.0": {
+  "advisory": "GHSA-45hq-cxwh-f6vc",
+  "case": null,
+  "fix_modules": [
+   "PIL.BdfFontFile",
+   "PIL.FontFile",
+   "PIL.PcfFontFile"
+  ],
+  "outcome": "target_not_loaded",
+  "package": "pillow",
+  "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+  "version": "10.2.0"
+ },
+ "GHSA-462x-pgg6-55fp|pillow==10.2.0": {
+  "advisory": "GHSA-462x-pgg6-55fp",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The over-read is in C (_decodeTile/copy4), but every tiled TIFF decode via libtiff goes through the Python method TiffImageFile._load_libtiff. At that point the tile size, bits/samples per pixel and unpack format are known, so it may be able to refuse tiled images where the unpacker's bytes per pixel exceed what the file stores. Whether those header values reliably predict libtiff's TIFFTileSize is unclear, so a build should decide.",
+  "triage": {
+   "reason": "The over-read is in C (_decodeTile/copy4), but every tiled TIFF decode via libtiff goes through the Python method TiffImageFile._load_libtiff. At that point the tile size, bits/samples per pixel and unpack format are known, so it may be able to refuse tiled images where the unpacker's bytes per pixel exceed what the file stores. Whether those header values reliably predict libtiff's TIFFTileSize is unclear, so a build should decide.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:TiffImageFile._load_libtiff",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-4rm8-3hmm-39fg|pillow==10.2.0": {
+  "advisory": "GHSA-4rm8-3hmm-39fg",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in C (the width loop in _imaging.c), but every bitmap font's glyph advances are parsed by ImageFont._load_pilfont_data before they reach the C font object. A guard there could refuse fonts with negative advances, which legitimate fonts almost never have, and that rules out the underflow. No upstream fix was available, so a build must confirm the function and that it is the only path in 10.2.0.",
+  "triage": {
+   "reason": "The overflow is in C (the width loop in _imaging.c), but every bitmap font's glyph advances are parsed by ImageFont._load_pilfont_data before they reach the C font object. A guard there could refuse fonts with negative advances, which legitimate fonts almost never have, and that rules out the underflow. No upstream fix was available, so a build must confirm the function and that it is the only path in 10.2.0.",
+   "source_file": "PIL/ImageFont.py",
+   "target": "PIL.ImageFont:ImageFont._load_pilfont_data",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-4x4j-2g7c-83w6|pillow==10.2.0": {
+  "advisory": "GHSA-4x4j-2g7c-83w6",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The injection happens entirely inside WindowsViewer.get_command, which builds the shell string that show_file then runs with shell=True. The upstream fix only adds input checks there: it rejects double quotes and escapes '%'. A wrapper that raises when the path contains '\"' or '%' closes the hole.",
+  "triage": {
+   "reason": "The injection happens entirely inside WindowsViewer.get_command, which builds the shell string that show_file then runs with shell=True. The upstream fix only adds input checks there: it rejects double quotes and escapes '%'. A wrapper that raises when the path contains '\"' or '%' closes the hole.",
+   "source_file": "PIL/ImageShow.py",
+   "target": "PIL.ImageShow:WindowsViewer.get_command",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-58r4-6rv3-gfh8|pillow==10.2.0": {
+  "advisory": "GHSA-58r4-6rv3-gfh8",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The out-of-bounds write is in native _imagingmorph, but the Python MorphOp.apply sits in front of it and can refuse images with width <= 0 by checking their shape. The advisory says the C match() and get_on_pixels() have the same flaw, reached through other MorphOp methods, so one guard may not cover every path.",
+  "triage": {
+   "reason": "The out-of-bounds write is in native _imagingmorph, but the Python MorphOp.apply sits in front of it and can refuse images with width <= 0 by checking their shape. The advisory says the C match() and get_on_pixels() have the same flaw, reached through other MorphOp methods, so one guard may not cover every path.",
+   "source_file": "PIL/ImageMorph.py",
+   "target": "PIL.ImageMorph:MorphOp.apply",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-5wmx-573v-2qwq|markdown==3.5.2": {
+  "advisory": "GHSA-5wmx-573v-2qwq",
+  "case": null,
+  "fixed_version": "3.8.1",
+  "outcome": "to_build",
+  "package": "markdown",
+  "reason": "Malformed '<!' declarations in raw HTML make html.parser raise an AssertionError that Python-Markdown doesn't catch; the 3.8.1 fix probably changed markdown/htmlparser.py's HTMLExtractor.parse_html_declaration, which every raw-HTML path goes through (recalled, since no fix diff could be fetched). A guard can only refuse by raising, so it helps only if the service handles a deliberate error better than an AssertionError. It is also unclear whether malformed declarations can be reliably told apart by input shape, so a build should decide.",
+  "triage": {
+   "reason": "Malformed '<!' declarations in raw HTML make html.parser raise an AssertionError that Python-Markdown doesn't catch; the 3.8.1 fix probably changed markdown/htmlparser.py's HTMLExtractor.parse_html_declaration, which every raw-HTML path goes through (recalled, since no fix diff could be fetched). A guard can only refuse by raising, so it helps only if the service handles a deliberate error better than an AssertionError. It is also unclear whether malformed declarations can be reliably told apart by input shape, so a build should decide.",
+   "source_file": "markdown/htmlparser.py",
+   "target": "markdown.htmlparser:HTMLExtractor.parse_html_declaration",
+   "verdict": "unsure"
+  },
+  "version": "3.5.2"
+ },
+ "GHSA-5x8w-8jj5-q52h|pillow==10.2.0": {
+  "advisory": "GHSA-5x8w-8jj5-q52h",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in native JpegDecode.c, but the dangerous rawmode (\"LA\"/\"YCC;P\" with JCS_UNKNOWN) is chosen in Python by FpxImageFile._open_subimage from the attacker's FPX color IDs. A wrapper could call the original and then refuse if any \"jpeg\" tile has a rawmode the JPEG decoder doesn't recognise. This means checking the object's state after the call rather than the arguments, so whether it fits needs a build to confirm.",
+  "triage": {
+   "reason": "The overflow is in native JpegDecode.c, but the dangerous rawmode (\"LA\"/\"YCC;P\" with JCS_UNKNOWN) is chosen in Python by FpxImageFile._open_subimage from the attacker's FPX color IDs. A wrapper could call the original and then refuse if any \"jpeg\" tile has a rawmode the JPEG decoder doesn't recognise. This means checking the object's state after the call rather than the arguments, so whether it fits needs a build to confirm.",
+   "source_file": "PIL/FpxImagePlugin.py",
+   "target": "PIL.FpxImagePlugin:FpxImageFile._open_subimage",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-5x94-69rx-g8h2|pillow==10.2.0": {
+  "advisory": "GHSA-5x94-69rx-g8h2",
+  "case": null,
+  "fix_modules": [
+   "PIL.BdfFontFile",
+   "PIL.FontFile",
+   "PIL.PcfFontFile"
+  ],
+  "outcome": "target_not_loaded",
+  "package": "pillow",
+  "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+  "version": "10.2.0"
+ },
+ "GHSA-5xm2-6676-qcp9|pillow==10.2.0": {
+  "advisory": "GHSA-5xm2-6676-qcp9",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The full-canvas fill happens in PngImageFile._seek(), which _open() calls as _seek(0) for any animated PNG; the header size is already in self.size at that point. A wrapper that runs Image._decompression_bomb_check(self.size) before calling the original raises the same DecompressionBombError that Image.open() would raise anyway, but before any memory is allocated. Normal-sized images are unaffected.",
+  "triage": {
+   "reason": "The full-canvas fill happens in PngImageFile._seek(), which _open() calls as _seek(0) for any animated PNG; the header size is already in self.size at that point. A wrapper that runs Image._decompression_bomb_check(self.size) before calling the original raises the same DecompressionBombError that Image.open() would raise anyway, but before any memory is allocated. Normal-sized images are unaffected.",
+   "source_file": "PIL/PngImagePlugin.py",
+   "target": "PIL.PngImagePlugin:PngImageFile._seek",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-62p4-gmf7-7g93|pillow==10.2.0": {
+  "advisory": "GHSA-62p4-gmf7-7g93",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The native OOB read is reachable only through the Python ImageFile.load mmap branch, which passes tile args (stride) to core.map_buffer. A wrapper can inspect self.tile/size/mode before calling the original and refuse a raw tile whose stride is positive but less than xsize*pixelsize (or offset < 0). Legitimate images never have such a stride.",
+  "triage": {
+   "reason": "The native OOB read is reachable only through the Python ImageFile.load mmap branch, which passes tile args (stride) to core.map_buffer. A wrapper can inspect self.tile/size/mode before calling the original and refuse a raw tile whose stride is positive but less than xsize*pixelsize (or offset < 0). Legitimate images never have such a stride.",
+   "source_file": "PIL/ImageFile.py",
+   "target": "PIL.ImageFile:ImageFile.load",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-65pc-fj4g-8rjx|idna==3.6": {
+  "advisory": "GHSA-65pc-fj4g-8rjx",
+  "case": null,
+  "fixed_version": "3.15",
+  "outcome": "to_build",
+  "package": "idna",
+  "reason": "The slow valid_contexto check runs inside check_label, which encode, alabel/ulabel and the codec paths appear to share, so refusing labels over 63 characters there should stop these payloads without affecting real domain names. The upstream fix couldn't be fetched and touched several places (encode, then the per-label functions and codec), so a build has to confirm that every path reaches check_label before any other expensive step.",
+  "triage": {
+   "reason": "The slow valid_contexto check runs inside check_label, which encode, alabel/ulabel and the codec paths appear to share, so refusing labels over 63 characters there should stop these payloads without affecting real domain names. The upstream fix couldn't be fetched and touched several places (encode, then the per-label functions and codec), so a build has to confirm that every path reaches check_label before any other expensive step.",
+   "source_file": "idna/core.py",
+   "target": "idna.core:check_label",
+   "verdict": "unsure"
+  },
+  "version": "3.6"
+ },
+ "GHSA-65qm-jvmh-6pqg|pillow==10.2.0": {
+  "advisory": "GHSA-65qm-jvmh-6pqg",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix changes only GifImageFile._seek, which stores the enlarged size before the decompression-bomb check, so the rejected size stays on the object after the error is caught. A wrapper could save self._size, call the original, and restore it if DecompressionBombError is raised, but restoring state goes beyond refusing a call by raising. Refusing beforehand would mean reading the next frame descriptor from the file, so a build should decide whether this works.",
+  "triage": {
+   "reason": "The fix changes only GifImageFile._seek, which stores the enlarged size before the decompression-bomb check, so the rejected size stays on the object after the error is caught. A wrapper could save self._size, call the original, and restore it if DecompressionBombError is raised, but restoring state goes beyond refusing a call by raising. Refusing beforehand would mean reading the next frame descriptor from the file, so a build should decide whether this works.",
+   "source_file": "PIL/GifImagePlugin.py",
+   "target": "PIL.GifImagePlugin:GifImageFile._seek",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-6q48-6c7w-9gw2|certifi==2023.7.22": {
+  "advisory": "GHSA-6q48-6c7w-9gw2",
+  "case": null,
+  "fixed_version": "2026.10.18",
+  "outcome": "upgrade_only",
+  "package": "certifi",
+  "reason": "The flaw is a trusted root certificate in certifi's bundled cacert.pem file, so it is in data, not in a call. certifi's Python functions only return the bundle's path or contents, and OpenSSL checks the certificate chain in native code, so no Python function can refuse a malicious certificate. The fix is to remove the root from the bundle by upgrading.",
+  "triage": {
+   "reason": "The flaw is a trusted root certificate in certifi's bundled cacert.pem file, so it is in data, not in a call. certifi's Python functions only return the bundle's path or contents, and OpenSSL checks the certificate chain in native code, so no Python function can refuse a malicious certificate. The fix is to remove the root from the bundle by upgrading.",
+   "source_file": "",
+   "target": "",
+   "verdict": "upgrade_only"
+  },
+  "version": "2023.7.22"
+ },
+ "GHSA-6r8x-57c9-28j4|pillow==10.2.0": {
+  "advisory": "GHSA-6r8x-57c9-28j4",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in C (ImagingPaste), but the Python Image.paste receives the box first and can refuse coordinates near the int32 limits (e.g. any coordinate beyond \u00b12^30, or right < left) without affecting real images. The crop/alpha_composite route goes through Image._crop instead, so a single guard on paste does not cover every path; a second guard there would be needed.",
+  "triage": {
+   "reason": "The overflow is in C (ImagingPaste), but the Python Image.paste receives the box first and can refuse coordinates near the int32 limits (e.g. any coordinate beyond \u00b12^30, or right < left) without affecting real images. The crop/alpha_composite route goes through Image._crop instead, so a single guard on paste does not cover every path; a second guard there would be needed.",
+   "source_file": "PIL/Image.py",
+   "target": "PIL.Image:Image.paste",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-72px-j8gh-p79x|mail-parser==4.5.0": {
+  "advisory": "GHSA-72px-j8gh-p79x",
+  "case": null,
+  "fixed_version": "4.6.2",
+  "outcome": "to_build",
+  "package": "mail-parser",
+  "reason": "Every vulnerable path goes through MailParser.get_server_ipaddress. A wrapper could re-run the fixed position-based candidate selection on the trusted Received hop and raise when the original's result differs or the fixed logic finds no reliable address. The fix touches several helpers and the advisory says pattern matching can't tell spoofed addresses apart, so it is unclear whether a single guard is enough.",
+  "triage": {
+   "reason": "Every vulnerable path goes through MailParser.get_server_ipaddress. A wrapper could re-run the fixed position-based candidate selection on the trusted Received hop and raise when the original's result differs or the fixed logic finds no reliable address. The fix touches several helpers and the advisory says pattern matching can't tell spoofed addresses apart, so it is unclear whether a single guard is enough.",
+   "source_file": "mailparser/core.py",
+   "target": "mailparser.core:MailParser.get_server_ipaddress",
+   "verdict": "unsure"
+  },
+  "version": "4.5.0"
+ },
+ "GHSA-74r2-7ff9-mjj2|pillow==10.2.0": {
+  "advisory": "GHSA-74r2-7ff9-mjj2",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The quadratic cost comes from bytes += inside GifImageFile._seek(), which Image.open() reaches through _open() \u2192 _seek(0). Its arguments are just self and a frame number, so nothing can be refused by looking at them. A wrapper could instead read ahead through self.fp, add up the comment extensions and their total size, refuse past a limit, then rewind and call the original. Whether that pre-scan is reliable and safe has to be shown by a build.",
+  "triage": {
+   "reason": "The quadratic cost comes from bytes += inside GifImageFile._seek(), which Image.open() reaches through _open() \u2192 _seek(0). Its arguments are just self and a frame number, so nothing can be refused by looking at them. A wrapper could instead read ahead through self.fp, add up the comment extensions and their total size, refuse past a limit, then rewind and call the original. Whether that pre-scan is reliable and safe has to be shown by a build.",
+   "source_file": "PIL/GifImagePlugin.py",
+   "target": "PIL.GifImagePlugin:GifImageFile._seek",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-752w-5fwx-jx9f|pyjwt==2.8.0": {
+  "advisory": "GHSA-752w-5fwx-jx9f",
+  "case": null,
+  "fixed_version": "2.12.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The flaw is a missing check: decoding never refuses a `crit` header that lists unsupported extensions. Every decode goes through PyJWS._validate_headers (called from PyJWS.decode_complete), which receives the parsed header. A wrapper can raise InvalidTokenError when `crit` is malformed, lists an unsupported extension, or names one missing from the header, and otherwise call the original.",
+  "triage": {
+   "reason": "The flaw is a missing check: decoding never refuses a `crit` header that lists unsupported extensions. Every decode goes through PyJWS._validate_headers (called from PyJWS.decode_complete), which receives the parsed header. A wrapper can raise InvalidTokenError when `crit` is malformed, lists an unsupported extension, or names one missing from the header, and otherwise call the original.",
+   "source_file": "jwt/api_jws.py",
+   "target": "jwt.api_jws:PyJWS._validate_headers",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-7mwm-ghpf-9vrm|pillow==10.2.0": {
+  "advisory": "GHSA-7mwm-ghpf-9vrm",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The double free is in native ImagingScaleAffine. Every reachable path, including the ImageTransform helpers, goes through Image.transform with EXTENT or a scale-only AFFINE matrix, NEAREST resampling and a huge output width. A guard there could refuse such widths by input shape, but whether the allocation fails depends on the environment's memory limit, so a safe threshold is uncertain.",
+  "triage": {
+   "reason": "The double free is in native ImagingScaleAffine. Every reachable path, including the ImageTransform helpers, goes through Image.transform with EXTENT or a scale-only AFFINE matrix, NEAREST resampling and a huge output width. A guard there could refuse such widths by input shape, but whether the allocation fails depends on the environment's memory limit, so a safe threshold is uncertain.",
+   "source_file": "PIL/Image.py",
+   "target": "PIL.Image:Image.transform",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-8988-9cw3-xx77|urllib3==2.0.7": {
+  "advisory": "GHSA-8988-9cw3-xx77",
+  "case": null,
+  "fixed_version": "2.8.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "This is a configuration bug: urllib3 applies the target server's TLS settings to the proxy connection, and the fix changes connect, _connect_tls_proxy and ProxyManager.__init__. HTTPSConnection.connect is the one place both forwarding and tunnelling go through, so a guard there could refuse when a proxy is configured and its TLS policy differs from the target's (cert_reqs, SNI, hostname or fingerprint checks, client certificates). It is unclear whether that blocks the problem without also blocking legitimate setups, so a build should decide.",
+  "triage": {
+   "reason": "This is a configuration bug: urllib3 applies the target server's TLS settings to the proxy connection, and the fix changes connect, _connect_tls_proxy and ProxyManager.__init__. HTTPSConnection.connect is the one place both forwarding and tunnelling go through, so a guard there could refuse when a proxy is configured and its TLS policy differs from the target's (cert_reqs, SNI, hostname or fingerprint checks, client certificates). It is unclear whether that blocks the problem without also blocking legitimate setups, so a build should decide.",
+   "source_file": "urllib3/connection.py",
+   "target": "urllib3.connection:HTTPSConnection.connect",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-8g5g-8vmr-9782|pillow==10.2.0": {
+  "advisory": "GHSA-8g5g-8vmr-9782",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in C, but it only occurs when JpegImageFile.draft() picks a scale of 2 or more for a lossless SOF3 JPEG. A guard in draft() can refuse that combination and let everything else through. It is uncertain whether Pillow 10.2.0 records the SOF type, so the guard may have to re-read the file's markers from self.fp to detect 0xFFC3.",
+  "triage": {
+   "reason": "The overflow is in C, but it only occurs when JpegImageFile.draft() picks a scale of 2 or more for a lossless SOF3 JPEG. A guard in draft() can refuse that combination and let everything else through. It is uncertain whether Pillow 10.2.0 records the SOF type, so the guard may have to re-read the file's markers from self.fp to detect 0xFFC3.",
+   "source_file": "PIL/JpegImagePlugin.py",
+   "target": "PIL.JpegImagePlugin:JpegImageFile.draft",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-8v84-f9pq-wr9x|pillow==10.2.0": {
+  "advisory": "GHSA-8v84-f9pq-wr9x",
+  "case": null,
+  "fix_modules": [
+   "PIL.BdfFontFile",
+   "PIL.FontFile",
+   "PIL.PcfFontFile"
+  ],
+  "outcome": "target_not_loaded",
+  "package": "pillow",
+  "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+  "version": "10.2.0"
+ },
+ "GHSA-993g-76c3-p5m4|pyjwt==2.8.0": {
+  "advisory": "GHSA-993g-76c3-p5m4",
+  "case": null,
+  "fixed_version": "2.13.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "Every JWKS fetch in PyJWKClient goes through fetch_data, which passes self.uri to urllib.request.urlopen. A wrapper that checks the URI scheme and raises PyJWKClientError for anything other than http/https blocks file://, ftp:// and data: before any fetch happens.",
+  "triage": {
+   "reason": "Every JWKS fetch in PyJWKClient goes through fetch_data, which passes self.uri to urllib.request.urlopen. A wrapper that checks the URI scheme and raises PyJWKClientError for anything other than http/https blocks file://, ftp:// and data: before any fetch happens.",
+   "source_file": "jwt/jwks_client.py",
+   "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-9hjg-9r4m-mvj7|requests==2.31.0": {
+  "advisory": "GHSA-9hjg-9r4m-mvj7",
+  "case": null,
+  "fixed_version": "2.32.4",
+  "outcome": "to_build",
+  "package": "requests",
+  "reason": "The leak happens in requests.utils.get_netrc_auth, a pure-Python function. It takes the .netrc host by splitting netloc on ':', so a URL with userinfo or other tricks gets the wrong host. A wrapper can refuse any URL where netloc.split(':')[0] differs from urlparse(url).hostname, and that closes the leak.",
+  "triage": {
+   "reason": "The leak happens in requests.utils.get_netrc_auth, a pure-Python function. It takes the .netrc host by splitting netloc on ':', so a URL with userinfo or other tricks gets the wrong host. A wrapper can refuse any URL where netloc.split(':')[0] differs from urlparse(url).hostname, and that closes the leak.",
+   "source_file": "requests/utils.py",
+   "target": "requests.utils:get_netrc_auth",
+   "verdict": "guard"
+  },
+  "version": "2.31.0"
+ },
+ "GHSA-9hw9-ch79-4vh6|pillow==10.2.0": {
+  "advisory": "GHSA-9hw9-ch79-4vh6",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "Mode mismatches between the images and the transform's declared input_mode/output_mode can be checked in Python, and the overflow only happens on a mismatch. ImageCmsTransform.apply is the public entry point and the function the fix changes, so it can raise when imOut.mode != self.output_mode or im.mode != self.input_mode and call the original otherwise. In 10.2.0, apply_in_place bypasses apply but already checks output mode, which blocks the write; its missing input-mode check leaves a lesser out-of-bounds read.",
+  "triage": {
+   "reason": "Mode mismatches between the images and the transform's declared input_mode/output_mode can be checked in Python, and the overflow only happens on a mismatch. ImageCmsTransform.apply is the public entry point and the function the fix changes, so it can raise when imOut.mode != self.output_mode or im.mode != self.input_mode and call the original otherwise. In 10.2.0, apply_in_place bypasses apply but already checks output mode, which blocks the write; its missing input-mode check leaves a lesser out-of-bounds read.",
+   "source_file": "PIL/ImageCms.py",
+   "target": "PIL.ImageCms:ImageCmsTransform.apply",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-9v7f-9g4p-ffgj|pyjwt==2.8.0": {
+  "advisory": "GHSA-9v7f-9g4p-ffgj",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The redirect happens inside urllib's urlopen, called by PyJWKClient.fetch_data, and the fix changes how the request is made rather than validating input, so it is unclear a guard on fetch_data can refuse the redirect before headers leak. fetch_data is the single choke point for all JWKS fetches, so a build may still find a way to refuse there.",
+  "triage": {
+   "reason": "The redirect happens inside urllib's urlopen, called by PyJWKClient.fetch_data, and the fix changes how the request is made rather than validating input, so it is unclear a guard on fetch_data can refuse the redirect before headers leak. fetch_data is the single choke point for all JWKS fetches, so a build may still find a way to refuse there.",
+   "source_file": "jwt/jwks_client.py",
+   "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+   "verdict": "unsure"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-9v9v-9qvf-h2hj|pillow==10.2.0": {
+  "advisory": "GHSA-9v9v-9qvf-h2hj",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "Every WMF/EMF load goes through WmfStubImageFile.load before the native drawwmf handler is reached, and the size is final at that point (including any dpi change). Refusing any width or height that is zero or less, or over 65535, blocks the 16-bit truncation over-read without affecting legitimate metafiles. The upstream fix changes this same method, though with different checks.",
+  "triage": {
+   "reason": "Every WMF/EMF load goes through WmfStubImageFile.load before the native drawwmf handler is reached, and the size is final at that point (including any dpi change). Refusing any width or height that is zero or less, or over 65535, blocks the 16-bit truncation over-read without affecting legitimate metafiles. The upstream fix changes this same method, though with different checks.",
+   "source_file": "PIL/WmfImagePlugin.py",
+   "target": "PIL.WmfImagePlugin:WmfStubImageFile.load",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-9wx4-h78v-vm56|requests==2.31.0": {
+  "advisory": "GHSA-9wx4-h78v-vm56",
+  "case": null,
+  "fixed_version": "2.32.0",
+  "outcome": "to_build",
+  "package": "requests",
+  "reason": "The bug is state carried across calls: a connection pool created with verify=False gets reused for a later verify=True request, so no argument is malicious in itself. HTTPAdapter.send receives both the request and verify, and the fix changes its connection lookup. A guard there could refuse when verify is truthy but the pooled connection for that origin has cert_reqs CERT_NONE, but that depends on reading the pool's internal state, which only a build can confirm.",
+  "triage": {
+   "reason": "The bug is state carried across calls: a connection pool created with verify=False gets reused for a later verify=True request, so no argument is malicious in itself. HTTPAdapter.send receives both the request and verify, and the fix changes its connection lookup. A guard there could refuse when verify is truthy but the pooled connection for that origin has cert_reqs CERT_NONE, but that depends on reading the pool's internal state, which only a build can confirm.",
+   "source_file": "requests/adapters.py",
+   "target": "requests.adapters:HTTPAdapter.send",
+   "verdict": "unsure"
+  },
+  "version": "2.31.0"
+ },
+ "GHSA-c6hw-5grf-ff96|pillow==10.2.0": {
+  "advisory": "GHSA-c6hw-5grf-ff96",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The over-read is in C code (TiffDecode.c), but on released versions it is triggered by duplicated or wrong-count PhotometricInterpretation/BitsPerSample/SamplesPerPixel tags. Pillow's Python tag parser sees all of these and could refuse them. It is unclear whether that blocks every way to make Pillow and libtiff disagree.",
+  "triage": {
+   "reason": "The over-read is in C code (TiffDecode.c), but on released versions it is triggered by duplicated or wrong-count PhotometricInterpretation/BitsPerSample/SamplesPerPixel tags. Pillow's Python tag parser sees all of these and could refuse them. It is unclear whether that blocks every way to make Pillow and libtiff disagree.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:ImageFileDirectory_v2.load",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-cpwx-vrp4-4pq7|jinja2==3.1.2": {
+  "advisory": "GHSA-cpwx-vrp4-4pq7",
+  "case": null,
+  "fixed_version": "3.1.6",
+  "outcome": "to_build",
+  "package": "jinja2",
+  "reason": "The bypass is entirely in do_attr, which uses getattr directly instead of the sandbox's own attribute lookup, and it is the only function the fix changes. A wrapper can refuse when the environment is sandboxed, the object is a string, and the name is format or format_map, and pass every other call to the original.",
+  "triage": {
+   "reason": "The bypass is entirely in do_attr, which uses getattr directly instead of the sandbox's own attribute lookup, and it is the only function the fix changes. A wrapper can refuse when the environment is sandboxed, the object is a string, and the name is format or format_map, and pass every other call to the original.",
+   "source_file": "jinja2/filters.py",
+   "target": "jinja2.filters:do_attr",
+   "verdict": "guard"
+  },
+  "version": "3.1.2"
+ },
+ "GHSA-f2g6-542v-9j58|pillow==10.2.0": {
+  "advisory": "GHSA-f2g6-542v-9j58",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The infinite loop is in pure-Python PdfParser.rewrite_pages, the function the upstream fix changes and the one every vulnerable append path goes through. Before calling the original, a wrapper can walk each page's /Parent chain in self.orig_pages and self.cached_objects with a visited set and raise when a node repeats. Well-formed files then pass through unchanged.",
+  "triage": {
+   "reason": "The infinite loop is in pure-Python PdfParser.rewrite_pages, the function the upstream fix changes and the one every vulnerable append path goes through. Before calling the original, a wrapper can walk each page's /Parent chain in self.orig_pages and self.cached_objects with a visited set and raise when a node repeats. Well-formed files then pass through unchanged.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfParser.rewrite_pages",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-fc9g-5qg7-mf45|pillow==10.2.0": {
+  "advisory": "GHSA-fc9g-5qg7-mf45",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The advisory names _get_global_header, a pure-Python function in GifImagePlugin.py, as the place where a long comment gets copied repeatedly during save. A wrapper can check the comment length in the image info or save options and refuse oversized comments before the copying starts. The upstream fix could not be fetched, so this target comes from the advisory alone.",
+  "triage": {
+   "reason": "The advisory names _get_global_header, a pure-Python function in GifImagePlugin.py, as the place where a long comment gets copied repeatedly during save. A wrapper can check the comment length in the image info or save options and refuse oversized comments before the copying starts. The upstream fix could not be fetched, so this target comes from the advisory alone.",
+   "source_file": "PIL/GifImagePlugin.py",
+   "target": "PIL.GifImagePlugin:_get_global_header",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-ffc3-869f-jxw9|pyjwt==2.8.0": {
+  "advisory": "GHSA-ffc3-869f-jxw9",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "Every vulnerable path ends in HMACAlgorithm.prepare_key, whose only asymmetric-key check misses PEM keys with odd whitespace or line endings. A wrapper that raises InvalidKeyError when the key has a BEGIN marker followed by a matching END marker, ignoring whitespace (the upstream fix's logic), closes the hole without affecting real HMAC secrets. It must wrap prepare_key, not jwt.utils.is_pem_format, because algorithms.py imports is_pem_format by name.",
+  "triage": {
+   "reason": "Every vulnerable path ends in HMACAlgorithm.prepare_key, whose only asymmetric-key check misses PEM keys with odd whitespace or line endings. A wrapper that raises InvalidKeyError when the key has a BEGIN marker followed by a matching END marker, ignoring whitespace (the upstream fix's logic), closes the hole without affecting real HMAC secrets. It must wrap prepare_key, not jwt.utils.is_pem_format, because algorithms.py imports is_pem_format by name.",
+   "source_file": "jwt/algorithms.py",
+   "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-fhv5-28vv-h8m8|pyjwt==2.8.0": {
+  "advisory": "GHSA-fhv5-28vv-h8m8",
+  "case": null,
+  "fixed_version": "2.13.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "Every outbound JWKS request goes through PyJWKClient.fetch_data, so a wrapper that refuses refreshes inside a cooldown window could stop the request flood. But it needs to remember the last fetch time, because the bad input looks the same as normal traffic. The cache-clearing in the finally block may also need fixing after the call, and it's unclear whether a wrapper can do that.",
+  "triage": {
+   "reason": "Every outbound JWKS request goes through PyJWKClient.fetch_data, so a wrapper that refuses refreshes inside a cooldown window could stop the request flood. But it needs to remember the last fetch time, because the bad input looks the same as normal traffic. The cache-clearing in the finally block may also need fixing after the call, and it's unclear whether a wrapper can do that.",
+   "source_file": "jwt/jwks_client.py",
+   "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+   "verdict": "unsure"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-fj7v-r99m-22gq|pillow==10.2.0": {
+  "advisory": "GHSA-fj7v-r99m-22gq",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The upstream fix only adds a Python check in TgaImagePlugin._save that refuses mode \"1\" images when RLE is requested. The guard can check the same thing (mode \"1\" plus rle=True or compression=\"tga_rle\", from encoderinfo or info) before the native encoder runs, and no legitimate use is blocked. The patch must also update the copy of _save held in Image.SAVE[\"TGA\"], or the original will still be called.",
+  "triage": {
+   "reason": "The upstream fix only adds a Python check in TgaImagePlugin._save that refuses mode \"1\" images when RLE is requested. The guard can check the same thing (mode \"1\" plus rle=True or compression=\"tga_rle\", from encoderinfo or info) before the native encoder runs, and no legitimate use is blocked. The patch must also update the copy of _save held in Image.SAVE[\"TGA\"], or the original will still be called.",
+   "source_file": "PIL/TgaImagePlugin.py",
+   "target": "PIL.TgaImagePlugin:_save",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-fr3h-cpq2-9496|mail-parser==4.5.0": {
+  "advisory": "GHSA-fr3h-cpq2-9496",
+  "case": null,
+  "fixed_version": "4.6.0",
+  "outcome": "to_build",
+  "package": "mail-parser",
+  "reason": "write_attachments() calls write_sample() for each attachment, so every file write goes through write_sample(). A guard there can refuse filenames with path separators, null bytes, '', '.', '..' or absolute paths, and resolved paths that are symlinks or land outside the output directory. Those are the checks the upstream fix adds.",
+  "triage": {
+   "reason": "write_attachments() calls write_sample() for each attachment, so every file write goes through write_sample(). A guard there can refuse filenames with path separators, null bytes, '', '.', '..' or absolute paths, and resolved paths that are symlinks or land outside the output directory. Those are the checks the upstream fix adds.",
+   "source_file": "mailparser/utils.py",
+   "target": "mailparser.utils:write_sample",
+   "verdict": "guard"
+  },
+  "version": "4.5.0"
+ },
+ "GHSA-g7cr-3p24-7wf7|pillow==10.2.0": {
+  "advisory": "GHSA-g7cr-3p24-7wf7",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The upstream fix only changes Python code in JpegImagePlugin._save(): it rejects comments longer than 65533 bytes and makes the buffer big enough for the comment, so the C encoder never writes the comment into a full buffer. A wrapper around _save can read the comment and the ICC/XMP/EXIF sizes from im.encoderinfo and im.info. It refuses comments that are too long, or a comment combined with metadata large enough to reach the buffer limit, and otherwise calls the original.",
+  "triage": {
+   "reason": "The upstream fix only changes Python code in JpegImagePlugin._save(): it rejects comments longer than 65533 bytes and makes the buffer big enough for the comment, so the C encoder never writes the comment into a full buffer. A wrapper around _save can read the comment and the ICC/XMP/EXIF sizes from im.encoderinfo and im.info. It refuses comments that are too long, or a comment combined with metadata large enough to reach the buffer limit, and otherwise calls the original.",
+   "source_file": "PIL/JpegImagePlugin.py",
+   "target": "PIL.JpegImagePlugin:_save",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-g842-9rc4-69pw|pillow==10.2.0": {
+  "advisory": "GHSA-g842-9rc4-69pw",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The upstream fix only adds Image._decompression_bomb_check(self.size) after self._open() in SpiderImageFile.seek. A wrapper can call the original seek and then run the same bomb check on self.size, raising before load() makes the large allocation.",
+  "triage": {
+   "reason": "The upstream fix only adds Image._decompression_bomb_check(self.size) after self._open() in SpiderImageFile.seek. A wrapper can call the original seek and then run the same bomb check on self.size, raising before load() makes the large allocation.",
+   "source_file": "PIL/SpiderImagePlugin.py",
+   "target": "PIL.SpiderImagePlugin:SpiderImageFile.seek",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-gc5v-m9x4-r6x2|requests==2.31.0": {
+  "advisory": "GHSA-gc5v-m9x4-r6x2",
+  "case": null,
+  "fixed_version": "2.33.0",
+  "outcome": "to_build",
+  "package": "requests",
+  "reason": "The flaw is entirely in extract_zipped_paths, which reuses a pre-existing file at a predictable temp path. A wrapper can compute the same path from the argument and raise if a file already exists there whose content differs from the zip member, then call the original. Only a small check-then-use race remains.",
+  "triage": {
+   "reason": "The flaw is entirely in extract_zipped_paths, which reuses a pre-existing file at a predictable temp path. A wrapper can compute the same path from the argument and raise if a file already exists there whose content differs from the zip member, then call the original. Only a small check-then-use race remains.",
+   "source_file": "requests/utils.py",
+   "target": "requests.utils:extract_zipped_paths",
+   "verdict": "guard"
+  },
+  "version": "2.31.0"
+ },
+ "GHSA-gg2r-wvfm-q9rx|pillow==10.2.0": {
+  "advisory": "GHSA-gg2r-wvfm-q9rx",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix is confined to MspDecoder.decode, which caps each row's RLE expansion at xsize. A wrapper can pre-scan the row data from self.fd (seeking back afterwards), compute each row's expanded length, and raise if any row exceeds state.xsize before calling the original.",
+  "triage": {
+   "reason": "The fix is confined to MspDecoder.decode, which caps each row's RLE expansion at xsize. A wrapper can pre-scan the row data from self.fd (seeking back afterwards), compute each row's expanded length, and raise if any row exceeds state.xsize before calling the original.",
+   "source_file": "PIL/MspImagePlugin.py",
+   "target": "PIL.MspImagePlugin:MspDecoder.decode",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-gm62-xv2j-4w53|urllib3==2.0.7": {
+  "advisory": "GHSA-gm62-xv2j-4w53",
+  "case": null,
+  "fixed_version": "2.6.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The fix only adds a length check in MultiDecoder.__init__, which every chained Content-Encoding passes through. A wrapper can split the modes string on commas, raise DecodeError when there are more than 5 encodings, and otherwise call the original.",
+  "triage": {
+   "reason": "The fix only adds a length check in MultiDecoder.__init__, which every chained Content-Encoding passes through. A wrapper can split the modes string on commas, raise DecodeError when there are more than 5 encodings, and otherwise call the original.",
+   "source_file": "urllib3/response.py",
+   "target": "urllib3.response:MultiDecoder.__init__",
+   "verdict": "guard"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-gmj6-6f8f-6699|jinja2==3.1.2": {
+  "advisory": "GHSA-gmj6-6f8f-6699",
+  "case": null,
+  "fixed_version": "3.1.5",
+  "outcome": "to_build",
+  "package": "jinja2",
+  "reason": "The fix changes only CodeGenerator.visit_FromImport, where the template name (through position) is put into source code that gets compiled as an f-string. A wrapper that refuses when self.name contains '{' or '}' blocks the injection, and every exploit path goes through this method.",
+  "triage": {
+   "reason": "The fix changes only CodeGenerator.visit_FromImport, where the template name (through position) is put into source code that gets compiled as an f-string. A wrapper that refuses when self.name contains '{' or '}' blocks the injection, and every exploit path goes through this method.",
+   "source_file": "jinja2/compiler.py",
+   "target": "jinja2.compiler:CodeGenerator.visit_FromImport",
+   "verdict": "guard"
+  },
+  "version": "3.1.2"
+ },
+ "GHSA-h5c8-rqwp-cp95|jinja2==3.1.2": {
+  "advisory": "GHSA-h5c8-rqwp-cp95",
+  "case": null,
+  "fixed_version": "3.1.3",
+  "outcome": "to_build",
+  "package": "jinja2",
+  "reason": "The flaw lives entirely inside the pure-Python xmlattr filter, which accepts dict keys that contain spaces. A wrapper on do_xmlattr can check the keys of the dict it is given and raise if any key contains whitespace (the 3.1.3 fix rejects spaces, and a later fix also rejects / > =). Otherwise it calls the original, so every use of the filter is covered.",
+  "triage": {
+   "reason": "The flaw lives entirely inside the pure-Python xmlattr filter, which accepts dict keys that contain spaces. A wrapper on do_xmlattr can check the keys of the dict it is given and raise if any key contains whitespace (the 3.1.3 fix rejects spaces, and a later fix also rejects / > =). Otherwise it calls the original, so every use of the filter is covered.",
+   "source_file": "jinja2/filters.py",
+   "target": "jinja2.filters:do_xmlattr",
+   "verdict": "guard"
+  },
+  "version": "3.1.2"
+ },
+ "GHSA-h75v-3vvj-5mfj|jinja2==3.1.2": {
+  "advisory": "GHSA-h75v-3vvj-5mfj",
+  "case": null,
+  "fixed_version": "3.1.4",
+  "outcome": "to_build",
+  "package": "jinja2",
+  "reason": "The xmlattr filter is implemented by the pure-Python function do_xmlattr, which writes dict keys out as attribute names. A wrapper that raises ValueError when a key contains whitespace, '/', '>', '=' or other invalid characters closes the injection. As far as I recall (the upstream fix could not be fetched), Jinja 3.1.4 adds the same check.",
+  "triage": {
+   "reason": "The xmlattr filter is implemented by the pure-Python function do_xmlattr, which writes dict keys out as attribute names. A wrapper that raises ValueError when a key contains whitespace, '/', '>', '=' or other invalid characters closes the injection. As far as I recall (the upstream fix could not be fetched), Jinja 3.1.4 adds the same check.",
+   "source_file": "jinja2/filters.py",
+   "target": "jinja2.filters:do_xmlattr",
+   "verdict": "guard"
+  },
+  "version": "3.1.2"
+ },
+ "GHSA-hxm8-2xgr-2p9m|pyjwt==2.8.0": {
+  "advisory": "GHSA-hxm8-2xgr-2p9m",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The fix is confined to PyJWS._load, which every compact-JWS decode path goes through. A wrapper can split the token and reject any segment with non-Base64URL characters, length%4==1, or non-canonical re-encoding before calling the original. Valid tokens and the b64=false empty payload segment are unaffected.",
+  "triage": {
+   "reason": "The fix is confined to PyJWS._load, which every compact-JWS decode path goes through. A wrapper can split the token and reject any segment with non-Base64URL characters, length%4==1, or non-canonical re-encoding before calling the original. Valid tokens and the b64=false empty payload segment are unaffected.",
+   "source_file": "jwt/api_jws.py",
+   "target": "jwt.api_jws:PyJWS._load",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-j4m9-6w36-pw47|pillow==10.2.0": {
+  "advisory": "GHSA-j4m9-6w36-pw47",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The invalid free is in native _imagingft.c, but stroked text rendering is reached through FreeTypeFont.getmask2, which passes stroke_width to font.render. A guard could pre-render the same text without a stroke when stroke_width is non-zero and refuse if any glyph fails to load, since only the stroker path reaches the bad free. It is unclear whether stroked measurement paths (getbbox/getsize) bypass this method, so a build should decide.",
+  "triage": {
+   "reason": "The invalid free is in native _imagingft.c, but stroked text rendering is reached through FreeTypeFont.getmask2, which passes stroke_width to font.render. A guard could pre-render the same text without a stroke when stroke_width is non-zero and refuse if any glyph fails to load, since only the stroker path reaches the bad free. It is unclear whether stroked measurement paths (getbbox/getsize) bypass this method, so a build should decide.",
+   "source_file": "PIL/ImageFont.py",
+   "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-jg86-v3jv-hrpm|pillow==10.2.0": {
+  "advisory": "GHSA-jg86-v3jv-hrpm",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix changes next_object_id, but that function only receives offset=0, so a guard there has nothing to check and the original would stay quadratic. All vulnerable paths go through PdfImagePlugin._save, which could refuse saves whose total n_frames (including frame counts APNG only declares) is above a cap. That would bound the cost, but frame count is the only thing separating attack files from legitimate ones, so whether the cap is acceptable needs a build to test.",
+  "triage": {
+   "reason": "The fix changes next_object_id, but that function only receives offset=0, so a guard there has nothing to check and the original would stay quadratic. All vulnerable paths go through PdfImagePlugin._save, which could refuse saves whose total n_frames (including frame counts APNG only declares) is above a cap. That would bound the cost, but frame count is the only thing separating attack files from legitimate ones, so whether the cap is acceptable needs a build to test.",
+   "source_file": "PIL/PdfImagePlugin.py",
+   "target": "PIL.PdfImagePlugin:_save",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-jjg7-2v4v-x38h|idna==3.6": {
+  "advisory": "GHSA-jjg7-2v4v-x38h",
+  "case": null,
+  "fixed_version": "3.7",
+  "outcome": "to_build",
+  "package": "idna",
+  "reason": "The advisory names idna.encode() as the vulnerable entry point, and its own workaround is to refuse inputs over 253 characters, which no valid domain name exceeds. A wrapper on idna.core.encode that raises on oversized str or bytes input, and otherwise calls the original, stops the resource consumption.",
+  "triage": {
+   "reason": "The advisory names idna.encode() as the vulnerable entry point, and its own workaround is to refuse inputs over 253 characters, which no valid domain name exceeds. A wrapper on idna.core.encode that raises on oversized str or bytes input, and otherwise calls the original, stops the resource consumption.",
+   "source_file": "idna/core.py",
+   "target": "idna.core:encode",
+   "verdict": "guard"
+  },
+  "version": "3.6"
+ },
+ "GHSA-jjj6-mw9f-p565|pillow==10.2.0": {
+  "advisory": "GHSA-jjj6-mw9f-p565",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The decompression bomb fires only in PdfStream.decode(), which is the one function the upstream fix changes. A wrapper can do a bounded trial decompression of self.buf with zlib.decompressobj and a max_length cap, raise if data is left in unconsumed_tail, and otherwise call the original.",
+  "triage": {
+   "reason": "The decompression bomb fires only in PdfStream.decode(), which is the one function the upstream fix changes. A wrapper can do a bounded trial decompression of self.buf with zlib.decompressobj and a max_length cap, raise if data is left in unconsumed_tail, and otherwise call the original.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfStream.decode",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-jwrc-g2q2-pq5p|pyjwt==2.8.0": {
+  "advisory": "GHSA-jwrc-g2q2-pq5p",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The ReDoS sits entirely in the regex search inside is_pem_format, and the fix rewrites only that function. A wrapper can run a fast marker scan first. It raises when BEGIN markers have no matching END marker or when there are too many of them, and otherwise calls the original. Normal HMAC secrets and well-formed PEM keys pass through unchanged.",
+  "triage": {
+   "reason": "The ReDoS sits entirely in the regex search inside is_pem_format, and the fix rewrites only that function. A wrapper can run a fast marker scan first. It raises when BEGIN markers have no matching END marker or when there are too many of them, and otherwise calls the original. Normal HMAC secrets and well-formed PEM keys pass through unchanged.",
+   "source_file": "jwt/utils.py",
+   "target": "jwt.utils:is_pem_format",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-mrfp-p49p-3hf2|pillow==10.2.0": {
+  "advisory": "GHSA-mrfp-p49p-3hf2",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The upstream fix only changes PdfParser.linearize_page_tree, and every path (parse, then append) goes through it. A replacement can walk /Kids from the root once with a set of seen object ids, raise PdfFormatError on any repeated or cyclic reference, and otherwise call the original.",
+  "triage": {
+   "reason": "The upstream fix only changes PdfParser.linearize_page_tree, and every path (parse, then append) goes through it. A replacement can walk /Kids from the root once with a set of seen object ids, raise PdfFormatError on any repeated or cyclic reference, and otherwise call the original.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-p4g4-x82p-q773|pyjwt==2.8.0": {
+  "advisory": "GHSA-p4g4-x82p-q773",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The fix only adds a check inside HMACAlgorithm.prepare_key. A wrapper can raise InvalidKeyError when force_bytes(key) parses as a DER public key or certificate, then call the original. Every HS* verify and sign path goes through this method.",
+  "triage": {
+   "reason": "The fix only adds a check inside HMACAlgorithm.prepare_key. A wrapper can raise InvalidKeyError when force_bytes(key) parses as a DER public key or certificate, then call the original. Every HS* verify and sign path goes through this method.",
+   "source_file": "jwt/algorithms.py",
+   "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-p4wg-p73j-c528|pillow==10.2.0": {
+  "advisory": "GHSA-p4wg-p73j-c528",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix changes only PdfParser.linearize_page_tree. A wrapper can walk the /Kids tree first in a loop, using a visited set and a depth limit, and raise on cycles, duplicates or excessive depth before calling the original. Every page-tree parse goes through this method, so that hole closes; the /Prev chain in read_prev_trailer is not changed by the upstream diff and is not covered by this guard.",
+  "triage": {
+   "reason": "The fix changes only PdfParser.linearize_page_tree. A wrapper can walk the /Kids tree first in a loop, using a visited set and a depth limit, and raise on cycles, duplicates or excessive depth before calling the original. Every page-tree parse goes through this method, so that hole closes; the /Prev chain in read_prev_trailer is not changed by the upstream diff and is not covered by this guard.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-p8hx-v2p6-rp84|pillow==10.2.0": {
+  "advisory": "GHSA-p8hx-v2p6-rp84",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix adds the same check to three different seek() methods (MPO, DCX, MIC), so no single changed function covers every path. Every exploit path then decodes the frame through ImageFile.load, so wrapping it to run Image._decompression_bomb_check(self.size) first would likely refuse oversized frames before memory is committed. A build should confirm that no plugin replaces load with its own version that skips it.",
+  "triage": {
+   "reason": "The fix adds the same check to three different seek() methods (MPO, DCX, MIC), so no single changed function covers every path. Every exploit path then decodes the frame through ImageFile.load, so wrapping it to run Image._decompression_bomb_check(self.size) first would likely refuse oversized frames before memory is committed. A build should confirm that no plugin replaces load with its own version that skips it.",
+   "source_file": "PIL/ImageFile.py",
+   "target": "PIL.ImageFile:ImageFile.load",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-pchr-8j38-3x4p|pillow==10.2.0": {
+  "advisory": "GHSA-pchr-8j38-3x4p",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The fix adds a ColorMap-length vs BitsPerSample check inside TiffImagePlugin._save, which every route to the native over-read passes through, and the bad input is easy to spot (ColorMap length must be 3 * 2^bits). But the final tag set is built inside _save from im.tag_v2, the caller's tiffinfo and the image mode, so a wrapper has to rebuild it. Pillow also registers _save via Image.register_save and keeps its own reference, so it's uncertain whether replacing the module attribute changes what Image.save calls.",
+  "triage": {
+   "reason": "The fix adds a ColorMap-length vs BitsPerSample check inside TiffImagePlugin._save, which every route to the native over-read passes through, and the bad input is easy to spot (ColorMap length must be 3 * 2^bits). But the final tag set is built inside _save from im.tag_v2, the caller's tiffinfo and the image mode, so a wrapper has to rebuild it. Pillow also registers _save via Image.register_save and keeps its own reference, so it's uncertain whether replacing the module attribute changes what Image.save calls.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:_save",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-phj9-mv4w-65pm|pillow==10.2.0": {
+  "advisory": "GHSA-phj9-mv4w-65pm",
+  "case": null,
+  "fix_modules": [
+   "PIL.GdImageFile"
+  ],
+  "outcome": "target_not_loaded",
+  "package": "pillow",
+  "reason": "the fix changes only PIL.GdImageFile, which no process imported",
+  "version": "10.2.0"
+ },
+ "GHSA-pq67-6m6q-mj2v|urllib3==2.0.7": {
+  "advisory": "GHSA-pq67-6m6q-mj2v",
+  "case": null,
+  "fixed_version": "2.5.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The redirect is followed in PoolManager.urlopen, and the fix changes it to fall back to the manager's retries setting. A wrapper can see self.connection_pool_kw['retries'] and could refuse when redirects are disabled and the request gives none of its own. But it can only refuse or call the original unchanged, and the redirect is only known after the response arrives, so it may be unable to refuse cleanly.",
+  "triage": {
+   "reason": "The redirect is followed in PoolManager.urlopen, and the fix changes it to fall back to the manager's retries setting. A wrapper can see self.connection_pool_kw['retries'] and could refuse when redirects are disabled and the request gives none of its own. But it can only refuse or call the original unchanged, and the redirect is only known after the response arrives, so it may be unable to refuse cleanly.",
+   "source_file": "urllib3/poolmanager.py",
+   "target": "urllib3.poolmanager:PoolManager.urlopen",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-pxh4-856f-4h89|pyjwt==2.8.0": {
+  "advisory": "GHSA-pxh4-856f-4h89",
+  "case": null,
+  "fixed_version": "2.14.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The upstream fix changes only HMACAlgorithm.from_jwk, adding a check that rejects an empty decoded k. Every JWK route (PyJWK, PyJWKSet, PyJWKClient) builds its key through this function, so raising when the decoded key is empty blocks the forgery without affecting legitimate keys.",
+  "triage": {
+   "reason": "The upstream fix changes only HMACAlgorithm.from_jwk, adding a check that rejects an empty decoded k. Every JWK route (PyJWK, PyJWKSet, PyJWKClient) builds its key through this function, so raising when the decoded key is empty blocks the forgery without affecting legitimate keys.",
+   "source_file": "jwt/algorithms.py",
+   "target": "jwt.algorithms:HMACAlgorithm.from_jwk",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-q2x7-8rv6-6q7h|jinja2==3.1.2": {
+  "advisory": "GHSA-q2x7-8rv6-6q7h",
+  "case": null,
+  "fixed_version": "3.1.5",
+  "outcome": "to_build",
+  "package": "jinja2",
+  "reason": "In the fix, both SandboxedEnvironment.getattr and getitem wrap bound str.format/format_map methods when they are looked up, so they can't be passed to custom filters unsandboxed. A guard on getattr could refuse to return such methods, but that also blocks legitimate direct format calls, and getitem (s['format']) is a second path. Whether one function is enough has to be tested.",
+  "triage": {
+   "reason": "In the fix, both SandboxedEnvironment.getattr and getitem wrap bound str.format/format_map methods when they are looked up, so they can't be passed to custom filters unsandboxed. A guard on getattr could refuse to return such methods, but that also blocks legitimate direct format calls, and getitem (s['format']) is a second path. Whether one function is enough has to be tested.",
+   "source_file": "jinja2/sandbox.py",
+   "target": "jinja2.sandbox:SandboxedEnvironment.getattr",
+   "verdict": "unsure"
+  },
+  "version": "3.1.2"
+ },
+ "GHSA-q45j-58j2-45rg|pillow==10.2.0": {
+  "advisory": "GHSA-q45j-58j2-45rg",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The flaw is in C: TiffDecode.c copies an uninitialised strip/tile buffer into the image when libtiff decodes too few rows. Every libtiff decode goes through TiffImageFile._load_libtiff, where a guard could refuse JPEG strips/tiles whose embedded height is smaller than RowsPerStrip/TileLength. The Group 4 variant is hard to detect that way, so it is unclear whether one guard can close the whole hole.",
+  "triage": {
+   "reason": "The flaw is in C: TiffDecode.c copies an uninitialised strip/tile buffer into the image when libtiff decodes too few rows. Every libtiff decode goes through TiffImageFile._load_libtiff, where a guard could refuse JPEG strips/tiles whose embedded height is smaller than RowsPerStrip/TileLength. The Group 4 variant is hard to detect that way, so it is unclear whether one guard can close the whole hole.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:TiffImageFile._load_libtiff",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-qccp-gfcp-xxvc|urllib3==2.0.7": {
+  "advisory": "GHSA-qccp-gfcp-xxvc",
+  "case": null,
+  "fixed_version": "2.7.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The leak happens where HTTPConnectionPool.urlopen calls itself to follow a redirect and passes the same headers, including Authorization, Cookie and Proxy-Authorization. A wrapper could refuse a call when the retries history shows a redirect to a different host and a sensitive header is present. The fix wasn't available, so it's unclear whether that check is reliable and acceptable, since it fails the request instead of removing the headers.",
+  "triage": {
+   "reason": "The leak happens where HTTPConnectionPool.urlopen calls itself to follow a redirect and passes the same headers, including Authorization, Cookie and Proxy-Authorization. A wrapper could refuse a call when the retries history shows a redirect to a different host and a sensitive header is present. The fix wasn't available, so it's unclear whether that check is reliable and acceptable, since it fails the request instead of removing the headers.",
+   "source_file": "urllib3/connectionpool.py",
+   "target": "urllib3.connectionpool:HTTPConnectionPool.urlopen",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-r73j-pqj5-w3x7|pillow==10.2.0": {
+  "advisory": "GHSA-r73j-pqj5-w3x7",
+  "case": null,
+  "fixed_version": "12.2.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The infinite loop is the self-recursion in PdfParser.read_prev_trailer following cyclic Prev offsets; each recursive call goes through self.read_prev_trailer, so a wrapper tracking seen offsets per parser instance can raise PdfFormatError on a repeat. This mirrors the upstream fix exactly.",
+  "triage": {
+   "reason": "The infinite loop is the self-recursion in PdfParser.read_prev_trailer following cyclic Prev offsets; each recursive call goes through self.read_prev_trailer, so a wrapper tracking seen offsets per parser instance can raise PdfFormatError on a repeat. This mirrors the upstream fix exactly.",
+   "source_file": "PIL/PdfParser.py",
+   "target": "PIL.PdfParser:PdfParser.read_prev_trailer",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-r7w7-vpq8-c5vv|mail-parser==4.5.0": {
+  "advisory": "GHSA-r7w7-vpq8-c5vv",
+  "case": null,
+  "fixed_version": "4.6.1",
+  "outcome": "to_build",
+  "package": "mail-parser",
+  "reason": "The ReDoS sits in two separate places (get_addresses address fallback and parse_received splitter), so no single function the fix changes covers both. Every public parse path builds a MailParser from an email.message, so a guard on MailParser.__init__ could refuse messages whose address or Received headers contain long whitespace runs or are oversized; whether that is a clean choke point needs a build to confirm.",
+  "triage": {
+   "reason": "The ReDoS sits in two separate places (get_addresses address fallback and parse_received splitter), so no single function the fix changes covers both. Every public parse path builds a MailParser from an email.message, so a guard on MailParser.__init__ could refuse messages whose address or Received headers contain long whitespace runs or are oversized; whether that is a clean choke point needs a build to confirm.",
+   "source_file": "mailparser/core.py",
+   "target": "mailparser.core:MailParser.__init__",
+   "verdict": "unsure"
+  },
+  "version": "4.5.0"
+ },
+ "GHSA-rfgq-q3w2-pmv2|pillow==10.2.0": {
+  "advisory": "GHSA-rfgq-q3w2-pmv2",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The leak needs a caller-supplied palette image with zero entries, and per the advisory Image.quantize(palette=...) is the only path that passes such a palette to topalette(). A wrapper can load the palette image and raise ValueError when pal.im.getpalette(\"RGB\") is empty, which matches the upstream C check that rejects empty palettes.",
+  "triage": {
+   "reason": "The leak needs a caller-supplied palette image with zero entries, and per the advisory Image.quantize(palette=...) is the only path that passes such a palette to topalette(). A wrapper can load the palette image and raise ValueError when pal.im.getpalette(\"RGB\") is empty, which matches the upstream C check that rejects empty palettes.",
+   "source_file": "PIL/Image.py",
+   "target": "PIL.Image:Image.quantize",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-vjc4-5qp5-m44j|pillow==10.2.0": {
+  "advisory": "GHSA-vjc4-5qp5-m44j",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The flaw is in native C code: total_component_width keeps growing across tiles in Jpeg2KDecode.c instead of being reset for each tile. Jpeg2KImageFile.load is the Python function every JPEG2000 decode goes through, and it might refuse images by tile count or by tile count times image size, read from the header. Whether that blocks attacks without rejecting ordinary tiled files can only be settled by a build.",
+  "triage": {
+   "reason": "The flaw is in native C code: total_component_width keeps growing across tiles in Jpeg2KDecode.c instead of being reset for each tile. Jpeg2KImageFile.load is the Python function every JPEG2000 decode goes through, and it might refuse images by tile count or by tile count times image size, read from the header. Whether that blocks attacks without rejecting ordinary tiled files can only be settled by a build.",
+   "source_file": "PIL/Jpeg2KImagePlugin.py",
+   "target": "PIL.Jpeg2KImagePlugin:Jpeg2KImageFile.load",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-vx6w-vv9f-6gvg|pillow==10.2.0": {
+  "advisory": "GHSA-vx6w-vv9f-6gvg",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "Every scaled EPS render goes through the pure-Python module-level Ghostscript(tile, size, fp, scale, transparency), and the arguments alone give the output geometry (size[0]*int(scale) \u00d7 size[1]*int(scale)). A wrapper can run Image._decompression_bomb_check on that scaled size and raise before the original starts gs, which is exactly what the upstream one-line fix does.",
+  "triage": {
+   "reason": "Every scaled EPS render goes through the pure-Python module-level Ghostscript(tile, size, fp, scale, transparency), and the arguments alone give the output geometry (size[0]*int(scale) \u00d7 size[1]*int(scale)). A wrapper can run Image._decompression_bomb_check on that scaled size and raise before the original starts gs, which is exactly what the upstream one-line fix does.",
+   "source_file": "PIL/EpsImagePlugin.py",
+   "target": "PIL.EpsImagePlugin:Ghostscript",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-vxq7-64xx-v4gw|urllib3==2.0.7": {
+  "advisory": "GHSA-vxq7-64xx-v4gw",
+  "case": null,
+  "fixed_version": "2.8.0",
+  "outcome": "to_build",
+  "package": "urllib3",
+  "reason": "The fix bounds the unlimited readline() in HTTPResponse._update_chunk_length, and every streamed chunk goes through that method. Its only argument is self, and the oversized line is already in memory before it returns, so a refusing wrapper would have to limit the underlying readline rather than just check input. The second unbounded readline, which drops the line ending after each chunk in read_chunked(), is not covered by this wrapper.",
+  "triage": {
+   "reason": "The fix bounds the unlimited readline() in HTTPResponse._update_chunk_length, and every streamed chunk goes through that method. Its only argument is self, and the oversized line is already in memory before it returns, so a refusing wrapper would have to limit the underlying readline rather than just check input. The second unbounded readline, which drops the line ending after each chunk in read_chunked(), is not covered by this wrapper.",
+   "source_file": "urllib3/response.py",
+   "target": "urllib3.response:HTTPResponse._update_chunk_length",
+   "verdict": "unsure"
+  },
+  "version": "2.0.7"
+ },
+ "GHSA-w7vc-732c-9m39|pyjwt==2.8.0": {
+  "advisory": "GHSA-w7vc-732c-9m39",
+  "case": null,
+  "fixed_version": "2.13.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "Every token goes through PyJWS._load, which base64-decodes the payload segment before the b64=false handling. A wrapper can decode only the small header first and raise DecodeError when b64 is false and the payload segment is non-empty. That segment is unused in detached mode, so legitimate detached tokens leave it empty.",
+  "triage": {
+   "reason": "Every token goes through PyJWS._load, which base64-decodes the payload segment before the b64=false handling. A wrapper can decode only the small header first and raise DecodeError when b64 is false and the payload segment is non-empty. That segment is unused in detached mode, so legitimate detached tokens leave it empty.",
+   "source_file": "jwt/api_jws.py",
+   "target": "jwt.api_jws:PyJWS._load",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-w889-685w-c8fh|pillow==10.2.0": {
+  "advisory": "GHSA-w889-685w-c8fh",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The injection happens only in EpsImagePlugin.Ghostscript, where fp.name goes unchanged into the gs argv after -f; the upstream fix changes just that line. A wrapper that raises when fp.name exists and starts with '-' or '@' (and otherwise calls the original) blocks both option injection and @-file injection.",
+  "triage": {
+   "reason": "The injection happens only in EpsImagePlugin.Ghostscript, where fp.name goes unchanged into the gs argv after -f; the upstream fix changes just that line. A wrapper that raises when fp.name exists and starts with '-' or '@' (and otherwise calls the original) blocks both option injection and @-file injection.",
+   "source_file": "PIL/EpsImagePlugin.py",
+   "target": "PIL.EpsImagePlugin:Ghostscript",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-wjx4-4jcj-g98j|pillow==10.2.0": {
+  "advisory": "GHSA-wjx4-4jcj-g98j",
+  "case": null,
+  "fixed_version": "12.2.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The overflow is in native FreeType layout code, and the huge advances come from the font file, so a Python argument check can't easily see them. FreeTypeFont.getmask2 is the Python entry point every rendering path uses and might refuse fonts or text whose advance is out of range, but measuring that may hit the same C code. No fix was available to confirm.",
+  "triage": {
+   "reason": "The overflow is in native FreeType layout code, and the huge advances come from the font file, so a Python argument check can't easily see them. FreeTypeFont.getmask2 is the Python entry point every rendering path uses and might refuse fonts or text whose advance is out of range, but measuring that may hit the same C code. No fix was available to confirm.",
+   "source_file": "PIL/ImageFont.py",
+   "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-wqgw-9xfh-qf2g|pillow==10.2.0": {
+  "advisory": "GHSA-wqgw-9xfh-qf2g",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "Every vulnerable path (TIFF Image.open, and EXIF in JPEG, PNG, WebP and MPO) goes through ImageFileDirectory_v2.load, and the upstream fix only changes that method. A wrapper can read the directory entries from the seekable stream, add up the sizes of values stored elsewhere in the file, seek back, and raise if the total is larger than the stream. Well-formed files never exceed that, so they are unaffected.",
+  "triage": {
+   "reason": "Every vulnerable path (TIFF Image.open, and EXIF in JPEG, PNG, WebP and MPO) goes through ImageFileDirectory_v2.load, and the upstream fix only changes that method. A wrapper can read the directory entries from the seekable stream, add up the sizes of values stored elsewhere in the file, seek back, and raise if the total is larger than the stream. Well-formed files never exceed that, so they are unaffected.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:ImageFileDirectory_v2.load",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-x33g-cr3x-6449|pyjwt==2.8.0": {
+  "advisory": "GHSA-x33g-cr3x-6449",
+  "case": null,
+  "fixed_version": "2.15.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "The flaw is entirely in OKPAlgorithm.from_jwk, a pure-Python staticmethod that every OKP JWK import (including PyJWK.from_dict) goes through. A wrapper can parse the jwk argument (dict or JSON string), and when 'd' is present, derive the public key from d, compare it with base64url-decoded x, and raise InvalidKeyError on mismatch. This mirrors the upstream fix exactly and doesn't affect legitimate keys.",
+  "triage": {
+   "reason": "The flaw is entirely in OKPAlgorithm.from_jwk, a pure-Python staticmethod that every OKP JWK import (including PyJWK.from_dict) goes through. A wrapper can parse the jwk argument (dict or JSON string), and when 'd' is present, derive the public key from d, compare it with base64url-decoded x, and raise InvalidKeyError on mismatch. This mirrors the upstream fix exactly and doesn't affect legitimate keys.",
+   "source_file": "jwt/algorithms.py",
+   "target": "jwt.algorithms:OKPAlgorithm.from_jwk",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-xcvg-w56q-r89m|pillow==10.2.0": {
+  "advisory": "GHSA-xcvg-w56q-r89m",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The advisory's Python-only patch closes every route in TiffImagePlugin._save by taking the scanline-size tags from the real image. A wrapper can see im.size, the band count, encoderinfo (exif, tiffinfo, compression) and im.tag_v2, so it can refuse libtiff saves whose width, length, samples per pixel or planar config disagree with the real image. The doubt is that Pillow keeps its own reference to _save in its save-handler table (Image.SAVE), so patching the module attribute alone may not take effect.",
+  "triage": {
+   "reason": "The advisory's Python-only patch closes every route in TiffImagePlugin._save by taking the scanline-size tags from the real image. A wrapper can see im.size, the band count, encoderinfo (exif, tiffinfo, compression) and im.tag_v2, so it can refuse libtiff saves whose width, length, samples per pixel or planar config disagree with the real image. The doubt is that Pillow keeps its own reference to _save in its save-handler table (Image.SAVE), so patching the module attribute alone may not take effect.",
+   "source_file": "PIL/TiffImagePlugin.py",
+   "target": "PIL.TiffImagePlugin:_save",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-xgh8-jp6q-p5x8|pillow==10.2.0": {
+  "advisory": "GHSA-xgh8-jp6q-p5x8",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The ReDoS sits entirely in the xbm_head regex, which only XbmImageFile._open runs, on the first 512 bytes, and the fix changes that method. A wrapper can read those 512 bytes, check them with the advisory's fixed regex (which cannot backtrack badly), raise SyntaxError if they don't match, and otherwise move back to the start and call the original. Any header the fixed regex accepts makes the original regex fast, so real XBM files still open.",
+  "triage": {
+   "reason": "The ReDoS sits entirely in the xbm_head regex, which only XbmImageFile._open runs, on the first 512 bytes, and the fix changes that method. A wrapper can read those 512 bytes, check them with the advisory's fixed regex (which cannot backtrack badly), raise SyntaxError if they don't match, and otherwise move back to the start and call the original. Any header the fixed regex accepts makes the original regex fast, so real XBM files still open.",
+   "source_file": "PIL/XbmImagePlugin.py",
+   "target": "PIL.XbmImagePlugin:XbmImageFile._open",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-xgmm-8j9v-c9wx|pyjwt==2.8.0": {
+  "advisory": "GHSA-xgmm-8j9v-c9wx",
+  "case": null,
+  "fixed_version": "2.13.0",
+  "outcome": "to_build",
+  "package": "pyjwt",
+  "reason": "Every HMAC verification turns the key into an HMAC secret through HMACAlgorithm.prepare_key. That function already refuses PEM and SSH keys. Adding a refusal for JWK JSON (a JSON object with a \"kty\" field) stops the public-key-as-secret confusion, and normal HMAC secrets don't look like that.",
+  "triage": {
+   "reason": "Every HMAC verification turns the key into an HMAC secret through HMACAlgorithm.prepare_key. That function already refuses PEM and SSH keys. Adding a refusal for JWK JSON (a JSON object with a \"kty\" field) stops the public-key-as-secret confusion, and normal HMAC secrets don't look like that.",
+   "source_file": "jwt/algorithms.py",
+   "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+   "verdict": "guard"
+  },
+  "version": "2.8.0"
+ },
+ "GHSA-xhrq-2mqv-q8wx|mail-parser==4.5.0": {
+  "advisory": "GHSA-xhrq-2mqv-q8wx",
+  "case": null,
+  "fixed_version": "4.6.3",
+  "outcome": "to_build",
+  "package": "mail-parser",
+  "reason": "The crash is OverflowError/OSError from convert_mail_date() escaping receiveds_format(), which only catches TypeError/ValueError. A guard on convert_mail_date that refuses out-of-range dates (or turns OverflowError/OSError into ValueError) lets receiveds_format set date_utc=None, matching the 4.6.3 fix. The only other callers, the date and timezone properties, already catch Exception.",
+  "triage": {
+   "reason": "The crash is OverflowError/OSError from convert_mail_date() escaping receiveds_format(), which only catches TypeError/ValueError. A guard on convert_mail_date that refuses out-of-range dates (or turns OverflowError/OSError into ValueError) lets receiveds_format set date_utc=None, matching the 4.6.3 fix. The only other callers, the date and timezone properties, already catch Exception.",
+   "source_file": "mailparser/utils.py",
+   "target": "mailparser.utils:convert_mail_date",
+   "verdict": "guard"
+  },
+  "version": "4.5.0"
+ },
+ "GHSA-xj96-63gp-2gmr|pillow==10.2.0": {
+  "advisory": "GHSA-xj96-63gp-2gmr",
+  "case": null,
+  "fixed_version": "12.3.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The native overflow in ImagingExpand is only reached because RankFilter.filter() calls image.expand(size//2, ...) before validating the size. Rank, Median, Min and Max filters all inherit filter(), so refusing an even size or size*size*4 > 2**31-1 there closes the hole, matching the upstream Python-side check. filter() is safer than __init__ because subclasses and later attribute changes can skip __init__.",
+  "triage": {
+   "reason": "The native overflow in ImagingExpand is only reached because RankFilter.filter() calls image.expand(size//2, ...) before validating the size. Rank, Median, Min and Max filters all inherit filter(), so refusing an even size or size*size*4 > 2**31-1 there closes the hole, matching the upstream Python-side check. filter() is safer than __init__ because subclasses and later attribute changes can skip __init__.",
+   "source_file": "PIL/ImageFilter.py",
+   "target": "PIL.ImageFilter:RankFilter.filter",
+   "verdict": "guard"
+  },
+  "version": "10.2.0"
+ },
+ "GHSA-xvh5-g6gv-559v|pillow==10.2.0": {
+  "advisory": "GHSA-xvh5-g6gv-559v",
+  "case": null,
+  "fixed_version": "13.0.0",
+  "outcome": "to_build",
+  "package": "pillow",
+  "reason": "The flaw is in C (PyImaging_LibTiffEncoderNew), but every libtiff save in Pillow 10.2.0 goes through PIL.Image._getencoder with encoder_name=\"libtiff\" and the final tag/type dictionary. A wrapper there could refuse values whose shape doesn't match libtiff's own field definition: scalars for array tags such as 50740/50829, wrong-length tuples, non-768-tuple ColorMap, short 318/319/529. Whether a copy of libtiff's tag table kept in Python covers enough of the cases has to be settled by a build.",
+  "triage": {
+   "reason": "The flaw is in C (PyImaging_LibTiffEncoderNew), but every libtiff save in Pillow 10.2.0 goes through PIL.Image._getencoder with encoder_name=\"libtiff\" and the final tag/type dictionary. A wrapper there could refuse values whose shape doesn't match libtiff's own field definition: scalars for array tags such as 50740/50829, wrong-length tuples, non-768-tuple ColorMap, short 318/319/529. Whether a copy of libtiff's tag table kept in Python covers enough of the cases has to be settled by a build.",
+   "source_file": "PIL/Image.py",
+   "target": "PIL.Image:_getencoder",
+   "verdict": "unsure"
+  },
+  "version": "10.2.0"
+ },
+ "PYSEC-2025-183|pyjwt==2.8.0": {
+  "advisory": "PYSEC-2025-183",
+  "case": null,
+  "outcome": "no_fix_released",
+  "package": "pyjwt",
+  "reason": "no fixed release to check an oracle against",
+  "version": "2.8.0"
+ }
+}

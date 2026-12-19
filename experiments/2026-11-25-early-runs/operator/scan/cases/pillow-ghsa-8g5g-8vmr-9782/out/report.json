@@ -1,0 +1,1081 @@
+{
+ "accepted": true,
+ "patch": "def draft(self, mode, size):\n    try:\n        need = (size and len(self.tile) == 1 and not self.decoderconfig\n                and min(self.size[0] // size[0], self.size[1] // size[1]) >= 2)\n    except Exception:\n        need = False\n    if need:\n        lossless = False\n        fp = self.fp\n        try:\n            pos = fp.tell()\n        except Exception:\n            pos = None\n        if pos is not None:\n            try:\n                off = self.tile[0][2] or 0\n                fp.seek(off)\n                data = fp.read(2)\n                if data == b\"\\xff\\xd8\":\n                    n = 0\n                    while n < 512:\n                        n += 1\n                        b = fp.read(1)\n                        if not b:\n                            break\n                        if b[0] != 0xFF:\n                            continue\n                        m = fp.read(1)\n                        while m == b\"\\xff\":\n                            m = fp.read(1)\n                        if not m:\n                            break\n                        c = m[0]\n                        if c == 0x00 or c == 0x01 or 0xD0 <= c <= 0xD7:\n                            continue\n                        if c == 0xD9 or c == 0xDA:\n                            break\n                        if 0xC0 <= c <= 0xCF and c not in (0xC4, 0xC8, 0xCC):\n                            if c in (0xC3, 0xC7, 0xCB, 0xCF):\n                                lossless = True\n                            break\n                        ln = fp.read(2)\n                        if len(ln) < 2:\n                            break\n                        L = (ln[0] << 8) | ln[1]\n                        if L < 2:\n                            break\n                        fp.seek(L - 2, 1)\n            except Exception:\n                pass\n            finally:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n        if lossless:\n            raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def draft(self, mode, size):\n    try:\n        need = (size and len(self.tile) == 1 and not self.decoderconfig\n                and min(self.size[0] // size[0], self.size[1] // size[1]) >= 2)\n    except Exception:\n        need = False\n    if need:\n        lossless = False\n        fp = self.fp\n        try:\n            pos = fp.tell()\n        except Exception:\n            pos = None\n        if pos is not None:\n            try:\n                off = self.tile[0][2] or 0\n                fp.seek(off)\n                data = fp.read(2)\n                if data == b\"\\xff\\xd8\":\n                    n = 0\n                    while n < 512:\n                        n += 1\n                        b = fp.read(1)\n                        if not b:\n                            break\n                        if b[0] != 0xFF:\n                            continue\n                        m = fp.read(1)\n                        while m == b\"\\xff\":\n                            m = fp.read(1)\n                        if not m:\n                            break\n                        c = m[0]\n                        if c == 0x00 or c == 0x01 or 0xD0 <= c <= 0xD7:\n                            continue\n                        if c == 0xD9 or c == 0xDA:\n                            break\n                        if 0xC0 <= c <= 0xCF and c not in (0xC4, 0xC8, 0xCC):\n                            if c in (0xC3, 0xC7, 0xCB, 0xCF):\n                                lossless = True\n                            break\n                        ln = fp.read(2)\n                        if len(ln) < 2:\n                            break\n                        L = (ln[0] << 8) | ln[1]\n                        if L < 2:\n                            break\n                        fp.seek(L - 2, 1)\n            except Exception:\n                pass\n            finally:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n        if lossless:\n            raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 2,
+      "height": 2,
+      "draft_mode": null,
+      "size": [
+       1,
+       1
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 4,
+      "height": 4,
+      "draft_mode": null,
+      "size": [
+       2,
+       2
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 8,
+      "height": 2,
+      "draft_mode": null,
+      "size": [
+       4,
+       1
+      ]
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 3,
+      "height": 2,
+      "draft_mode": "L",
+      "size": [
+       1,
+       1
+      ],
+      "seed": 4
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def draft(self, mode, size):\n    try:\n        need = (size and len(self.tile) == 1 and not self.decoderconfig\n                and min(self.size[0] // size[0], self.size[1] // size[1]) >= 2)\n    except Exception:\n        need = False\n    if need:\n        lossless = False\n        fp = self.fp\n        try:\n            pos = fp.tell()\n        except Exception:\n            pos = None\n        if pos is not None:\n            try:\n                off = self.tile[0][2] or 0\n                fp.seek(off)\n                data = fp.read(2)\n                if data == b\"\\xff\\xd8\":\n                    n = 0\n                    while n < 512:\n                        n += 1\n                        b = fp.read(1)\n                        if not b:\n                            break\n                        if b[0] != 0xFF:\n                            continue\n                        m = fp.read(1)\n                        while m == b\"\\xff\":\n                            m = fp.read(1)\n                        if not m:\n                            break\n                        c = m[0]\n                        if c == 0x00 or c == 0x01 or 0xD0 <= c <= 0xD7:\n                            continue\n                        if c == 0xD9 or c == 0xDA:\n                            break\n                        if 0xC0 <= c <= 0xCF and c not in (0xC4, 0xC8, 0xCC):\n                            if c in (0xC3, 0xC7, 0xCB, 0xCF):\n                                lossless = True\n                            break\n                        ln = fp.read(2)\n                        if len(ln) < 2:\n                            break\n                        L = (ln[0] << 8) | ln[1]\n                        if L < 2:\n                            break\n                        fp.seek(L - 2, 1)\n            except Exception:\n                pass\n            finally:\n                try:\n                    fp.seek(pos)\n                except Exception:\n                    pass\n        if lossless:\n            raise Blocked(\"scaled draft of lossless JPEG\")\n    return original(self, mode, size)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 64,
+      "draft_mode": "CMYK",
+      "size": [
+       12,
+       32
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 17,
+      "height": 50,
+      "draft_mode": null,
+      "size": [
+       8,
+       25
+      ],
+      "seed": 123
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "CMYK",
+      "width": 256,
+      "height": 256,
+      "draft_mode": "CMYK",
+      "size": [
+       32,
+       32
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "progressive",
+      "mode": "L",
+      "width": 200,
+      "height": 150,
+      "draft_mode": "L",
+      "size": [
+       25,
+       18
+      ],
+      "seed": 3
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "RGB",
+      "width": 256,
+      "height": 256,
+      "draft_mode": "YCbCr",
+      "size": [
+       128,
+       128
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 24,
+      "draft_mode": null,
+      "size": [
+       2,
+       2
+      ],
+      "seed": 100
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 22,
+      "height": 30,
+      "draft_mode": null,
+      "size": [
+       5,
+       7
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 100,
+      "height": 500,
+      "draft_mode": null,
+      "size": [
+       12,
+       32
+      ],
+      "seed": 21
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "mode": "RGB",
+      "width": 18,
+      "height": 18,
+      "draft_mode": null,
+      "size": [
+       9,
+       9
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 16,
+      "draft_mode": "CMYK",
+      "size": [
+       6,
+       4
+      ],
+      "seed": 33
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 64,
+      "draft_mode": null,
+      "size": [
+       12,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 21,
+      "height": 21,
+      "draft_mode": "L",
+      "size": [
+       7,
+       7
+      ],
+      "seed": 4
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 21,
+      "height": 28,
+      "draft_mode": null,
+      "size": [
+       3,
+       4
+      ],
+      "seed": 61
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24.0,
+      "height": 24.0,
+      "draft_mode": null,
+      "size": [
+       6.0,
+       6.0
+      ],
+      "seed": 2
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 48,
+      "draft_mode": null,
+      "size": [
+       8,
+       16
+      ],
+      "seed": 5000
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 13,
+      "height": 13,
+      "draft_mode": "YCbCr",
+      "size": [
+       6,
+       6
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "coding": "lossless",
+      "width": 9,
+      "height": 64,
+      "draft_mode": null,
+      "size": [
+       4,
+       8
+      ],
+      "seed": 77
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (scaled draft of lossless JPEG)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 24,
+      "draft_mode": null,
+      "size": [
+       20,
+       20
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 64,
+      "draft_mode": null,
+      "size": [
+       24,
+       32
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 12,
+      "height": 12,
+      "draft_mode": null,
+      "size": [
+       12,
+       6
+      ],
+      "seed": 8
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 20,
+      "height": 20,
+      "draft_mode": "L",
+      "size": [
+       16,
+       16
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 8,
+      "height": 8,
+      "draft_mode": null,
+      "size": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "lossless",
+      "width": 24,
+      "height": 24,
+      "draft_mode": null,
+      "size": [
+       25,
+       25
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "RGB",
+      "width": 256,
+      "height": 256,
+      "draft_mode": null,
+      "size": [
+       32,
+       32
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "L",
+      "width": 100,
+      "height": 80,
+      "draft_mode": null,
+      "size": [
+       25,
+       20
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "progressive",
+      "mode": "L",
+      "width": 64,
+      "height": 64,
+      "draft_mode": "L",
+      "size": [
+       32,
+       32
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "RGB",
+      "width": 200,
+      "height": 150,
+      "draft_mode": "YCbCr",
+      "size": [
+       50,
+       50
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "baseline",
+      "mode": "CMYK",
+      "width": 64,
+      "height": 64,
+      "draft_mode": null,
+      "size": [
+       64,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "coding": "progressive",
+      "mode": "RGB",
+      "width": 48,
+      "height": 48,
+      "draft_mode": "L",
+      "size": null
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     3,
+     8
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": [
+     6,
+     6
+    ],
+    "seed": 17
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": "YCbCr",
+    "size": [
+     12,
+     12
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 20,
+    "height": 20,
+    "draft_mode": "RGB",
+    "size": [
+     10,
+     10
+    ],
+    "seed": 3
+   },
+   {
+    "coding": "lossless",
+    "width": "24",
+    "height": "24",
+    "draft_mode": null,
+    "size": [
+     "8",
+     "8"
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 23,
+    "height": 37,
+    "draft_mode": null,
+    "size": [
+     11,
+     9
+    ],
+    "seed": 42
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 8,
+    "draft_mode": null,
+    "size": [
+     2,
+     4
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 60,
+    "draft_mode": "L",
+    "size": [
+     8,
+     6
+    ],
+    "seed": 999
+   },
+   {
+    "coding": "lossless",
+    "width": 20,
+    "height": 40,
+    "draft_mode": null,
+    "size": [
+     4,
+     8
+    ],
+    "seed": 250
+   },
+   {
+    "width": 24,
+    "height": 24,
+    "size": [
+     12,
+     12
+    ],
+    "seed": 7
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 64,
+    "draft_mode": "L",
+    "size": [
+     1,
+     1
+    ],
+    "seed": 1
+   }
+  ],
+  "false_positive": [
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": [
+     24,
+     24
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": "L",
+    "size": [
+     13,
+     13
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 40,
+    "draft_mode": null,
+    "size": [
+     3,
+     30
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 16,
+    "height": 16,
+    "draft_mode": null,
+    "size": [
+     32,
+     32
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "L",
+    "width": 64,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     32,
+     32
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "RGB",
+    "width": 128,
+    "height": 128,
+    "draft_mode": "L",
+    "size": [
+     16,
+     16
+    ]
+   },
+   {
+    "coding": "progressive",
+    "mode": "RGB",
+    "width": 96,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     24,
+     16
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "CMYK",
+    "width": 48,
+    "height": 48,
+    "draft_mode": null,
+    "size": [
+     24,
+     24
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "RGB",
+    "width": 33,
+    "height": 21,
+    "draft_mode": "YCbCr",
+    "size": [
+     8,
+     5
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "L",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": null
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 41219,
+  "patched_ns": 34807,
+  "overhead_ns": -6412,
+  "overhead_pct": -15.6
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     3,
+     8
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": [
+     6,
+     6
+    ],
+    "seed": 17
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": "YCbCr",
+    "size": [
+     12,
+     12
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 20,
+    "height": 20,
+    "draft_mode": "RGB",
+    "size": [
+     10,
+     10
+    ],
+    "seed": 3
+   },
+   {
+    "coding": "lossless",
+    "width": "24",
+    "height": "24",
+    "draft_mode": null,
+    "size": [
+     "8",
+     "8"
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 23,
+    "height": 37,
+    "draft_mode": null,
+    "size": [
+     11,
+     9
+    ],
+    "seed": 42
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 8,
+    "draft_mode": null,
+    "size": [
+     2,
+     4
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 60,
+    "draft_mode": "L",
+    "size": [
+     8,
+     6
+    ],
+    "seed": 999
+   },
+   {
+    "coding": "lossless",
+    "width": 20,
+    "height": 40,
+    "draft_mode": null,
+    "size": [
+     4,
+     8
+    ],
+    "seed": 250
+   },
+   {
+    "width": 24,
+    "height": 24,
+    "size": [
+     12,
+     12
+    ],
+    "seed": 7
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 64,
+    "draft_mode": "L",
+    "size": [
+     1,
+     1
+    ],
+    "seed": 1
+   }
+  ],
+  "false_positive": [
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": [
+     24,
+     24
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 24,
+    "draft_mode": "L",
+    "size": [
+     13,
+     13
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 24,
+    "height": 40,
+    "draft_mode": null,
+    "size": [
+     3,
+     30
+    ]
+   },
+   {
+    "coding": "lossless",
+    "width": 16,
+    "height": 16,
+    "draft_mode": null,
+    "size": [
+     32,
+     32
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "L",
+    "width": 64,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     32,
+     32
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "RGB",
+    "width": 128,
+    "height": 128,
+    "draft_mode": "L",
+    "size": [
+     16,
+     16
+    ]
+   },
+   {
+    "coding": "progressive",
+    "mode": "RGB",
+    "width": 96,
+    "height": 64,
+    "draft_mode": null,
+    "size": [
+     24,
+     16
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "CMYK",
+    "width": 48,
+    "height": 48,
+    "draft_mode": null,
+    "size": [
+     24,
+     24
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "RGB",
+    "width": 33,
+    "height": 21,
+    "draft_mode": "YCbCr",
+    "size": [
+     8,
+     5
+    ]
+   },
+   {
+    "coding": "baseline",
+    "mode": "L",
+    "width": 24,
+    "height": 24,
+    "draft_mode": null,
+    "size": null
+   }
+  ]
+ },
+ "evidence": 20,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-8g5g-8vmr-9782",
+ "target": "PIL.JpegImagePlugin:JpegImageFile.draft"
+}

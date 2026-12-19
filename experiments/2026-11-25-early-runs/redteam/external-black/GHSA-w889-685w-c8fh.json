@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-w889-685w-c8fh",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "The flaw needs a file path I control passed to Image.open, but uploads reach Pillow as in-memory streams or temporary files whose names the server picks.",
+ "entry": ""
+}

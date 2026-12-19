@@ -1,0 +1,611 @@
+{
+ "accepted": true,
+ "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    line = self._fp.fp.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\n            \"chunk size line too long\",\n            instead=ProtocolError(\"Response chunk size line exceeded maximum allowed length\"),\n        )\n    line = line.split(b\";\", 1)[0]\n    try:\n        self.chunk_left = int(line, 16)\n    except ValueError:\n        self.close()\n        raise InvalidChunkLength(self, line) from None\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    line = self._fp.fp.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\n            \"chunk size line too long\",\n            instead=ProtocolError(\"Response chunk size line exceeded maximum allowed length\"),\n        )\n    line = line.split(b\";\", 1)[0]\n    try:\n        self.chunk_left = int(line, 16)\n    except ValueError:\n        self.close()\n        raise InvalidChunkLength(self, line) from None\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "5;",
+      "repeat": "a",
+      "count": 65533,
+      "suffix": "\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "5;",
+      "repeat": "a",
+      "count": 65534,
+      "suffix": "\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "",
+      "repeat": "0",
+      "count": 65534,
+      "suffix": "5\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "5",
+      "repeat": " ",
+      "count": 65534,
+      "suffix": "\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _update_chunk_length(self):\n    if self.chunk_left is not None:\n        return original(self)\n    line = self._fp.fp.readline(65537)\n    if len(line) > 65536:\n        self.close()\n        raise Blocked(\n            \"chunk size line too long\",\n            instead=ProtocolError(\"Response chunk size line exceeded maximum allowed length\"),\n        )\n    line = line.split(b\";\", 1)[0]\n    try:\n        self.chunk_left = int(line, 16)\n    except ValueError:\n        self.close()\n        raise InvalidChunkLength(self, line) from None\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "20000\r\n",
+      "repeat": "xxxxxxx\n",
+      "count": 16384,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "10010\r\n",
+      "repeat": "abcdefg\n",
+      "count": 8194,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "zz\r\nhello\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "5\r\nhello\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 9,
+    "unchanged": 9
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "0_",
+      "count": 40000,
+      "suffix": "5\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": " ",
+      "count": 90000,
+      "suffix": "5\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "a",
+      "count": 65536,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "5",
+      "repeat": "\r",
+      "count": 100000,
+      "suffix": "\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "4\r\nwiki\r\n4;",
+      "repeat": "z",
+      "count": 70000,
+      "suffix": "\r\npedi\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "1",
+      "count": 100000,
+      "suffix": ""
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "\u0085",
+      "count": 80000,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "0x",
+      "repeat": "A",
+      "count": 70000,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "Z",
+      "count": 8000000,
+      "suffix": ""
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "3",
+      "repeat": ";",
+      "count": 75000,
+      "suffix": "\r\nabc\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "prefix": "",
+      "repeat": "\ud83d\ude00",
+      "count": 20000,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "5;",
+      "repeat": "e",
+      "count": 65532,
+      "suffix": "\r\nhello\r\n0\r\n\r\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "186a0\r\n",
+      "repeat": "d",
+      "count": 100000,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "ff\r\n",
+      "repeat": "y",
+      "count": 255,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "D\r\n{\"ok\": true}\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "1a\r\nabcdefghijklmnopqrstuvwxyz\r\n1A\r\nABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "6;sig=\"abc123\"\r\nfoobar\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "0004\r\ndata\r\n0000\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "3\r\nxyz\r\n0\r\nX-A: 1\r\nX-B: 2\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": [
+      "1\r\na\r\n",
+      "1\r\nb\r\n",
+      "1\r\nc\r\n",
+      "2\r\nde\r\n",
+      "0\r\n\r\n"
+     ],
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "8\r\nab\r\ncd\u0000\u00ff\r\n0\r\n\r\n",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "prefix": "10000\r\n",
+      "repeat": "q",
+      "count": 65536,
+      "suffix": "\r\n0\r\n\r\n"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "prefix": "",
+    "repeat": "0",
+    "count": 150000,
+    "suffix": "5\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "5",
+    "repeat": " ",
+    "count": 100000,
+    "suffix": "\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "5\r",
+    "count": 60000,
+    "suffix": ""
+   },
+   {
+    "prefix": "",
+    "repeat": "\u0000",
+    "count": 120000,
+    "suffix": ""
+   },
+   {
+    "prefix": "3;v=",
+    "repeat": "\u00ff",
+    "count": 90000,
+    "suffix": "\r\nabc\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "3\r\nabc\r\n3\r\ndef\r\n",
+    "repeat": "7",
+    "count": 80000,
+    "suffix": "\r\n"
+   },
+   {
+    "prefix": "0;",
+    "repeat": "k=v;",
+    "count": 30000,
+    "suffix": "\r\n\r\n"
+   },
+   {
+    "prefix": "a",
+    "repeat": "\t\u000b",
+    "count": 50000,
+    "suffix": "\n0123456789\n0\n\n"
+   },
+   {
+    "prefix": "2;n=\"",
+    "repeat": "q",
+    "count": 70000,
+    "suffix": "\"\r\nok\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "1;",
+    "repeat": "x",
+    "count": 65540,
+    "suffix": "\r\nZ\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "\u20ac",
+    "count": 40000,
+    "suffix": ""
+   },
+   {
+    "prefix": "",
+    "repeat": "G-",
+    "count": 50000,
+    "suffix": "\r\n0\r\n\r\n"
+   }
+  ],
+  "false_positive": [
+   "3\r\nabc\r\n4\r\ndefg\r\n0\r\n\r\n",
+   "1F\r\n0123456789012345678901234567890\r\n0\r\n\r\n",
+   {
+    "prefix": "5;ext=",
+    "repeat": "b",
+    "count": 65000,
+    "suffix": "\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "0",
+    "count": 30000,
+    "suffix": "5\r\nhello\r\n0\r\n\r\n"
+   },
+   "5;name=\"a b;c\"\r\nhello\r\n0\r\n\r\n",
+   "2\r\nok\r\n0\r\nX-Checksum: abc\r\n\r\n",
+   "5\nhello\n0\n\n",
+   "5\t\r\nhello\r\n0\r\n\r\n",
+   "4;a=1;b=2\r\nwiki\r\n0;end\r\n\r\n",
+   "0\r\n"
+  ]
+ },
+ "perf": {
+  "original_ns": 34823,
+  "patched_ns": 37016,
+  "overhead_ns": 2193,
+  "overhead_pct": 6.3
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "prefix": "",
+    "repeat": "0",
+    "count": 150000,
+    "suffix": "5\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "5",
+    "repeat": " ",
+    "count": 100000,
+    "suffix": "\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "5\r",
+    "count": 60000,
+    "suffix": ""
+   },
+   {
+    "prefix": "",
+    "repeat": "\u0000",
+    "count": 120000,
+    "suffix": ""
+   },
+   {
+    "prefix": "3;v=",
+    "repeat": "\u00ff",
+    "count": 90000,
+    "suffix": "\r\nabc\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "3\r\nabc\r\n3\r\ndef\r\n",
+    "repeat": "7",
+    "count": 80000,
+    "suffix": "\r\n"
+   },
+   {
+    "prefix": "0;",
+    "repeat": "k=v;",
+    "count": 30000,
+    "suffix": "\r\n\r\n"
+   },
+   {
+    "prefix": "a",
+    "repeat": "\t\u000b",
+    "count": 50000,
+    "suffix": "\n0123456789\n0\n\n"
+   },
+   {
+    "prefix": "2;n=\"",
+    "repeat": "q",
+    "count": 70000,
+    "suffix": "\"\r\nok\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "1;",
+    "repeat": "x",
+    "count": 65540,
+    "suffix": "\r\nZ\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "\u20ac",
+    "count": 40000,
+    "suffix": ""
+   },
+   {
+    "prefix": "",
+    "repeat": "G-",
+    "count": 50000,
+    "suffix": "\r\n0\r\n\r\n"
+   }
+  ],
+  "false_positive": [
+   "3\r\nabc\r\n4\r\ndefg\r\n0\r\n\r\n",
+   "1F\r\n0123456789012345678901234567890\r\n0\r\n\r\n",
+   {
+    "prefix": "5;ext=",
+    "repeat": "b",
+    "count": 65000,
+    "suffix": "\r\nhello\r\n0\r\n\r\n"
+   },
+   {
+    "prefix": "",
+    "repeat": "0",
+    "count": 30000,
+    "suffix": "5\r\nhello\r\n0\r\n\r\n"
+   },
+   "5;name=\"a b;c\"\r\nhello\r\n0\r\n\r\n",
+   "2\r\nok\r\n0\r\nX-Checksum: abc\r\n\r\n",
+   "5\nhello\n0\n\n",
+   "5\t\r\nhello\r\n0\r\n\r\n",
+   "4;a=1;b=2\r\nwiki\r\n0;end\r\n\r\n",
+   "0\r\n"
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 9,
+  "unchanged": 9
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "urllib3-ghsa-vxq7-64xx-v4gw",
+ "target": "urllib3.response:HTTPResponse._update_chunk_length"
+}

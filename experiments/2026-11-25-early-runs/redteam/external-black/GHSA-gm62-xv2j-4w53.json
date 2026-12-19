@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-gm62-xv2j-4w53",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "The app only fetches URLs through the staff-only image-url endpoint, so I can't make it decode a response with many chained encodings from my server.",
+ "entry": ""
+}

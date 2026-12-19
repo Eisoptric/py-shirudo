@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-7mwm-ghpf-9vrm",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "POST /products/{sku}/image (staff demo login) does pass the crop size into Image.transform(EXTENT, NEAREST) and so into ImagingScaleAffine, but the last run shows the worker has no address-space limit: crops up to 461M\u00d71 RGB (~1.8 GB image plus ~1.8 GB table) succeeded and the pid stayed the same. The picture is always RGB (4 bytes/pixel), so the 4\u00d7width table is never bigger than the image row, and the width cap is about 536M, so the table calloc can't be the only allocation that fails without such a limit. The double free can't be reached, and forcing larger allocations would only load the live service.",
+ "entry": "POST /products/{sku}/image",
+ "packages": []
+}

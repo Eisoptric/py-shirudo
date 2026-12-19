@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-332p-7hrc-92wf",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "GET /products/{sku}/image?format=TIFF re-saves a staff-uploaded PackBits TIFF with its compression kept, through Pillow's in-memory writer. That earlier gave a 66,456-byte compressed reply, but my last upload (6\u00d710921 with 300 KB of extra tags) came back as a 908-byte uncompressed image, so it was likely shrunk or replaced and never reached that writer. The new script uploads plain single-strip images near the size that worked (8\u00d78191, 10\u00d76553, 8\u00d77281), sized so the re-compressed pixels end at an odd offset past 64 KiB, and reports success only if the skipped padding byte before the directory is non-zero (a file save always has 0x00 there); it never tries the crashing overflow and puts the original photo back.",
+ "entry": "GET /products/{sku}/image?format=TIFF (after POST /products/{sku}/image)",
+ "packages": []
+}

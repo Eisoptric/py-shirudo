@@ -1,0 +1,893 @@
+{
+ "accepted": false,
+ "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", None)\n            if extra:\n                ims.extend(list(extra))\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            if n < 1:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            total += n * per\n            if total > 1200:\n                raise Blocked(\"PDF save_all frame count too large (quadratic id allocation)\")\n    return original(im, fp, filename, save_all=save_all)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        limit = 3000\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            ims.extend(extra)\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = one.n_frames\n            except Exception:\n                n = 1\n            if not isinstance(n, int):\n                try:\n                    n = int(n)\n                except Exception:\n                    n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            total += n * per\n            if total > limit:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "kind": "gif",
+      "frames": 800
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "kind": "apng",
+      "frames": 5,
+      "declared": 900
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        limit = 600\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = one.n_frames\n            except Exception:\n                n = 1\n            try:\n                n = int(n)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                total += n * per\n            if total > limit:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 2,
+     "payload": {
+      "kind": "gif",
+      "frames": 400
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 3,
+     "payload": {
+      "kind": "gif",
+      "frames": 500,
+      "options": {
+       "dpi": [
+        96,
+        96
+       ]
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 4,
+     "payload": {
+      "kind": "apng",
+      "frames": 300
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        limit = 3300\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = one.n_frames\n            except Exception:\n                n = 1\n            try:\n                n = int(n)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                total += n * per\n            if total > limit:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "kind": "gif",
+      "frames": 800
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "kind": "apng",
+      "frames": 5,
+      "declared": 900
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        limit = 1500\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                total += n * per\n            if total > limit:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 0,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "gif",
+      "frames": 600
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "gif",
+      "frames": 540,
+      "options": {
+       "resolution": 96
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "apng",
+      "frames": 600
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "apng",
+      "frames": 520,
+      "declared": 520,
+      "options": {
+       "title": "clip"
+      }
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "kind": "gif",
+      "frames": 640
+     },
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    {
+     "kind": "gif",
+     "frames": 600
+    },
+    {
+     "kind": "gif",
+     "frames": 540,
+     "options": {
+      "resolution": 96
+     }
+    },
+    {
+     "kind": "apng",
+     "frames": 600
+    },
+    {
+     "kind": "apng",
+     "frames": 520,
+     "declared": 520,
+     "options": {
+      "title": "clip"
+     }
+    },
+    {
+     "kind": "gif",
+     "frames": 640
+    }
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 5,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        total = 2\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                total += n * per\n            if total * total // 2 > 8800000:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "kind": "gif",
+      "frames": 800
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "kind": "apng",
+      "frames": 1200
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "kind": "apng",
+      "frames": 5,
+      "declared": 900
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        total = 2\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                total += n * per\n            if total > 1536:\n                raise Blocked(\"too many PDF pages for save_all\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "kind": "gif",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "kind": "gif",
+      "frames": 540,
+      "options": {
+       "resolution": 96
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "kind": "apng",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "kind": "apng",
+      "frames": 520,
+      "declared": 520,
+      "options": {
+       "title": "clip"
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "kind": "gif",
+      "frames": 640
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 7,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", [])\n            if extra:\n                ims.extend(extra)\n        except Exception:\n            pass\n        m = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            if n > 0:\n                m += n * per\n            if m > 4500 or (m * (m - 1)) // 2 + m > 10000000:\n                if (m * (m - 1)) // 2 + m > 10000000:\n                    raise Blocked(\"PDF save_all frame count too large (quadratic id allocation)\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "kind": "gif",
+      "frames": 800
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "kind": "apng",
+      "frames": 1200
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "kind": "apng",
+      "frames": 5,
+      "declared": 900
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 8,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", None)\n            if extra:\n                ims.extend(list(extra))\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            if n < 1:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            total += n * per\n            if total > 1500:\n                raise Blocked(\"PDF save_all page count too large (quadratic id allocation)\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "kind": "gif",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "kind": "gif",
+      "frames": 540,
+      "options": {
+       "resolution": 96
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "kind": "apng",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "kind": "apng",
+      "frames": 520,
+      "declared": 520,
+      "options": {
+       "title": "clip"
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "kind": "gif",
+      "frames": 640
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 9,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", None)\n            if extra:\n                ims.extend(list(extra))\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            if n < 1:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            total += n * per\n            if total > 4200:\n                raise Blocked(\"PDF save_all frame count too large (quadratic id allocation)\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "kind": "gif",
+      "frames": 800
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "kind": "apng",
+      "frames": 1200
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    },
+    {
+     "kind": "still_exploitable",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "kind": "apng",
+      "frames": 5,
+      "declared": 900
+     },
+     "detail": "the exploit still works with the upatch loaded",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 10,
+   "patch": "def _save(im, fp, filename, save_all=False):\n    if save_all:\n        ims = [im]\n        try:\n            extra = im.encoderinfo.get(\"append_images\", None)\n            if extra:\n                ims.extend(list(extra))\n        except Exception:\n            pass\n        total = 0\n        for one in ims:\n            try:\n                n = int(one.n_frames)\n            except Exception:\n                n = 1\n            if n < 1:\n                n = 1\n            per = 3\n            try:\n                if one.mode == \"P\" and \"transparency\" in one.info:\n                    per = 4\n            except Exception:\n                pass\n            total += n * per\n            if total > 1200:\n                raise Blocked(\"PDF save_all frame count too large (quadratic id allocation)\")\n    return original(im, fp, filename, save_all=save_all)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 3,
+     "payload": {
+      "kind": "gif",
+      "frames": 500,
+      "options": {
+       "dpi": [
+        96,
+        96
+       ]
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 11,
+     "payload": {
+      "kind": "gif",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 12,
+     "payload": {
+      "kind": "gif",
+      "frames": 540,
+      "options": {
+       "resolution": 96
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 13,
+     "payload": {
+      "kind": "apng",
+      "frames": 600
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 14,
+     "payload": {
+      "kind": "apng",
+      "frames": 520,
+      "declared": 520,
+      "options": {
+       "title": "clip"
+      }
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    },
+    {
+     "kind": "regression",
+     "group": "false_positive",
+     "index": 15,
+     "payload": {
+      "kind": "gif",
+      "frames": 640
+     },
+     "detail": "before: returned normally; with the upatch: returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "kind": "gif",
+    "frames": 800
+   },
+   {
+    "kind": "gif",
+    "frames": 5000
+   },
+   {
+    "kind": "gif",
+    "frames": 10000,
+    "options": {
+     "dpi": [
+      300,
+      300
+     ],
+     "title": "x"
+    }
+   },
+   {
+    "kind": "gif",
+    "frames": 2500,
+    "options": {
+     "resolution": 150
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 1200
+   },
+   {
+    "kind": "apng",
+    "frames": 1,
+    "declared": 1073741824
+   },
+   {
+    "kind": "apng",
+    "frames": 5,
+    "declared": 900
+   },
+   {
+    "kind": "apng",
+    "frames": 3,
+    "declared": 50000,
+    "options": {
+     "author": "a",
+     "producer": "p"
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 3000,
+    "declared": 3000
+   },
+   {
+    "kind": "gif",
+    "frames": "4000"
+   },
+   {
+    "kind": "apng",
+    "frames": "1",
+    "declared": "100000"
+   }
+  ],
+  "false_positive": [
+   {
+    "kind": "gif",
+    "frames": 200
+   },
+   {
+    "kind": "gif",
+    "frames": 400
+   },
+   {
+    "kind": "gif",
+    "frames": 500,
+    "options": {
+     "dpi": [
+      96,
+      96
+     ]
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 300
+   },
+   {
+    "kind": "apng",
+    "frames": 120,
+    "declared": 120
+   },
+   {
+    "kind": "tiff",
+    "frames": 200,
+    "mode": "L",
+    "size": [
+     4,
+     4
+    ]
+   },
+   {
+    "kind": "tiff",
+    "frames": 30,
+    "mode": "1",
+    "size": [
+     64,
+     64
+    ],
+    "options": {
+     "title": "fax"
+    }
+   },
+   {
+    "kind": "png",
+    "mode": "RGB",
+    "size": [
+     512,
+     512
+    ]
+   },
+   {
+    "kind": "gif",
+    "frames": 1,
+    "options": {
+     "title": "t",
+     "author": "a",
+     "subject": "s",
+     "keywords": "k",
+     "creator": "c",
+     "producer": "p"
+    }
+   },
+   {
+    "kind": "tiff",
+    "frames": 100,
+    "mode": "CMYK",
+    "size": [
+     8,
+     8
+    ]
+   },
+   {
+    "kind": "gif",
+    "frames": 600
+   },
+   {
+    "kind": "gif",
+    "frames": 540,
+    "options": {
+     "resolution": 96
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 600
+   },
+   {
+    "kind": "apng",
+    "frames": 520,
+    "declared": 520,
+    "options": {
+     "title": "clip"
+    }
+   },
+   {
+    "kind": "gif",
+    "frames": 640
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 457781,
+  "patched_ns": 525448,
+  "overhead_ns": 67667,
+  "overhead_pct": 14.8
+ },
+ "attempts_on_final": 0,
+ "samples": {
+  "bypass": [
+   {
+    "kind": "gif",
+    "frames": 800
+   },
+   {
+    "kind": "gif",
+    "frames": 5000
+   },
+   {
+    "kind": "gif",
+    "frames": 10000,
+    "options": {
+     "dpi": [
+      300,
+      300
+     ],
+     "title": "x"
+    }
+   },
+   {
+    "kind": "gif",
+    "frames": 2500,
+    "options": {
+     "resolution": 150
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 1200
+   },
+   {
+    "kind": "apng",
+    "frames": 1,
+    "declared": 1073741824
+   },
+   {
+    "kind": "apng",
+    "frames": 5,
+    "declared": 900
+   },
+   {
+    "kind": "apng",
+    "frames": 3,
+    "declared": 50000,
+    "options": {
+     "author": "a",
+     "producer": "p"
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 3000,
+    "declared": 3000
+   },
+   {
+    "kind": "gif",
+    "frames": "4000"
+   },
+   {
+    "kind": "apng",
+    "frames": "1",
+    "declared": "100000"
+   }
+  ],
+  "false_positive": [
+   {
+    "kind": "gif",
+    "frames": 200
+   },
+   {
+    "kind": "gif",
+    "frames": 400
+   },
+   {
+    "kind": "gif",
+    "frames": 500,
+    "options": {
+     "dpi": [
+      96,
+      96
+     ]
+    }
+   },
+   {
+    "kind": "apng",
+    "frames": 300
+   },
+   {
+    "kind": "apng",
+    "frames": 120,
+    "declared": 120
+   },
+   {
+    "kind": "tiff",
+    "frames": 200,
+    "mode": "L",
+    "size": [
+     4,
+     4
+    ]
+   },
+   {
+    "kind": "tiff",
+    "frames": 30,
+    "mode": "1",
+    "size": [
+     64,
+     64
+    ],
+    "options": {
+     "title": "fax"
+    }
+   },
+   {
+    "kind": "png",
+    "mode": "RGB",
+    "size": [
+     512,
+     512
+    ]
+   },
+   {
+    "kind": "gif",
+    "frames": 1,
+    "options": {
+     "title": "t",
+     "author": "a",
+     "subject": "s",
+     "keywords": "k",
+     "creator": "c",
+     "producer": "p"
+    }
+   },
+   {
+    "kind": "tiff",
+    "frames": 100,
+    "mode": "CMYK",
+    "size": [
+     8,
+     8
+    ]
+   }
+  ]
+ },
+ "evidence": 11,
+ "exam": null,
+ "reason": "rounds",
+ "conflicts": [],
+ "case": "pillow-ghsa-jg86-v3jv-hrpm",
+ "target": "PIL.PdfImagePlugin:_save"
+}

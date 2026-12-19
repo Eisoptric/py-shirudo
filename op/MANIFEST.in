@@ -1,0 +1,1 @@
+recursive-include src/pyshirudo_op/interface/static *.html *.css *.js *.svg

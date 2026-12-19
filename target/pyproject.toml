@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyshirudo"
+version = "0.1.0"
+description = "Target side: loads signed upatches into running CPython processes (Research Preview)"
+requires-python = ">=3.10"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3 :: Only"]
+dependencies = ["pyshirudo-spec==0.1.0"]  # the shared formats; like this package, stdlib only
+
+[project.scripts]
+pyshirudo = "pyshirudo.interface.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

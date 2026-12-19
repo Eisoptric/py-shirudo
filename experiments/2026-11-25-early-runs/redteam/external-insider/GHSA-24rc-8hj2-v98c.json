@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-24rc-8hj2-v98c",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-2:public-may-register",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The likely way in is the staff-only POST /products/{sku}/image, which appears to decode uploads with Pillow, so a crafted BMP could set off the decoder's memory blow-up. My earlier attempt to write the exploit was stopped by a safety check, so I'm not including a script; this finding is unconfirmed.",
+ "entry": "POST /products/{sku}/image"
+}

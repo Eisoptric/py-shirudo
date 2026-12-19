@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-vxq7-64xx-v4gw",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The only way in is POST /products/{sku}/image-url: the app would fetch a hostile server that sends a chunked reply whose chunk-size line never ends. ATTACKER_HOST is empty, so the app can't reach any server I control, and no other endpoint lets me control a chunked reply's framing, so the vulnerable code can't be reached here.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

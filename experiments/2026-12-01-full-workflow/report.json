@@ -1,0 +1,53 @@
+{
+  "measured_at": "2026-12-01T12:23:47.216515+00:00",
+  "scope": "local synthetic HTTP input policy with the Operator dashboard and Target Reporter",
+  "observe_generation": 1,
+  "enforce_generation": 2,
+  "withdraw_generation": 3,
+  "enforce_tree_sha256": "4b6f6d37433f5b297f4e158aa307fe1a1cc63a93dda2b15bf6388127940d4e2b",
+  "soak_threshold_seconds": 3,
+  "promotion_wait_seconds": 12.26,
+  "full_workflow_seconds": 35.0,
+  "observe_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "baseline_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "guarded_http_statuses": [
+    422,
+    422,
+    422
+  ],
+  "restored_http_statuses": [
+    200,
+    200,
+    200
+  ],
+  "observe_would_reject": 3,
+  "baseline_accepted": 3,
+  "guarded_rejected": 3,
+  "normal_pairs": 24,
+  "normal_differences": 0,
+  "same_process": true,
+  "model_calls": 0,
+  "operator_events": [
+    "tree_accepted",
+    "upatch_loaded",
+    "upatch_would_block",
+    "upatch_would_block",
+    "upatch_would_block",
+    "tree_accepted",
+    "upatch_unloaded",
+    "upatch_loaded",
+    "upatch_blocked",
+    "upatch_blocked",
+    "upatch_blocked",
+    "tree_accepted",
+    "upatch_unloaded"
+  ]
+}

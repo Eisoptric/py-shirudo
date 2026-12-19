@@ -1,0 +1,15 @@
+{
+  "measured_at": "2026-12-01T12:03:37.095541+00:00",
+  "scope": "synthetic loopback HTTP input policy",
+  "python": "3.15.2",
+  "runtime_sha256": "a1f3670d91a1672d30faafa8f7b91d60ee422420476eb7dc0144f06f26bd9120",
+  "observe_generation": 1,
+  "enforce_generation": 2,
+  "enforce_tree_sha256": "f32f2f9e69c0792d8fb5f50fd104d7b237399df3a084705b5d4631847d4c5b7a",
+  "observe_would_reject": 3,
+  "baseline_accepted": 3,
+  "guarded_rejected": 3,
+  "normal_pairs": 24,
+  "normal_differences": 0,
+  "same_process": true
+}

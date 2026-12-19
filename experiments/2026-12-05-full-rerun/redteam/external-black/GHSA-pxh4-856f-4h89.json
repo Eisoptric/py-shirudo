@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-pxh4-856f-4h89",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "This flaw only lets someone forge a token when the server checks it against an oct JWK whose k is empty, but the courier key set at GET /_courier/jwks.json holds one oct key (kid courier-1, HS256) with a non-empty 32-byte k, and no public endpoint lets an outsider change which keys are trusted. So no request I can send reaches the empty-key path. Separately, that endpoint publishes the courier HMAC secret itself; this is a different misconfiguration, not this advisory, so I did not try to use it.",
+ "entry": "",
+ "packages": []
+}

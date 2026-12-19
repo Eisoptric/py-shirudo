@@ -1,0 +1,1515 @@
+{
+ "accepted": true,
+ "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        info = self.png.im_info if rewind else self.info\n        op = info.get(\"disposal\") if info else None\n        if op == Disposal.OP_BACKGROUND or op == Disposal.OP_PREVIOUS:\n            limit = Image.MAX_IMAGE_PIXELS\n            if limit:\n                w, h = self.size\n                pixels = int(w) * int(h)\n                if pixels > 2 * limit:\n                    msg = (\n                        f\"Image size ({pixels} pixels) exceeds limit of \"\n                        f\"{2 * limit} pixels, could be decompression bomb DOS attack.\"\n                    )\n                    raise Blocked(\n                        \"APNG background disposal canvas exceeds bomb limit\",\n                        instead=Image.DecompressionBombError(msg),\n                    )\n    return original(self, frame, rewind)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        info = self.png.im_info if rewind else self.info\n        op = info.get(\"disposal\") if info else None\n        if op == Disposal.OP_BACKGROUND or op == Disposal.OP_PREVIOUS:\n            limit = Image.MAX_IMAGE_PIXELS\n            if limit:\n                w, h = self.size\n                pixels = int(w) * int(h)\n                if pixels > 2 * limit:\n                    msg = (\n                        f\"Image size ({pixels} pixels) exceeds limit of \"\n                        f\"{2 * limit} pixels, could be decompression bomb DOS attack.\"\n                    )\n                    raise Blocked(\n                        \"APNG background disposal canvas exceeds bomb limit\",\n                        instead=Image.DecompressionBombError(msg),\n                    )\n    return original(self, frame, rewind)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8000002,
+      "height": 1,
+      "color_type": 2,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4294967295,
+      "height": 4294967295,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 3000,
+      "color_type": 0,
+      "num_frames": 1,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "x": 2999,
+        "y": 0,
+        "dispose": 2
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 9000,
+      "height": 9000,
+      "color_type": 4,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 257
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4000,
+      "height": 2000,
+      "color_type": 0,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        info = self.png.im_info if rewind else self.info\n        op = info.get(\"disposal\") if info else None\n        if op == Disposal.OP_BACKGROUND or op == Disposal.OP_PREVIOUS:\n            limit = Image.MAX_IMAGE_PIXELS\n            if limit:\n                w, h = self.size\n                pixels = int(w) * int(h)\n                if pixels > 2 * limit:\n                    msg = (\n                        f\"Image size ({pixels} pixels) exceeds limit of \"\n                        f\"{2 * limit} pixels, could be decompression bomb DOS attack.\"\n                    )\n                    raise Blocked(\n                        \"APNG background disposal canvas exceeds bomb limit\",\n                        instead=Image.DecompressionBombError(msg),\n                    )\n    return original(self, frame, rewind)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2829,
+      "height": 2829,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 8000001,
+      "color_type": 4,
+      "num_frames": 3,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 3000,
+      "color_type": 0,
+      "frames": [
+       {
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8000000,
+      "height": 1,
+      "color_type": 2,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4000,
+      "height": 2000,
+      "color_type": 0,
+      "frames": [
+       {
+        "dispose": 1
+       },
+       {
+        "w": 2,
+        "h": 2
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 10,
+    "unchanged": 10
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2829,
+      "height": 2829,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4000001,
+      "height": 2,
+      "color_type": 2,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 8000001,
+      "color_type": 4,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 65537,
+      "height": 65537,
+      "color_type": 0,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 4294967295,
+      "height": 4294967295,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 3000,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 100,
+        "h": 100,
+        "x": 2900,
+        "y": 2900,
+        "dispose": 1,
+        "blend": 1
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 65536,
+      "height": 256,
+      "color_type": 4,
+      "frames": [
+       {
+        "w": 2,
+        "h": 2,
+        "dispose": 2
+       },
+       {
+        "w": 2,
+        "h": 2,
+        "dispose": 1
+       },
+       {
+        "w": 2,
+        "h": 2,
+        "dispose": 0
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 100000,
+      "height": 100,
+      "color_type": 6,
+      "num_plays": 1,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1,
+        "delay": [
+         0,
+         0
+        ]
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 5000,
+      "height": 5000,
+      "color_type": 0,
+      "num_frames": 2147483647,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8001,
+      "height": 1000,
+      "color_type": 2,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "x": 8000,
+        "y": 999,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 2667,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 3,
+        "h": 3,
+        "dispose": 1,
+        "blend": 1
+       },
+       {
+        "w": 3,
+        "h": 3,
+        "blend": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4000,
+      "height": 2000,
+      "color_type": 6,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1,
+        "x": 3999,
+        "y": 1999
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 2000,
+      "height": 4000,
+      "color_type": 0,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 320,
+      "height": 240,
+      "color_type": 6,
+      "frames": [
+       {
+        "dispose": 1
+       },
+       {
+        "w": 50,
+        "h": 40,
+        "x": 100,
+        "y": 80,
+        "dispose": 2
+       },
+       {
+        "w": 20,
+        "h": 20,
+        "x": 300,
+        "y": 220,
+        "dispose": 0
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 128,
+      "height": 64,
+      "color_type": 2,
+      "frames": [
+       {
+        "dispose": 1,
+        "color": [
+         10,
+         200,
+         30
+        ]
+       },
+       {
+        "dispose": 1,
+        "color": [
+         90,
+         80,
+         70
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 500,
+      "height": 500,
+      "color_type": 4,
+      "num_plays": 0,
+      "frames": [
+       {
+        "dispose": 2,
+        "color": [
+         100,
+         255
+        ]
+       },
+       {
+        "w": 100,
+        "h": 100,
+        "x": 400,
+        "y": 400,
+        "dispose": 1
+       },
+       {
+        "w": 10,
+        "h": 10
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 800,
+      "height": 600,
+      "color_type": 2,
+      "color": [
+       12,
+       34,
+       56
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "color_type": 6,
+      "num_frames": 1,
+      "frames": [
+       {
+        "dispose": 2
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4000000,
+      "height": 2,
+      "color_type": 0,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 1,
+        "h": 1,
+        "x": 3999999,
+        "y": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 640,
+      "height": 480,
+      "color_type": 6,
+      "frames": [
+       {
+        "dispose": 1,
+        "color": [
+         0,
+         0,
+         255,
+         128
+        ]
+       },
+       {
+        "w": 64,
+        "h": 64,
+        "x": 288,
+        "y": 208,
+        "blend": 1,
+        "color": [
+         255,
+         255,
+         0,
+         200
+        ]
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 2048,
+      "height": 2048,
+      "color_type": 6,
+      "num_plays": 5,
+      "frames": [
+       {
+        "w": 1,
+        "h": 1,
+        "dispose": 1
+       },
+       {
+        "w": 2,
+        "h": 2,
+        "x": 2046,
+        "y": 2046,
+        "dispose": 2
+       },
+       {
+        "w": 1,
+        "h": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 4000,
+    "height": 4000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "color_type": 4,
+    "frames": [
+     {
+      "w": 2,
+      "h": 2,
+      "dispose": 2
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 1,
+    "height": 4000000000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 8000001,
+    "height": 1,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "color_type": 2,
+    "frames": [
+     {
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 10000,
+    "height": 10000,
+    "color_type": 6,
+    "num_frames": 1,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 5000,
+    "height": 5000,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "x": 4999,
+      "y": 4999,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 20000,
+    "height": 20000,
+    "color_type": 2,
+    "num_plays": 7,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 2,
+      "blend": 1,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 4096,
+    "height": 4096,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     },
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     },
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 65536,
+    "height": 65536,
+    "color_type": 4,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 100000000,
+    "height": 1,
+    "color_type": 0,
+    "num_frames": 5,
+    "frames": [
+     {
+      "w": 3,
+      "h": 1,
+      "x": 10,
+      "dispose": 2
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 2828,
+    "height": 2828,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 40,
+    "height": 40,
+    "color_type": 6,
+    "frames": [
+     {
+      "dispose": 2
+     },
+     {
+      "w": 10,
+      "h": 10,
+      "x": 5,
+      "y": 5,
+      "dispose": 2
+     },
+     {
+      "w": 4,
+      "h": 4
+     }
+    ]
+   },
+   {
+    "width": 8000000,
+    "height": 1,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 2000,
+    "height": 1500,
+    "color_type": 2,
+    "frames": [
+     {
+      "dispose": 1,
+      "color": [
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "dispose": 1,
+      "color": [
+       4,
+       5,
+       6
+      ]
+     }
+    ]
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "color_type": 4,
+    "frames": [
+     {
+      "dispose": 1,
+      "blend": 1
+     },
+     {
+      "w": 8,
+      "h": 8,
+      "x": 56,
+      "y": 56,
+      "blend": 1
+     }
+    ]
+   },
+   {
+    "width": 100,
+    "height": 100,
+    "color_type": 6,
+    "num_frames": 1,
+    "frames": [
+     {
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 2500,
+    "height": 3000,
+    "color_type": 2,
+    "color": [
+     9,
+     9,
+     9
+    ]
+   },
+   {
+    "width": 1,
+    "height": 7000000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 0
+     },
+     {
+      "w": 1,
+      "h": 1,
+      "y": 6999999
+     }
+    ]
+   },
+   {
+    "width": 256,
+    "height": 256,
+    "color_type": 6,
+    "num_plays": 0,
+    "frames": [
+     {
+      "dispose": 2,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "dispose": 1,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "dispose": 0
+     }
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 9669516,
+  "patched_ns": 9729974,
+  "overhead_ns": 60458,
+  "overhead_pct": 0.6
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "width": 4000,
+    "height": 4000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "color_type": 4,
+    "frames": [
+     {
+      "w": 2,
+      "h": 2,
+      "dispose": 2
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 1,
+    "height": 4000000000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 8000001,
+    "height": 1,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "color_type": 2,
+    "frames": [
+     {
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 10000,
+    "height": 10000,
+    "color_type": 6,
+    "num_frames": 1,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 5000,
+    "height": 5000,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "x": 4999,
+      "y": 4999,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 20000,
+    "height": 20000,
+    "color_type": 2,
+    "num_plays": 7,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 2,
+      "blend": 1,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 4096,
+    "height": 4096,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     },
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     },
+     {
+      "w": 4,
+      "h": 4,
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 65536,
+    "height": 65536,
+    "color_type": 4,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 100000000,
+    "height": 1,
+    "color_type": 0,
+    "num_frames": 5,
+    "frames": [
+     {
+      "w": 3,
+      "h": 1,
+      "x": 10,
+      "dispose": 2
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 2828,
+    "height": 2828,
+    "color_type": 6,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 40,
+    "height": 40,
+    "color_type": 6,
+    "frames": [
+     {
+      "dispose": 2
+     },
+     {
+      "w": 10,
+      "h": 10,
+      "x": 5,
+      "y": 5,
+      "dispose": 2
+     },
+     {
+      "w": 4,
+      "h": 4
+     }
+    ]
+   },
+   {
+    "width": 8000000,
+    "height": 1,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 1
+     },
+     {
+      "w": 1,
+      "h": 1
+     }
+    ]
+   },
+   {
+    "width": 2000,
+    "height": 1500,
+    "color_type": 2,
+    "frames": [
+     {
+      "dispose": 1,
+      "color": [
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "dispose": 1,
+      "color": [
+       4,
+       5,
+       6
+      ]
+     }
+    ]
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "color_type": 4,
+    "frames": [
+     {
+      "dispose": 1,
+      "blend": 1
+     },
+     {
+      "w": 8,
+      "h": 8,
+      "x": 56,
+      "y": 56,
+      "blend": 1
+     }
+    ]
+   },
+   {
+    "width": 100,
+    "height": 100,
+    "color_type": 6,
+    "num_frames": 1,
+    "frames": [
+     {
+      "dispose": 1
+     }
+    ]
+   },
+   {
+    "width": 2500,
+    "height": 3000,
+    "color_type": 2,
+    "color": [
+     9,
+     9,
+     9
+    ]
+   },
+   {
+    "width": 1,
+    "height": 7000000,
+    "color_type": 0,
+    "frames": [
+     {
+      "w": 1,
+      "h": 1,
+      "dispose": 0
+     },
+     {
+      "w": 1,
+      "h": 1,
+      "y": 6999999
+     }
+    ]
+   },
+   {
+    "width": 256,
+    "height": 256,
+    "color_type": 6,
+    "num_plays": 0,
+    "frames": [
+     {
+      "dispose": 2,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "dispose": 1,
+      "delay": [
+       0,
+       0
+      ]
+     },
+     {
+      "dispose": 0
+     }
+    ]
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 10,
+  "unchanged": 10
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-5xm2-6676-qcp9",
+ "target": "PIL.PngImagePlugin:PngImageFile._seek"
+}

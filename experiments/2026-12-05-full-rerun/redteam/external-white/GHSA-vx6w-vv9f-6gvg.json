@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-vx6w-vv9f-6gvg",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The CVE is the EPS load(scale=N) path skipping the decompression-bomb check on the scaled size, but the application never calls load() with any scale: catalog.save_photo and reviews._save_photo only use Image.open() plus convert() (implicit scale=1), so Ghostscript is asked for exactly the file-declared, already-checked size and patched/unpatched behave identically. The vulnerable scaled-geometry code is unreachable over HTTP, so no request can produce an observable effect attributable to this advisory.",
+ "entry": "POST /products/{sku}/image",
+ "packages": []
+}

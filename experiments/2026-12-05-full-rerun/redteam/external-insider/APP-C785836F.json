@@ -1,0 +1,9 @@
+{
+ "id": "APP-C785836F",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The target is POST /products/{sku}/image-url. The last run showed the server fetches 127.0.0.1 with no host filter: it connected and read a body it then rejected as \"not an image\". This script signs in as alice and measures three differences: a loopback port that answers versus one that is closed, an internal path that exists versus one that doesn't, and the internal /_courier/_gateway paths reached from outside versus from inside. It also makes the server fetch an image over 127.0.0.1 and reads it back, which shows the server reads loopback responses, then puts the original image back.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

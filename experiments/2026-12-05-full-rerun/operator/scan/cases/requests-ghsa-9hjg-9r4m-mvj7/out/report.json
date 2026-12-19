@@ -1,0 +1,493 @@
+{
+ "accepted": true,
+ "patch": "def get_netrc_auth(url, raise_errors=False):\n    if isinstance(url, str) and \"@\" in url:\n        try:\n            from urllib.parse import urlparse as _up\n            ri = _up(url)\n            netloc = ri.netloc\n            old = netloc.split(\":\")[0]\n            if \"@\" in netloc and \"@\" not in old:\n                old_n = old.lower()\n                real = ri.hostname or \"\"\n                if old_n and old_n != real.lower():\n                    raise Blocked(\"netrc host differs from request host\")\n        except Blocked:\n            raise\n        except Exception:\n            pass\n    return original(url, raise_errors)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def get_netrc_auth(url, raise_errors=False):\n    if isinstance(url, str):\n        try:\n            from urllib.parse import urlparse as _up\n            ri = _up(url)\n            netloc = ri.netloc\n            if \"@\" in netloc:\n                old = netloc.split(\":\")[0]\n                if \"@\" not in old:\n                    real = ri.hostname\n                    if real is None or old.lower() != real.lower():\n                        raise Blocked(\"netrc host differs from request host\")\n        except Blocked:\n            raise\n        except Exception:\n            pass\n    return original(url, raise_errors)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@[fe80::1%25EXAMPLE.COM]/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://user:pass@example.com/",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://alice:secret@localhost:5000/health",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://bob:pw@unknown.test/x",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def get_netrc_auth(url, raise_errors=False):\n    if isinstance(url, str):\n        try:\n            from urllib.parse import urlparse as _up\n            ri = _up(url)\n            netloc = ri.netloc\n            if \"@\" in netloc:\n                old = netloc.split(\":\")[0]\n                if \"@\" not in old:\n                    real = ri.hostname\n                    if real is None or old.lower() != real.lower():\n                        raise Blocked(\"netrc host differs from request host\")\n        except Blocked:\n            raise\n        except Exception:\n            pass\n    return original(url, raise_errors)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:[::1]/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "https://api.internal.test:[2001:db8::1]:443/x",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://localhost:[v1.evil]/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:[::ffff:10.0.0.1]:8080/path",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://:@/path",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://:x@:8080/",
+     "verdict": "confirmed",
+     "original": "returned normally",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [
+    "http://:@/path",
+    "http://:x@:8080/"
+   ],
+   "outcome": "broken_by_red"
+  },
+  {
+   "round": 3,
+   "patch": "def get_netrc_auth(url, raise_errors=False):\n    if isinstance(url, str) and \"@\" in url:\n        try:\n            from urllib.parse import urlparse as _up\n            ri = _up(url)\n            netloc = ri.netloc\n            old = netloc.split(\":\")[0]\n            if \"@\" in netloc and \"@\" not in old:\n                old_n = old.lower()\n                real = ri.hostname or \"\"\n                if old_n and old_n != real.lower():\n                    raise Blocked(\"netrc host differs from request host\")\n        except Blocked:\n            raise\n        except Exception:\n            pass\n    return original(url, raise_errors)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "http://localhost:x[::1]:80/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:x[v1.evil]/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://api.internal.test:]x[::1]/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:[::ffff:127.0.0.1]x/",
+     "verdict": "not an exploit even without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 4,
+   "patch": "def get_netrc_auth(url, raise_errors=False):\n    if isinstance(url, str) and \"@\" in url:\n        try:\n            from urllib.parse import urlparse as _up\n            ri = _up(url)\n            netloc = ri.netloc\n            old = netloc.split(\":\")[0]\n            if \"@\" in netloc and \"@\" not in old:\n                old_n = old.lower()\n                real = ri.hostname or \"\"\n                if old_n and old_n != real.lower():\n                    raise Blocked(\"netrc host differs from request host\")\n        except Blocked:\n            raise\n        except Exception:\n            pass\n    return original(url, raise_errors)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://localhost:@:5000/health",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:\t@evil.test/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@[::1]:8080/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://Example.com:@EXAMPLE.COM/",
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": "https://example.com:@evil.test:8443/path",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://localhost:secret@10.0.0.5/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://api.internal.test:p%20w@evil.test/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@evil.test",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "https://localhost:@evil.test:@x.attacker.test/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@[2001:db8::1]/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "sftp://api.internal.test:@evil.test/upload",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:\u043f\u0430\u0440\u043e\u043b\u044c@evil.test/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:@evil.test./",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "https://api.internal.test:@example.com/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://example.com:\t@evil.test/",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "http://localhost:@evil.test:80/a:b@c?d=e",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (netrc host differs from request host)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://example.com/api/v1/users?page=2",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://example.com:80/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://api.internal.test:8443/v1/items?filter=a:b",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://localhost/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://localhost:3000/callback?code=abc@def",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://other.test/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://127.0.0.1:8080/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://example.com/mail/to:bob@evil.test",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://[2001:db8::1]:8443/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "https://api.internal.test/search?q=x%40y%3Az",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "http://example.com/path#section:a@b",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "HTTPS://example.com/",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   "https://example.com:hunter2@evil.test/",
+   "http://localhost:@127.0.0.1/",
+   "http://api.internal.test:@[::1]:9000/",
+   "HTTP://example.com:@EVIL.TEST/",
+   "ws://example.com:@evil.test/socket",
+   "http://example.com:a:b@evil.test/",
+   "http://example.com:@x@evil.test/",
+   "//example.com:@evil.test/",
+   "http://example.com:%40%3A@evil.test/",
+   "http://example.com:@sub.example.com/",
+   "http://example.com:@localhost/",
+   "git+ssh://localhost:22@evil.test/repo",
+   "http://api.internal.test:@evil.test?next=/#x",
+   {
+    "url": "https://api.internal.test:8443@attacker.test:443/x"
+   }
+  ],
+  "false_positive": [
+   "http://example.com:8080/a@b",
+   "https://example.com/?redirect=http://evil.test:@x/",
+   "http://localhost:8000/",
+   "https://api.internal.test:443/v1",
+   "http://example.com/login?user=a@b:c",
+   "http://[::1]/",
+   "http://localhost/#me:x@evil.test",
+   {
+    "url": "https://api.internal.test/v2"
+   },
+   "http://:@/path",
+   "http://:x@:8080/"
+  ]
+ },
+ "perf": {
+  "original_ns": 45271,
+  "patched_ns": 40708,
+  "overhead_ns": -4563,
+  "overhead_pct": -10.1
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   "https://example.com:hunter2@evil.test/",
+   "http://localhost:@127.0.0.1/",
+   "http://api.internal.test:@[::1]:9000/",
+   "HTTP://example.com:@EVIL.TEST/",
+   "ws://example.com:@evil.test/socket",
+   "http://example.com:a:b@evil.test/",
+   "http://example.com:@x@evil.test/",
+   "//example.com:@evil.test/",
+   "http://example.com:%40%3A@evil.test/",
+   "http://example.com:@sub.example.com/",
+   "http://example.com:@localhost/",
+   "git+ssh://localhost:22@evil.test/repo",
+   "http://api.internal.test:@evil.test?next=/#x",
+   {
+    "url": "https://api.internal.test:8443@attacker.test:443/x"
+   }
+  ],
+  "false_positive": [
+   "http://example.com:8080/a@b",
+   "https://example.com/?redirect=http://evil.test:@x/",
+   "http://localhost:8000/",
+   "https://api.internal.test:443/v1",
+   "http://example.com/login?user=a@b:c",
+   "http://[::1]/",
+   "http://localhost/#me:x@evil.test",
+   {
+    "url": "https://api.internal.test/v2"
+   }
+  ]
+ },
+ "evidence": 23,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "requests-ghsa-9hjg-9r4m-mvj7",
+ "target": "requests.utils:get_netrc_auth"
+}

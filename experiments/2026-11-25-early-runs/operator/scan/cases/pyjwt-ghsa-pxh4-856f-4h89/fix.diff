@@ -1,0 +1,16 @@
+diff --git a/jwt/algorithms.py b/jwt/algorithms.py
+index 36845740..d1d6db32 100644
+--- a/jwt/algorithms.py
++++ b/jwt/algorithms.py
+@@ -428,7 +428,10 @@ def from_jwk(jwk: str | JWKDict) -> bytes:
+         if obj.get("kty") != "oct":
+             raise InvalidKeyError("Not an HMAC key")
+ 
+-        return base64url_decode(obj["k"])
++        key_bytes = base64url_decode(obj["k"])
++        if len(key_bytes) == 0:
++            raise InvalidKeyError("HMAC key must not be empty.")
++        return key_bytes
+ 
+     def check_key_length(self, key: bytes) -> str | None:
+         min_length = self.hash_alg().digest_size

@@ -1,0 +1,1347 @@
+{
+ "records": [
+  {
+   "advisory": "GHSA-3j72-p6qg-6xp7",
+   "case": null,
+   "fix_modules": [
+    "PIL.TarIO"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.TarIO, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-45hq-cxwh-f6vc",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-5x94-69rx-g8h2",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-8v84-f9pq-wr9x",
+   "case": null,
+   "fix_modules": [
+    "PIL.BdfFontFile",
+    "PIL.FontFile",
+    "PIL.PcfFontFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.BdfFontFile, PIL.FontFile, PIL.PcfFontFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-phj9-mv4w-65pm",
+   "case": null,
+   "fix_modules": [
+    "PIL.GdImageFile"
+   ],
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "the fix changes only PIL.GdImageFile, which no process imported",
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-4rm8-3hmm-39fg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process, and nothing that is loaded imports it",
+   "triage": {
+    "reason": "The overflow is in C (the width loop in _imaging.c), but every bitmap font's glyph advances are parsed by ImageFont._load_pilfont_data before they reach the C font object. A guard there could refuse fonts with negative advances, which legitimate fonts almost never have, and that rules out the underflow. No upstream fix was available, so a build must confirm the function and that it is the only path in 10.2.0.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:ImageFont._load_pilfont_data",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-58r4-6rv3-gfh8",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageMorph is not imported by any process, and nothing that is loaded imports it",
+   "triage": {
+    "reason": "The out-of-bounds write is in native _imagingmorph, but the Python MorphOp.apply sits in front of it and can refuse images with width <= 0 by checking their shape. The advisory says the C match() and get_on_pixels() have the same flaw, reached through other MorphOp methods, so one guard may not cover every path.",
+    "source_file": "PIL/ImageMorph.py",
+    "target": "PIL.ImageMorph:MorphOp.apply",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-j4m9-6w36-pw47",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process, and nothing that is loaded imports it",
+   "triage": {
+    "reason": "The invalid free is in native _imagingft.c, but stroked text rendering is reached through FreeTypeFont.getmask2, which passes stroke_width to font.render. A guard could pre-render the same text without a stroke when stroke_width is non-zero and refuse if any glyph fails to load, since only the stroker path reaches the bad free. It is unclear whether stroked measurement paths (getbbox/getsize) bypass this method, so a build should decide.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-wjx4-4jcj-g98j",
+   "case": null,
+   "fixed_version": "12.2.0",
+   "outcome": "target_not_loaded",
+   "package": "pillow",
+   "reason": "PIL.ImageFont is not imported by any process, and nothing that is loaded imports it",
+   "triage": {
+    "reason": "The overflow is in native FreeType layout code, and the huge advances come from the font file, so a Python argument check can't easily see them. FreeTypeFont.getmask2 is the Python entry point every rendering path uses and might refuse fonts or text whose advance is out of range, but measuring that may hit the same C code. No fix was available to confirm.",
+    "source_file": "PIL/ImageFont.py",
+    "target": "PIL.ImageFont:FreeTypeFont.getmask2",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0"
+  },
+  {
+   "advisory": "GHSA-gmj6-6f8f-6699",
+   "case": null,
+   "fixed_version": "3.1.5",
+   "outcome": "not_reachable",
+   "package": "jinja2",
+   "reason": "jinja2.compiler:CodeGenerator.visit_FromImport is not reached by shop: All templates are compiled with Environment.from_string, so none has an attacker-chosen name. There is no loader and nothing in the app sets a template filename, so the filename this exploit needs never comes from outside input.",
+   "triage": {
+    "reason": "The fix changes only CodeGenerator.visit_FromImport, where the template name (through position) is put into source code that gets compiled as an f-string. A wrapper that refuses when self.name contains '{' or '}' blocks the injection, and every exploit path goes through this method.",
+    "source_file": "jinja2/compiler.py",
+    "target": "jinja2.compiler:CodeGenerator.visit_FromImport",
+    "verdict": "guard"
+   },
+   "version": "3.1.2",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "All templates are compiled with Environment.from_string, so none has an attacker-chosen name. There is no loader and nothing in the app sets a template filename, so the filename this exploit needs never comes from outside input.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-q2x7-8rv6-6q7h",
+   "case": null,
+   "fixed_version": "3.1.5",
+   "outcome": "not_reachable",
+   "package": "jinja2",
+   "reason": "jinja2.sandbox:SandboxedEnvironment.getattr is not reached by shop: An attacker-written receipt template does reach SandboxedEnvironment.getattr. But the breakout needs a filter that calls a stored format method, and the app registers no custom filters; I know of no built-in filter that would do it. Direct calls are already checked by the sandbox. Least certain of the five: a built-in route I'm not aware of would make it reachable, so treat it as unsure if in doubt.",
+   "triage": {
+    "reason": "In the fix, both SandboxedEnvironment.getattr and getitem wrap bound str.format/format_map methods when they are looked up, so they can't be passed to custom filters unsandboxed. A guard on getattr could refuse to return such methods, but that also blocks legitimate direct format calls, and getitem (s['format']) is a second path. Whether one function is enough has to be tested.",
+    "source_file": "jinja2/sandbox.py",
+    "target": "jinja2.sandbox:SandboxedEnvironment.getattr",
+    "verdict": "unsure"
+   },
+   "version": "3.1.2",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "An attacker-written receipt template does reach SandboxedEnvironment.getattr. But the breakout needs a filter that calls a stored format method, and the app registers no custom filters; I know of no built-in filter that would do it. Direct calls are already checked by the sandbox. Least certain of the five: a built-in route I'm not aware of would make it reachable, so treat it as unsure if in doubt.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-72px-j8gh-p79x",
+   "case": null,
+   "fixed_version": "4.6.2",
+   "outcome": "not_reachable",
+   "package": "mail-parser",
+   "reason": "mailparser.core:MailParser.get_server_ipaddress is not reached by shop: The application never calls get_server_ipaddress. support.receive only reads from_, subject, body and attachments, and calls write_attachments. parse() does not call get_server_ipaddress by itself.",
+   "triage": {
+    "reason": "Every vulnerable path goes through MailParser.get_server_ipaddress. A wrapper could re-run the fixed position-based candidate selection on the trusted Received hop and raise when the original's result differs or the fixed logic finds no reliable address. The fix touches several helpers and the advisory says pattern matching can't tell spoofed addresses apart, so it is unclear whether a single guard is enough.",
+    "source_file": "mailparser/core.py",
+    "target": "mailparser.core:MailParser.get_server_ipaddress",
+    "verdict": "unsure"
+   },
+   "version": "4.5.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The application never calls get_server_ipaddress. support.receive only reads from_, subject, body and attachments, and calls write_attachments. parse() does not call get_server_ipaddress by itself.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-254f-3936-288h",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfParser.get_value is not reached by shop: The app only writes a PDF in catalog.photo, which saves its own stored JPEG into an empty BytesIO without append=True. No existing attacker PDF is ever parsed, so get_value never sees attacker data.",
+   "triage": {
+    "reason": "All nesting paths (arrays, dicts, indirect objects) recurse through PdfParser.get_value. Because the counter starts at -1 and only counts down, max_nesting shows how deep the parser is. A wrapper can raise PdfFormatError once max_nesting drops below about -900, which closes the unbounded recursion and matches the upstream fix's limit.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.get_value",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app only writes a PDF in catalog.photo, which saves its own stored JPEG into an empty BytesIO without append=True. No existing attacker PDF is ever parsed, so get_value never sees attacker data.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-27h8-gf7j-v5hc",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageFilter:RankFilter.filter is not reached by shop: The app never applies any ImageFilter, rank filter or otherwise. It uses only convert, transform, thumbnail, quantize, paste and save.",
+   "triage": {
+    "reason": "The crash is in C (ImagingExpand), but every public path to it goes through RankFilter.filter, which calls image.expand() for Median/Min/Max/RankFilter. If the image has width or height 0, that function can return an empty copy (which unpatched Pillow already does for every other filter) or raise, and otherwise call the original. The advisory itself suggests this Python check.",
+    "source_file": "PIL/ImageFilter.py",
+    "target": "PIL.ImageFilter:RankFilter.filter",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.ImageFilter"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never applies any ImageFilter, rank filter or otherwise. It uses only convert, transform, thumbnail, quantize, paste and save.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-332p-7hrc-92wf",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.TiffImagePlugin:_save is not reached by shop: catalog.photo can save to TIFF in a BytesIO, but the source is a JPEG with no compression in its info and no compression option is passed. TiffImagePlugin._save therefore uses the plain Python writer, not libtiff, so _tiffWriteProc is never used.",
+   "triage": {
+    "reason": "The flaw is in the C write callback _tiffWriteProc, which can't be patched. Every vulnerable save goes through TiffImagePlugin._save, which can see that the target has no fileno(), that the save uses libtiff compression, and how big the long tag values (tag_v2, XMP, ICC profile) are, so it could refuse the dangerous combination. It is unclear whether that can be done without blocking normal saves, and fully stopping the leftover-heap-byte leak would mean refusing every compressed TIFF save to memory.",
+    "source_file": "PIL/TiffImagePlugin.py",
+    "target": "PIL.TiffImagePlugin:_save",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.TiffImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "catalog.photo can save to TIFF in a BytesIO, but the source is a JPEG with no compression in its info and no compression option is passed. TiffImagePlugin._save therefore uses the plain Python writer, not libtiff, so _tiffWriteProc is never used.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-44wm-f244-xhp3",
+   "case": null,
+   "fixed_version": "10.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageCms:ImageCmsTransform.__init__ is not reached by shop: The app never imports ImageCms or builds a colour transform. ICC profiles are only passed through as bytes when saving the JPEG.",
+   "triage": {
+    "reason": "The overflow is in C (_imagingcms.c), where strcpy copies the input/output mode strings into small fixed-size buffers. In the public API, ImageCmsTransform.__init__ passes both mode strings to core.buildTransform and core.buildProofTransform, so it can refuse modes that are not strings or are too long. No fix diff was available, so the exact limit and any other affected fields are unconfirmed, and code calling PIL._imagingcms directly would skip this guard.",
+    "source_file": "PIL/ImageCms.py",
+    "target": "PIL.ImageCms:ImageCmsTransform.__init__",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.ImageCms"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never imports ImageCms or builds a colour transform. ICC profiles are only passed through as bytes when saving the JPEG.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-4558-3h8r-v8xp",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:Image.frombytes is not reached by shop: The only frombytes call is in delivery.signature, which always uses mode 'L' with the default raw mode 'L'. The P;2L and P;4L unpackers are never selected.",
+   "triage": {
+    "reason": "The over-read is in C, but the advisory says it is only reachable through Image.frombytes()/frombuffer(), and both go through the Image.frombytes method. That method can refuse P;2L/P;4L input whose byte size (memoryview(data).nbytes) is below planes*((width+7)//8)*height. Correctly sized data passes, so legitimate use is unaffected.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:Image.frombytes",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only frombytes call is in delivery.signature, which always uses mode 'L' with the default raw mode 'L'. The P;2L and P;4L unpackers are never selected.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-4x4j-2g7c-83w6",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageShow:WindowsViewer.get_command is not reached by shop: The application never calls Image.show or any ImageShow viewer. WindowsViewer.get_command is only used by show_file, which nothing in the app reaches.",
+   "triage": {
+    "reason": "The injection happens entirely inside WindowsViewer.get_command, which builds the shell string that show_file then runs with shell=True. The upstream fix only adds input checks there: it rejects double quotes and escapes '%'. A wrapper that raises when the path contains '\"' or '%' closes the hole.",
+    "source_file": "PIL/ImageShow.py",
+    "target": "PIL.ImageShow:WindowsViewer.get_command",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.ImageShow"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The application never calls Image.show or any ImageShow viewer. WindowsViewer.get_command is only used by show_file, which nothing in the app reaches.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-62p4-gmf7-7g93",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageFile:ImageFile.load is not reached by shop: The mmap path needs an image opened from a filename. Uploaded and fetched images are opened from BytesIO. The only file opened by name is a .jpg in the images directory, which the app always writes itself as a JPEG, so a McIdas tile never reaches map_buffer.",
+   "triage": {
+    "reason": "The native OOB read is reachable only through the Python ImageFile.load mmap branch, which passes tile args (stride) to core.map_buffer. A wrapper can inspect self.tile/size/mode before calling the original and refuse a raw tile whose stride is positive but less than xsize*pixelsize (or offset < 0). Legitimate images never have such a stride.",
+    "source_file": "PIL/ImageFile.py",
+    "target": "PIL.ImageFile:ImageFile.load",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.BlpImagePlugin",
+     "PIL.ImageFile"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The mmap path needs an image opened from a filename. Uploaded and fetched images are opened from BytesIO. The only file opened by name is a .jpg in the images directory, which the app always writes itself as a JPEG, so a McIdas tile never reaches map_buffer.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-65qm-jvmh-6pqg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.GifImagePlugin:GifImageFile._seek is not reached by shop: The harm needs the application to catch DecompressionBombError and keep using the same image. Neither save_photo nor _save_photo catches it, and the advisory says the default paths (n_frames, ImageSequence) are unaffected.",
+   "triage": {
+    "reason": "The fix changes only GifImageFile._seek, which stores the enlarged size before the decompression-bomb check, so the rejected size stays on the object after the error is caught. A wrapper could save self._size, call the original, and restore it if DecompressionBombError is raised, but restoring state goes beyond refusing a call by raising. Refusing beforehand would mean reading the next frame descriptor from the file, so a build should decide whether this works.",
+    "source_file": "PIL/GifImagePlugin.py",
+    "target": "PIL.GifImagePlugin:GifImageFile._seek",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.GifImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The harm needs the application to catch DecompressionBombError and keep using the same image. Neither save_photo nor _save_photo catches it, and the advisory says the default paths (n_frames, ImageSequence) are unaffected.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-6r8x-57c9-28j4",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:Image.paste is not reached by shop: Every paste call uses coordinates the app computes from small bounded values: (64*n, 0) for the strip and a watermark corner from the thumbnail size. Nothing calls crop or alpha_composite with outside coordinates.",
+   "triage": {
+    "reason": "The overflow is in C (ImagingPaste), but the Python Image.paste receives the box first and can refuse coordinates near the int32 limits (e.g. any coordinate beyond \u00b12^30, or right < left) without affecting real images. The crop/alpha_composite route goes through Image._crop instead, so a single guard on paste does not cover every path; a second guard there would be needed.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:Image.paste",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Every paste call uses coordinates the app computes from small bounded values: (64*n, 0) for the strip and a watermark corner from the thumbnail size. Nothing calls crop or alpha_composite with outside coordinates.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-9hw9-ch79-4vh6",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageCms:ImageCmsTransform.apply is not reached by shop: The application never imports or uses PIL.ImageCms and never builds or applies a colour transform. Image.convert and the save paths it uses do not call ImageCmsTransform.apply.",
+   "triage": {
+    "reason": "Mode mismatches between the images and the transform's declared input_mode/output_mode can be checked in Python, and the overflow only happens on a mismatch. ImageCmsTransform.apply is the public entry point and the function the fix changes, so it can raise when imOut.mode != self.output_mode or im.mode != self.input_mode and call the original otherwise. In 10.2.0, apply_in_place bypasses apply but already checks output mode, which blocks the write; its missing input-mode check leaves a lesser out-of-bounds read.",
+    "source_file": "PIL/ImageCms.py",
+    "target": "PIL.ImageCms:ImageCmsTransform.apply",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.ImageCms"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The application never imports or uses PIL.ImageCms and never builds or applies a colour transform. Image.convert and the save paths it uses do not call ImageCmsTransform.apply.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-f2g6-542v-9j58",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfParser.rewrite_pages is not reached by shop: The only save with an attacker-chosen format is catalog.photo. It writes to a fresh BytesIO without append=True, so no existing PDF is ever parsed and rewrite_pages is never called.",
+   "triage": {
+    "reason": "The infinite loop is in pure-Python PdfParser.rewrite_pages, the function the upstream fix changes and the one every vulnerable append path goes through. Before calling the original, a wrapper can walk each page's /Parent chain in self.orig_pages and self.cached_objects with a visited set and raise when a node repeats. Well-formed files then pass through unchanged.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.rewrite_pages",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only save with an attacker-chosen format is catalog.photo. It writes to a fresh BytesIO without append=True, so no existing PDF is ever parsed and rewrite_pages is never called.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-fj7v-r99m-22gq",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.TgaImagePlugin:_save is not reached by shop: catalog.photo can save as TGA, but it never passes rle=True or compression='tga_rle'. The stored image is also an RGB JPEG, never mode '1'. Every other save in the app is to JPEG or PNG.",
+   "triage": {
+    "reason": "The upstream fix only adds a Python check in TgaImagePlugin._save that refuses mode \"1\" images when RLE is requested. The guard can check the same thing (mode \"1\" plus rle=True or compression=\"tga_rle\", from encoderinfo or info) before the native encoder runs, and no legitimate use is blocked. The patch must also update the copy of _save held in Image.SAVE[\"TGA\"], or the original will still be called.",
+    "source_file": "PIL/TgaImagePlugin.py",
+    "target": "PIL.TgaImagePlugin:_save",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.TgaImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "catalog.photo can save as TGA, but it never passes rle=True or compression='tga_rle'. The stored image is also an RGB JPEG, never mode '1'. Every other save in the app is to JPEG or PNG.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-jg86-v3jv-hrpm",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfImagePlugin:_save is not reached by shop: The only PDF save is catalog.photo, which saves the app's own single JPEG thumbnail without save_all. No multi-frame attacker image is ever saved as PDF.",
+   "triage": {
+    "reason": "The fix changes next_object_id, but that function only receives offset=0, so a guard there has nothing to check and the original would stay quadratic. All vulnerable paths go through PdfImagePlugin._save, which could refuse saves whose total n_frames (including frame counts APNG only declares) is above a cap. That would bound the cost, but frame count is the only thing separating attack files from legitimate ones, so whether the cap is acceptable needs a build to test.",
+    "source_file": "PIL/PdfImagePlugin.py",
+    "target": "PIL.PdfImagePlugin:_save",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only PDF save is catalog.photo, which saves the app's own single JPEG thumbnail without save_all. No multi-frame attacker image is ever saved as PDF.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-jjj6-mw9f-p565",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfStream.decode is not reached by shop: The app never uses PdfParser on input. Its only PDF save writes a new PDF from its own JPEG thumbnail without append, so no existing PDF is parsed and no stream is decoded.",
+   "triage": {
+    "reason": "The decompression bomb fires only in PdfStream.decode(), which is the one function the upstream fix changes. A wrapper can do a bounded trial decompression of self.buf with zlib.decompressobj and a max_length cap, raise if data is left in unconsumed_tail, and otherwise call the original.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfStream.decode",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never uses PdfParser on input. Its only PDF save writes a new PDF from its own JPEG thumbnail without append, so no existing PDF is parsed and no stream is decoded.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-mrfp-p49p-3hf2",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfParser.linearize_page_tree is not reached by shop: linearize_page_tree only runs when an existing PDF is parsed, for example on save with append=True. The app never appends and never parses PDFs.",
+   "triage": {
+    "reason": "The upstream fix only changes PdfParser.linearize_page_tree, and every path (parse, then append) goes through it. A replacement can walk /Kids from the root once with a set of seen object ids, raise PdfFormatError on any repeated or cyclic reference, and otherwise call the original.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "linearize_page_tree only runs when an existing PDF is parsed, for example on save with append=True. The app never appends and never parses PDFs.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-p4wg-p73j-c528",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfParser.linearize_page_tree is not reached by shop: The app never parses an existing PDF: there is no append and no direct PdfParser use. Its PDF output is a fresh save of its own thumbnail.",
+   "triage": {
+    "reason": "The fix changes only PdfParser.linearize_page_tree. A wrapper can walk the /Kids tree first in a loop, using a visited set and a depth limit, and raise on cycles, duplicates or excessive depth before calling the original. Every page-tree parse goes through this method, so that hole closes; the /Prev chain in read_prev_trailer is not changed by the upstream diff and is not covered by this guard.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.linearize_page_tree",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never parses an existing PDF: there is no append and no direct PdfParser use. Its PDF output is a fresh save of its own thumbnail.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-pchr-8j38-3x4p",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.TiffImagePlugin:_save is not reached by shop: The only save in a caller-chosen format (catalog.photo) re-encodes the app's own stored JPEG thumbnail. That image has no TIFF ColorMap and no attacker-supplied tags. The attacker controls only the format name and the width.",
+   "triage": {
+    "reason": "The fix adds a ColorMap-length vs BitsPerSample check inside TiffImagePlugin._save, which every route to the native over-read passes through, and the bad input is easy to spot (ColorMap length must be 3 * 2^bits). But the final tag set is built inside _save from im.tag_v2, the caller's tiffinfo and the image mode, so a wrapper has to rebuild it. Pillow also registers _save via Image.register_save and keeps its own reference, so it's uncertain whether replacing the module attribute changes what Image.save calls.",
+    "source_file": "PIL/TiffImagePlugin.py",
+    "target": "PIL.TiffImagePlugin:_save",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.TiffImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only save in a caller-chosen format (catalog.photo) re-encodes the app's own stored JPEG thumbnail. That image has no TIFF ColorMap and no attacker-supplied tags. The attacker controls only the format name and the width.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-r73j-pqj5-w3x7",
+   "case": null,
+   "fixed_version": "12.2.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.PdfParser:PdfParser.read_prev_trailer is not reached by shop: Pillow cannot open PDFs, so PdfParser only runs when saving. A PDF save happens only in catalog.photo (GET /products/{sku}/image?format=PDF). That save writes to a new, empty BytesIO, so no existing trailer is read, and the image being saved is a JPEG the app made itself.",
+   "triage": {
+    "reason": "The infinite loop is the self-recursion in PdfParser.read_prev_trailer following cyclic Prev offsets; each recursive call goes through self.read_prev_trailer, so a wrapper tracking seen offsets per parser instance can raise PdfFormatError on a repeat. This mirrors the upstream fix exactly.",
+    "source_file": "PIL/PdfParser.py",
+    "target": "PIL.PdfParser:PdfParser.read_prev_trailer",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.PdfImagePlugin",
+     "PIL.PdfParser"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Pillow cannot open PDFs, so PdfParser only runs when saving. A PDF save happens only in catalog.photo (GET /products/{sku}/image?format=PDF). That save writes to a new, empty BytesIO, so no existing trailer is read, and the image being saved is a JPEG the app made itself.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-rfgq-q3w2-pmv2",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:Image.quantize is not reached by shop: The app only calls quantize(colors=5) and never passes a palette= argument. The bug needs a caller-supplied palette image with no entries.",
+   "triage": {
+    "reason": "The leak needs a caller-supplied palette image with zero entries, and per the advisory Image.quantize(palette=...) is the only path that passes such a palette to topalette(). A wrapper can load the palette image and raise ValueError when pal.im.getpalette(\"RGB\") is empty, which matches the upstream C check that rejects empty palettes.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:Image.quantize",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app only calls quantize(colors=5) and never passes a palette= argument. The bug needs a caller-supplied palette image with no entries.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-vx6w-vv9f-6gvg",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.EpsImagePlugin:Ghostscript is not reached by shop: The app never calls load(scale=...). EPS files are only loaded at the default scale of 1, and the overshoot needs a scale above 1.",
+   "triage": {
+    "reason": "Every scaled EPS render goes through the pure-Python module-level Ghostscript(tile, size, fp, scale, transparency), and the arguments alone give the output geometry (size[0]*int(scale) \u00d7 size[1]*int(scale)). A wrapper can run Image._decompression_bomb_check on that scaled size and raise before the original starts gs, which is exactly what the upstream one-line fix does.",
+    "source_file": "PIL/EpsImagePlugin.py",
+    "target": "PIL.EpsImagePlugin:Ghostscript",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.EpsImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never calls load(scale=...). EPS files are only loaded at the default scale of 1, and the overshoot needs a scale above 1.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-w889-685w-c8fh",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.EpsImagePlugin:Ghostscript is not reached by shop: Uploaded EPS data is opened from a BytesIO, which has no name, so Ghostscript gets a temporary file path instead. The only path-based open is catalog.photo, and its path is an absolute path under the data directory (for example /tmp/shop/images/...), so it can never start with '-' or '@'.",
+   "triage": {
+    "reason": "The injection happens only in EpsImagePlugin.Ghostscript, where fp.name goes unchanged into the gs argv after -f; the upstream fix changes just that line. A wrapper that raises when fp.name exists and starts with '-' or '@' (and otherwise calls the original) blocks both option injection and @-file injection.",
+    "source_file": "PIL/EpsImagePlugin.py",
+    "target": "PIL.EpsImagePlugin:Ghostscript",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.EpsImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Uploaded EPS data is opened from a BytesIO, which has no name, so Ghostscript gets a temporary file path instead. The only path-based open is catalog.photo, and its path is an absolute path under the data directory (for example /tmp/shop/images/...), so it can never start with '-' or '@'.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xcvg-w56q-r89m",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.TiffImagePlugin:_save is not reached by shop: The only TIFF save is in catalog.photo, and it saves the app's own JPEG thumbnail. It passes no compression, exif or tiffinfo, so the libtiff save path is never used and no attacker-supplied tags reach the encoder.",
+   "triage": {
+    "reason": "The advisory's Python-only patch closes every route in TiffImagePlugin._save by taking the scanline-size tags from the real image. A wrapper can see im.size, the band count, encoderinfo (exif, tiffinfo, compression) and im.tag_v2, so it can refuse libtiff saves whose width, length, samples per pixel or planar config disagree with the real image. The doubt is that Pillow keeps its own reference to _save in its save-handler table (Image.SAVE), so patching the module attribute alone may not take effect.",
+    "source_file": "PIL/TiffImagePlugin.py",
+    "target": "PIL.TiffImagePlugin:_save",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.TiffImagePlugin"
+    ],
+    "why": "a name the package lists and imports when asked"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only TIFF save is in catalog.photo, and it saves the app's own JPEG thumbnail. It passes no compression, exif or tiffinfo, so the libtiff save path is never used and no attacker-supplied tags reach the encoder.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xj96-63gp-2gmr",
+   "case": null,
+   "fixed_version": "12.3.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.ImageFilter:RankFilter.filter is not reached by shop: The application never imports ImageFilter and never calls Image.filter with a RankFilter, MedianFilter, MinFilter or MaxFilter. thumbnail, quantize, transform and convert don't use RankFilter.filter, so no request can reach it.",
+   "triage": {
+    "reason": "The native overflow in ImagingExpand is only reached because RankFilter.filter() calls image.expand(size//2, ...) before validating the size. Rank, Median, Min and Max filters all inherit filter(), so refusing an even size or size*size*4 > 2**31-1 there closes the hole, matching the upstream Python-side check. filter() is safer than __init__ because subclasses and later attribute changes can skip __init__.",
+    "source_file": "PIL/ImageFilter.py",
+    "target": "PIL.ImageFilter:RankFilter.filter",
+    "verdict": "guard"
+   },
+   "version": "10.2.0",
+   "loads_later": {
+    "kind": "lazy",
+    "path": [
+     "PIL.Image",
+     "PIL.ImageFilter"
+    ],
+    "why": "named in an import that has not run yet"
+   },
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The application never imports ImageFilter and never calls Image.filter with a RankFilter, MedianFilter, MinFilter or MaxFilter. thumbnail, quantize, transform and convert don't use RankFilter.filter, so no request can reach it.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xvh5-g6gv-559v",
+   "case": null,
+   "fixed_version": "13.0.0",
+   "outcome": "not_reachable",
+   "package": "pillow",
+   "reason": "PIL.Image:_getencoder is not reached by shop: The only TIFF save is catalog.photo, which re-saves a JPEG thumbnail the service wrote itself from an RGB image. That save passes no compression, tiffinfo or exif, so Pillow writes the TIFF itself and never calls the libtiff encoder. None of the attacker's TIFF tags reach that file, so the libtiff encoder is never fed crafted tags.",
+   "triage": {
+    "reason": "The flaw is in C (PyImaging_LibTiffEncoderNew), but every libtiff save in Pillow 10.2.0 goes through PIL.Image._getencoder with encoder_name=\"libtiff\" and the final tag/type dictionary. A wrapper there could refuse values whose shape doesn't match libtiff's own field definition: scalars for array tags such as 50740/50829, wrong-length tuples, non-768-tuple ColorMap, short 318/319/529. Whether a copy of libtiff's tag table kept in Python covers enough of the cases has to be settled by a build.",
+    "source_file": "PIL/Image.py",
+    "target": "PIL.Image:_getencoder",
+    "verdict": "unsure"
+   },
+   "version": "10.2.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only TIFF save is catalog.photo, which re-saves a JPEG thumbnail the service wrote itself from an RGB image. That save passes no compression, tiffinfo or exif, so Pillow writes the TIFF itself and never calls the libtiff encoder. None of the attacker's TIFF tags reach that file, so the libtiff encoder is never fed crafted tags.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-993g-76c3-p5m4",
+   "case": null,
+   "fixed_version": "2.13.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.jwks_client:PyJWKClient.fetch_data is not reached by shop: The app creates only one PyJWKClient, with a URI fixed by the SHOP_COURIER_JWKS setting (default http://127.0.0.1:8770/...). It never takes a jku or URL from the token or the request, so no outside input reaches the URI scheme.",
+   "triage": {
+    "reason": "Every JWKS fetch in PyJWKClient goes through fetch_data, which passes self.uri to urllib.request.urlopen. A wrapper that checks the URI scheme and raises PyJWKClientError for anything other than http/https blocks file://, ftp:// and data: before any fetch happens.",
+    "source_file": "jwt/jwks_client.py",
+    "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app creates only one PyJWKClient, with a URI fixed by the SHOP_COURIER_JWKS setting (default http://127.0.0.1:8770/...). It never takes a jku or URL from the token or the request, so no outside input reaches the URI scheme.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-9v7f-9g4p-ffgj",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.jwks_client:PyJWKClient.fetch_data is not reached by shop: The JWKS endpoint is fixed by configuration and served by the app itself, so an attacker cannot make it redirect. The client is also given no custom request headers that a redirect could leak.",
+   "triage": {
+    "reason": "The redirect happens inside urllib's urlopen, called by PyJWKClient.fetch_data, and the fix changes how the request is made rather than validating input, so it is unclear a guard on fetch_data can refuse the redirect before headers leak. fetch_data is the single choke point for all JWKS fetches, so a build may still find a way to refuse there.",
+    "source_file": "jwt/jwks_client.py",
+    "target": "jwt.jwks_client:PyJWKClient.fetch_data",
+    "verdict": "unsure"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The JWKS endpoint is fixed by configuration and served by the app itself, so an attacker cannot make it redirect. The client is also given no custom request headers that a redirect could leak.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-ffc3-869f-jxw9",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: Every HMAC key comes from the app itself: the SHOP_SECRET string, or a random 32-byte secret published through the app's own JWKS. None is PEM text, and the attacker cannot choose the key, so the PEM-detection bypass cannot apply.",
+   "triage": {
+    "reason": "Every vulnerable path ends in HMACAlgorithm.prepare_key, whose only asymmetric-key check misses PEM keys with odd whitespace or line endings. A wrapper that raises InvalidKeyError when the key has a BEGIN marker followed by a matching END marker, ignoring whitespace (the upstream fix's logic), closes the hole without affecting real HMAC secrets. It must wrap prepare_key, not jwt.utils.is_pem_format, because algorithms.py imports is_pem_format by name.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Every HMAC key comes from the app itself: the SHOP_SECRET string, or a random 32-byte secret published through the app's own JWKS. None is PEM text, and the attacker cannot choose the key, so the PEM-detection bypass cannot apply.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-jwrc-g2q2-pq5p",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.utils:is_pem_format is not reached by shop: is_pem_format only runs inside HMACAlgorithm.prepare_key, on the key the app passes in. Those keys are the SHOP_SECRET setting or the random secret from the app's own JWKS at a fixed URL. No attacker bytes ever reach it as a key.",
+   "triage": {
+    "reason": "The ReDoS sits entirely in the regex search inside is_pem_format, and the fix rewrites only that function. A wrapper can run a fast marker scan first. It raises when BEGIN markers have no matching END marker or when there are too many of them, and otherwise calls the original. Normal HMAC secrets and well-formed PEM keys pass through unchanged.",
+    "source_file": "jwt/utils.py",
+    "target": "jwt.utils:is_pem_format",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "is_pem_format only runs inside HMACAlgorithm.prepare_key, on the key the app passes in. Those keys are the SHOP_SECRET setting or the random secret from the app's own JWKS at a fixed URL. No attacker bytes ever reach it as a key.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-p4g4-x82p-q773",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: The app only allows HS* algorithms, and its keys are fixed HMAC secrets: SHOP_SECRET or the JWKS oct secret. No public key, in DER or any other form, is ever passed as the HMAC secret.",
+   "triage": {
+    "reason": "The fix only adds a check inside HMACAlgorithm.prepare_key. A wrapper can raise InvalidKeyError when force_bytes(key) parses as a DER public key or certificate, then call the original. Every HS* verify and sign path goes through this method.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app only allows HS* algorithms, and its keys are fixed HMAC secrets: SHOP_SECRET or the JWKS oct secret. No public key, in DER or any other form, is ever passed as the HMAC secret.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-pxh4-856f-4h89",
+   "case": null,
+   "fixed_version": "2.14.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.from_jwk is not reached by shop: PyJWKClient fetches the JWKS from a fixed URL set in config, served by this app. That JWKS publishes a random 32-byte k, never an empty one. An attacker cannot choose or impersonate that JWKS.",
+   "triage": {
+    "reason": "The upstream fix changes only HMACAlgorithm.from_jwk, adding a check that rejects an empty decoded k. Every JWK route (PyJWK, PyJWKSet, PyJWKClient) builds its key through this function, so raising when the decoded key is empty blocks the forgery without affecting legitimate keys.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.from_jwk",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "PyJWKClient fetches the JWKS from a fixed URL set in config, served by this app. That JWKS publishes a random 32-byte k, never an empty one. An attacker cannot choose or impersonate that JWKS.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-x33g-cr3x-6449",
+   "case": null,
+   "fixed_version": "2.15.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:OKPAlgorithm.from_jwk is not reached by shop: The only JWK import is the app's own JWKS from a fixed URL, and it holds a single oct key. No OKP JWK is ever imported, and attacker input never reaches OKPAlgorithm.from_jwk.",
+   "triage": {
+    "reason": "The flaw is entirely in OKPAlgorithm.from_jwk, a pure-Python staticmethod that every OKP JWK import (including PyJWK.from_dict) goes through. A wrapper can parse the jwk argument (dict or JSON string), and when 'd' is present, derive the public key from d, compare it with base64url-decoded x, and raise InvalidKeyError on mismatch. This mirrors the upstream fix exactly and doesn't affect legitimate keys.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:OKPAlgorithm.from_jwk",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The only JWK import is the app's own JWKS from a fixed URL, and it holds a single oct key. No OKP JWK is ever imported, and attacker input never reaches OKPAlgorithm.from_jwk.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-xgmm-8j9v-c9wx",
+   "case": null,
+   "fixed_version": "2.13.0",
+   "outcome": "not_reachable",
+   "package": "pyjwt",
+   "reason": "jwt.algorithms:HMACAlgorithm.prepare_key is not reached by shop: Neither decode call passes a JWK JSON string as the key. The keys are SHOP_SECRET or the decoded oct bytes from PyJWK, and only HS* algorithms are allowed, so the public-key-as-secret mix-up cannot happen.",
+   "triage": {
+    "reason": "Every HMAC verification turns the key into an HMAC secret through HMACAlgorithm.prepare_key. That function already refuses PEM and SSH keys. Adding a refusal for JWK JSON (a JSON object with a \"kty\" field) stops the public-key-as-secret confusion, and normal HMAC secrets don't look like that.",
+    "source_file": "jwt/algorithms.py",
+    "target": "jwt.algorithms:HMACAlgorithm.prepare_key",
+    "verdict": "guard"
+   },
+   "version": "2.8.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Neither decode call passes a JWK JSON string as the key. The keys are SHOP_SECRET or the decoded oct bytes from PyJWK, and only HS* algorithms are allowed, so the public-key-as-secret mix-up cannot happen.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-9wx4-h78v-vm56",
+   "case": null,
+   "fixed_version": "2.32.0",
+   "outcome": "not_reachable",
+   "package": "requests",
+   "reason": "requests.adapters:HTTPAdapter.send is not reached by shop: Neither requests session in the app (media.py, payments.py) ever passes verify=False. Every request uses the default verify=True, so no pooled connection with checking turned off can be reused.",
+   "triage": {
+    "reason": "The bug is state carried across calls: a connection pool created with verify=False gets reused for a later verify=True request, so no argument is malicious in itself. HTTPAdapter.send receives both the request and verify, and the fix changes its connection lookup. A guard there could refuse when verify is truthy but the pooled connection for that origin has cert_reqs CERT_NONE, but that depends on reading the pool's internal state, which only a build can confirm.",
+    "source_file": "requests/adapters.py",
+    "target": "requests.adapters:HTTPAdapter.send",
+    "verdict": "unsure"
+   },
+   "version": "2.31.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "Neither requests session in the app (media.py, payments.py) ever passes verify=False. Every request uses the default verify=True, so no pooled connection with checking turned off can be reused.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-gc5v-m9x4-r6x2",
+   "case": null,
+   "fixed_version": "2.33.0",
+   "outcome": "not_reachable",
+   "package": "requests",
+   "reason": "requests.utils:extract_zipped_paths is not reached by shop: The app never calls extract_zipped_paths directly. Requests only calls it internally on its fixed default CA bundle path, which no outside input reaches, and the advisory says standard usage is not affected.",
+   "triage": {
+    "reason": "The flaw is entirely in extract_zipped_paths, which reuses a pre-existing file at a predictable temp path. A wrapper can compute the same path from the argument and raise if a file already exists there whose content differs from the zip member, then call the original. Only a small check-then-use race remains.",
+    "source_file": "requests/utils.py",
+    "target": "requests.utils:extract_zipped_paths",
+    "verdict": "guard"
+   },
+   "version": "2.31.0",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never calls extract_zipped_paths directly. Requests only calls it internally on its fixed default CA bundle path, which no outside input reaches, and the advisory says standard usage is not affected.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-34jh-p97f-mpxf",
+   "case": null,
+   "fixed_version": "2.2.2",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.poolmanager:PoolManager.urlopen is not reached by shop: The app never sets a Proxy-Authorization header on any request. Also, requests turns off urllib3's redirect following and handles redirects itself, so PoolManager.urlopen never follows one.",
+   "triage": {
+    "reason": "The fix only adds Proxy-Authorization to the default list of headers stripped on redirects, which is a data change. PoolManager.urlopen follows redirects and strips headers on cross-origin hops, so a wrapper there might refuse a redirect that would carry Proxy-Authorization to another origin. It is unclear whether the wrapper can see the redirect without also blocking legitimate requests.",
+    "source_file": "urllib3/poolmanager.py",
+    "target": "urllib3.poolmanager:PoolManager.urlopen",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never sets a Proxy-Authorization header on any request. Also, requests turns off urllib3's redirect following and handles redirects itself, so PoolManager.urlopen never follows one.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-38jv-5279-wg99",
+   "case": null,
+   "fixed_version": "2.6.3",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.response:HTTPResponse.drain_conn is not reached by shop: requests calls urllib3's connection pool with redirect=False and no status-based retries, so urllib3 never reaches its redirect or retry branch that calls drain_conn. requests reads redirect bodies itself through resp.content, not through drain_conn.",
+   "triage": {
+    "reason": "The fix changes only HTTPResponse.drain_conn, which every redirect path uses to clear the connection, so it is the choke point. But the fix changes what the function does, not which input it accepts. A guard could only refuse to drain a body with a Content-Encoding header before any decoding has started, and whether that works without breaking redirects in 2.0.7 needs a build.",
+    "source_file": "urllib3/response.py",
+    "target": "urllib3.response:HTTPResponse.drain_conn",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "requests calls urllib3's connection pool with redirect=False and no status-based retries, so urllib3 never reaches its redirect or retry branch that calls drain_conn. requests reads redirect bodies itself through resp.content, not through drain_conn.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-8988-9cw3-xx77",
+   "case": null,
+   "fixed_version": "2.8.0",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.connection:HTTPSConnection.connect is not reached by shop: No proxy, proxy_ssl_context or forwarding option is set anywhere in the app. The only outgoing traffic is plain requests calls, and requests never passes proxy_ssl_context or use_forwarding_for_https, which the vulnerable behaviour needs.",
+   "triage": {
+    "reason": "This is a configuration bug: urllib3 applies the target server's TLS settings to the proxy connection, and the fix changes connect, _connect_tls_proxy and ProxyManager.__init__. HTTPSConnection.connect is the one place both forwarding and tunnelling go through, so a guard there could refuse when a proxy is configured and its TLS policy differs from the target's (cert_reqs, SNI, hostname or fingerprint checks, client certificates). It is unclear whether that blocks the problem without also blocking legitimate setups, so a build should decide.",
+    "source_file": "urllib3/connection.py",
+    "target": "urllib3.connection:HTTPSConnection.connect",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "No proxy, proxy_ssl_context or forwarding option is set anywhere in the app. The only outgoing traffic is plain requests calls, and requests never passes proxy_ssl_context or use_forwarding_for_https, which the vulnerable behaviour needs.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-pq67-6m6q-mj2v",
+   "case": null,
+   "fixed_version": "2.5.0",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.poolmanager:PoolManager.urlopen is not reached by shop: The app never creates a PoolManager with retries. requests handles redirects itself with redirect=False, so the ignored PoolManager setting never comes into play.",
+   "triage": {
+    "reason": "The redirect is followed in PoolManager.urlopen, and the fix changes it to fall back to the manager's retries setting. A wrapper can see self.connection_pool_kw['retries'] and could refuse when redirects are disabled and the request gives none of its own. But it can only refuse or call the original unchanged, and the redirect is only known after the response arrives, so it may be unable to refuse cleanly.",
+    "source_file": "urllib3/poolmanager.py",
+    "target": "urllib3.poolmanager:PoolManager.urlopen",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never creates a PoolManager with retries. requests handles redirects itself with redirect=False, so the ignored PoolManager setting never comes into play.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  },
+  {
+   "advisory": "GHSA-qccp-gfcp-xxvc",
+   "case": null,
+   "fixed_version": "2.7.0",
+   "outcome": "not_reachable",
+   "package": "urllib3",
+   "reason": "urllib3.connectionpool:HTTPConnectionPool.urlopen is not reached by shop: The app never uses ProxyManager.connection_from_url().urlopen with assert_same_host=False. requests turns off urllib3's redirect following, so HTTPConnectionPool.urlopen never follows a redirect with the same headers.",
+   "triage": {
+    "reason": "The leak happens where HTTPConnectionPool.urlopen calls itself to follow a redirect and passes the same headers, including Authorization, Cookie and Proxy-Authorization. A wrapper could refuse a call when the retries history shows a redirect to a different host and a sensitive header is present. The fix wasn't available, so it's unclear whether that check is reliable and acceptable, since it fails the request instead of removing the headers.",
+    "source_file": "urllib3/connectionpool.py",
+    "target": "urllib3.connectionpool:HTTPConnectionPool.urlopen",
+    "verdict": "unsure"
+   },
+   "version": "2.0.7",
+   "reach": [
+    {
+     "entry": "",
+     "reason": "The app never uses ProxyManager.connection_from_url().urlopen with assert_same_host=False. requests turns off urllib3's redirect following, so HTTPConnectionPool.urlopen never follows a redirect with the same headers.",
+     "route": "",
+     "service": "shop",
+     "source_sha256": "fb3b023f3e76a312cc933f70ae17eec7d53867912ecc7b9c85fa2db8e467863b",
+     "verdict": "unreachable"
+    }
+   ]
+  }
+ ],
+ "usage": {
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "calls": 0
+ }
+}

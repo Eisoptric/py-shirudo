@@ -1,0 +1,22 @@
+{
+ "id": "jinja2-ghsa-gmj6-6f8f-6699",
+ "target": "jinja2.compiler:CodeGenerator.visit_FromImport",
+ "fixes": [
+  "GHSA-gmj6-6f8f-6699",
+  "CVE-2024-56201",
+  "PYSEC-2026-1472"
+ ],
+ "advisory": "Jinja has a sandbox breakout through malicious filenames\n\nA bug in the Jinja compiler allows an attacker that controls both the content and filename of a template to execute arbitrary Python code, regardless of if Jinja's sandbox is used.\n\nTo exploit the vulnerability, an attacker needs to control both the filename and the contents of a template. Whether that is the case depends on the type of application using Jinja. This vulnerability impacts users of applications which execute untrusted templates where the template author can also choose the template filename.",
+ "root": ".",
+ "pythonpath": [
+  "site"
+ ],
+ "source_file": "site/jinja2/compiler.py",
+ "package": "jinja2",
+ "version": "3.1.2",
+ "fixed_pythonpath": [
+  "site-fixed"
+ ],
+ "fix_file": "fix.diff",
+ "source_view": "excerpt.py"
+}

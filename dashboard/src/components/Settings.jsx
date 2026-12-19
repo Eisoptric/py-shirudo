@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { useLang } from "../i18n.jsx";
+import { post } from "../api.js";
+import ClaudeCode from "./ClaudeCode.jsx";
+
+export default function Settings({ current, onClose, onSaved }) {
+  const { t } = useLang();
+  const [form, setForm] = useState({
+    backend: current.backend, endpoint: current.endpoint || "https://api.openai.com/v1",
+    model: current.model, api_key: "", clear_key: false,
+    jobs: String(current.jobs ?? 0), budget_calls: String(current.budget_calls ?? 0),
+    every_minutes: String(Math.round((current.every ?? 1800) / 60)),
+    observe_minutes: (current.promote_after ?? -1) < 0 ? "" : String(Math.round((current.promote_after ?? -1) / 60)),
+    effort: current.effort || "medium",
+  });
+  const [targetText, setTargetText] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const openai = form.backend === "openai";
+
+  const save = async () => {
+    setBusy(true);
+    const whole = (text) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : text);
+    const minutes = (text) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) * 60 : text);
+    const body = { backend: form.backend, model: form.model, effort: form.effort,
+      jobs: whole(form.jobs || "0"), budget_calls: whole(form.budget_calls || "0"),
+      every: minutes(form.every_minutes || "30"),
+      // Left empty: a upatch stays in observe mode until a person promotes it.
+      promote_after: form.observe_minutes.trim() === "" ? -1 : minutes(form.observe_minutes) };
+    if (openai) {
+      body.endpoint = form.endpoint;
+      if (form.clear_key) body.clear_key = true;
+      else if (form.api_key) body.api_key = form.api_key;
+    }
+    const answer = await post("/api/settings", body).catch(() => ({ ok: false, message: t("request_failed") }));
+    setBusy(false);
+    setStatus(answer.ok ? { tone: "good", text: t("saved") } : { tone: "bad", text: answer.message });
+    if (answer.ok) { setForm({ ...form, api_key: "", clear_key: false }); onSaved(); }
+    return answer.ok;
+  };
+  const showTarget = async () => {
+    const answer = await post("/api/target-settings").catch(() => ({ ok: false }));
+    setTargetText(answer.ok ? answer.text : t("request_failed"));
+  };
+  const startOver = async () => {
+    if (!window.confirm(t("start_over_confirm"))) return;
+    setBusy(true);
+    const answer = await post("/api/start-over").catch(() => ({ ok: false, message: t("request_failed") }));
+    setBusy(false);
+    setStatus({ tone: answer.ok ? "good" : "bad", text: answer.message });
+    if (answer.ok) onSaved();
+  };
+  const test = async () => {
+    if (!(await save())) return;
+    setBusy(true); setStatus({ tone: "wait", text: t("testing") });
+    const answer = await post("/api/settings/test").catch(() => ({ ok: false, message: t("request_failed") }));
+    setBusy(false);
+    setStatus({ tone: answer.ok ? "good" : "bad", text: t(answer.ok ? "test_ok" : "test_fail", { m: answer.message }) });
+  };
+
+  return (
+    <div className="drawer-wrap" onClick={onClose}>
+      <aside className="drawer narrow" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <div><h2>{t("set_title")}</h2><p className="muted">{t("set_intro")}</p></div>
+          <button className="quiet" onClick={onClose}>{t("close")}</button>
+        </header>
+        <ClaudeCode status={current.claude_code} onChanged={onSaved} />
+        <form className="form" onSubmit={(e) => { e.preventDefault(); save(); }} autoComplete="off">
+          <label>{t("set_provider")}
+            <select value={form.backend} onChange={set("backend")}>
+              <option value="claude-code">{t("p_claude_code")}</option>
+              <option value="openai">{t("p_openai")}</option>
+              <option value="api">{t("p_api")}</option>
+            </select>
+          </label>
+          {openai && (
+            <>
+              <label>{t("set_endpoint")}
+                <input value={form.endpoint} onChange={(e) => setForm({ ...form, endpoint: e.target.value, api_key: "" })} placeholder="https://api.openai.com/v1"
+                  spellCheck="false" inputMode="url" />
+                <small>{t("set_endpoint_hint")}</small>
+              </label>
+              <label>{t("set_key")}
+                <input type="password" value={form.api_key} onChange={set("api_key")} disabled={form.clear_key}
+                  autoComplete="new-password" spellCheck="false"
+                  placeholder={current.key_set ? "••••••••" + current.key_hint : "sk-…"} />
+                <small>{current.key_set ? t("set_key_set", { h: current.key_hint || "••••" }) : t("set_key_unset")}
+                  {" "}{t("set_key_hint")}</small>
+              </label>
+              {current.key_set && (
+                <label className="check"><input type="checkbox" checked={form.clear_key} onChange={set("clear_key")} />
+                  {t("set_clear_key")}</label>
+              )}
+            </>
+          )}
+          <label>{t("set_model")}
+            <input value={form.model} onChange={set("model")} spellCheck="false" />
+          </label>
+          <fieldset className="limits">
+            <legend>{t("set_pipeline")}</legend>
+            <label>{t("set_jobs")}
+              <input value={form.jobs} onChange={set("jobs")} inputMode="numeric" />
+              <small>{t("set_jobs_hint")}</small>
+            </label>
+            <label>{t("set_budget")}
+              <input value={form.budget_calls} onChange={set("budget_calls")} inputMode="numeric" />
+              <small>{t("set_budget_hint")}</small>
+            </label>
+            <label>{t("set_every")}
+              <input value={form.every_minutes} onChange={set("every_minutes")} inputMode="numeric" />
+              <small>{t("set_every_hint")}</small>
+            </label>
+            <label>{t("set_observe")}
+              <input value={form.observe_minutes} onChange={set("observe_minutes")} inputMode="numeric" />
+              <small>{t("set_observe_hint")}</small>
+            </label>
+            <label>{t("set_effort")}
+              <select value={form.effort} onChange={set("effort")}>
+                {(current.efforts || ["low", "medium", "high"]).map((name) => <option key={name}>{name}</option>)}
+              </select>
+              <small>{t("set_effort_hint")}</small>
+            </label>
+          </fieldset>
+          <div className="form-actions">
+            <button type="submit" className="primary" disabled={busy}>{t("save")}</button>
+            <button type="button" disabled={busy} onClick={test}>{t("test")}</button>
+          </div>
+          <small>{t("set_test_note")}</small>
+          {status && <div className={`form-status ${status.tone}`}>{status.text}</div>}
+          <fieldset className="limits">
+            <legend>{t("target_title")}</legend>
+            <small>{t("target_hint")}</small>
+            {targetText === null
+              ? <div className="form-actions"><button type="button" onClick={showTarget}>{t("target_show")}</button></div>
+              : <textarea readOnly rows={5} value={targetText} spellCheck="false" onFocus={(e) => e.target.select()} />}
+          </fieldset>
+          <fieldset className="limits">
+            <legend>{t("start_over_title")}</legend>
+            <small>{t("start_over_hint")}</small>
+            <div className="form-actions">
+              <button type="button" className="danger" disabled={busy} onClick={startOver}>{t("start_over")}</button>
+            </div>
+          </fieldset>
+        </form>
+      </aside>
+    </div>
+  );
+}

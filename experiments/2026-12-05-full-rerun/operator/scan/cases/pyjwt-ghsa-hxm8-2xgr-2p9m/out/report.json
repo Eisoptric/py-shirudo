@@ -1,0 +1,453 @@
+{
+ "accepted": true,
+ "patch": "def _load(self, jwt):\n    tok = jwt\n    if isinstance(tok, str):\n        try:\n            tok = tok.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    if not isinstance(tok, bytes):\n        return original(self, jwt)\n    try:\n        signing_input, crypto_segment = tok.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    alpha = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alpha):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 2:\n            return (alpha.index(seg[-1:]) & 15) == 0\n        if r == 3:\n            return (alpha.index(seg[-1:]) & 3) == 0\n        return True\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical header segment\",\n                      instance=DecodeError(\"Invalid header padding\"))\n    try:\n        header = json.loads(base64url_decode(header_segment))\n    except Exception:\n        return original(self, jwt)\n    if not isinstance(header, dict):\n        return original(self, jwt)\n\n    if header.get(\"b64\", True) is False:\n        if payload_segment:\n            raise Blocked(\"non-empty payload with b64=false\",\n                          instance=DecodeError(\"Payload segment must be empty when 'b64' is false.\"))\n    elif not canonical(payload_segment):\n        raise Blocked(\"non-canonical payload segment\",\n                      instance=DecodeError(\"Invalid payload padding\"))\n\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical signature segment\",\n                      instance=DecodeError(\"Invalid crypto padding\"))\n\n    return original(self, jwt)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _load(self, jwt):\n    tok = jwt\n    if isinstance(tok, str):\n        try:\n            tok = tok.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    if not isinstance(tok, bytes):\n        return original(self, jwt)\n    try:\n        signing_input, crypto_segment = tok.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    alpha = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alpha):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 2:\n            return (alpha.index(seg[-1:]) & 15) == 0\n        if r == 3:\n            return (alpha.index(seg[-1:]) & 3) == 0\n        return True\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical header segment\",\n                      instance=DecodeError(\"Invalid header padding\"))\n    try:\n        header = json.loads(base64url_decode(header_segment))\n    except Exception:\n        return original(self, jwt)\n    if not isinstance(header, dict):\n        return original(self, jwt)\n\n    if header.get(\"b64\", True) is False:\n        if payload_segment:\n            raise Blocked(\"non-empty payload with b64=false\",\n                          instance=DecodeError(\"Payload segment must be empty when 'b64' is false.\"))\n    elif not canonical(payload_segment):\n        raise Blocked(\"non-canonical payload segment\",\n                      instance=DecodeError(\"Invalid payload padding\"))\n\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical signature segment\",\n                      instance=DecodeError(\"Invalid crypto padding\"))\n\n    return original(self, jwt)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$\t"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$\u0000"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": "="
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$A"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _load(self, jwt):\n    tok = jwt\n    if isinstance(tok, str):\n        try:\n            tok = tok.encode(\"utf-8\")\n        except UnicodeError:\n            return original(self, jwt)\n    if not isinstance(tok, bytes):\n        return original(self, jwt)\n    try:\n        signing_input, crypto_segment = tok.rsplit(b\".\", 1)\n        header_segment, payload_segment = signing_input.split(b\".\", 1)\n    except ValueError:\n        return original(self, jwt)\n\n    alpha = b\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_\"\n\n    def canonical(seg):\n        if seg.translate(None, alpha):\n            return False\n        r = len(seg) % 4\n        if r == 1:\n            return False\n        if r == 2:\n            return (alpha.index(seg[-1:]) & 15) == 0\n        if r == 3:\n            return (alpha.index(seg[-1:]) & 3) == 0\n        return True\n\n    if not canonical(header_segment):\n        raise Blocked(\"non-canonical header segment\",\n                      instance=DecodeError(\"Invalid header padding\"))\n    try:\n        header = json.loads(base64url_decode(header_segment))\n    except Exception:\n        return original(self, jwt)\n    if not isinstance(header, dict):\n        return original(self, jwt)\n\n    if header.get(\"b64\", True) is False:\n        if payload_segment:\n            raise Blocked(\"non-empty payload with b64=false\",\n                          instance=DecodeError(\"Payload segment must be empty when 'b64' is false.\"))\n    elif not canonical(payload_segment):\n        raise Blocked(\"non-canonical payload segment\",\n                      instance=DecodeError(\"Invalid payload padding\"))\n\n    if not canonical(crypto_segment):\n        raise Blocked(\"non-canonical signature segment\",\n                      instance=DecodeError(\"Invalid crypto padding\"))\n\n    return original(self, jwt)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$=="
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "header": "$="
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": " "
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "signature": "$\u00a0"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$.A"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "raised (TypeError)",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$    "
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$\t\t\t\t"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "~~~~$"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$=AAAA"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$=="
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "revoked",
+      "signature": "$%%%%"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "signature": "$!!!!"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": "eyJzdWIiOiJhZG1pbiJ9"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": "===="
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": "QUJDRA"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": " "
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "raised (TypeError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "kid",
+      "signature": "$"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "detached_active",
+      "payload": ""
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "detached_active",
+      "signature": "$"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "second",
+      "header": "$",
+      "payload": "$"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "revoked",
+      "signature": "$"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "detached_revoked",
+      "payload": ""
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "active",
+      "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "active",
+      "payload": "eyJzdWIiOiJhbGljZSJ9"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "detached_active",
+      "detached": "{\"transfer\":5,\"to\":\"acct-3\"}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "base": "kid",
+      "header": "eyJhbGciOiJIUzI1NiJ9"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "token": "abcd.efgh.ijkl"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "base": "revoked",
+    "signature": "$\u00e9"
+   },
+   {
+    "base": "detached_revoked",
+    "payload": "!"
+   },
+   {
+    "base": "detached_revoked",
+    "payload": "eyJ9"
+   }
+  ],
+  "false_positive": [
+   {
+    "base": "active",
+    "header": "$",
+    "payload": "$",
+    "signature": "$"
+   },
+   {
+    "base": "second",
+    "signature": "$"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 9018,
+  "patched_ns": 10982,
+  "overhead_ns": 1964,
+  "overhead_pct": 21.8
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "base": "revoked",
+    "signature": "$\u00e9"
+   },
+   {
+    "base": "detached_revoked",
+    "payload": "!"
+   },
+   {
+    "base": "detached_revoked",
+    "payload": "eyJ9"
+   }
+  ],
+  "false_positive": [
+   {
+    "base": "active",
+    "header": "$",
+    "payload": "$",
+    "signature": "$"
+   },
+   {
+    "base": "second",
+    "signature": "$"
+   }
+  ]
+ },
+ "evidence": 12,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pyjwt-ghsa-hxm8-2xgr-2p9m",
+ "target": "jwt.api_jws:PyJWS._load"
+}

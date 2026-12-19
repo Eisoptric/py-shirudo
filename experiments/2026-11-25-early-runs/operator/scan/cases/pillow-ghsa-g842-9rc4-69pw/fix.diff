@@ -1,0 +1,12 @@
+diff --git a/src/PIL/SpiderImagePlugin.py b/src/PIL/SpiderImagePlugin.py
+index 9e71c5fde8f..9321688cbb0 100644
+--- a/src/PIL/SpiderImagePlugin.py
++++ b/src/PIL/SpiderImagePlugin.py
+@@ -184,6 +184,7 @@ def seek(self, frame: int) -> None:
+         self.fp = self._fp
+         self.fp.seek(self.stkoffset)
+         self._open()
++        Image._decompression_bomb_check(self.size)
+ 
+     # returns a byte image after rescaling to 0..255
+     def convert2byte(self, depth: int = 255) -> Image.Image:

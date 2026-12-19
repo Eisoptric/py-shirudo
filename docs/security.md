@@ -1,0 +1,132 @@
+# Security model, and where it stops
+
+## What is trusted, and for what
+
+| | Trusted for | Not trusted for |
+| --- | --- | --- |
+| The signing key | Everything. Whoever holds it decides what code runs inside every process that trusts it. | |
+| The operator host | Holding that key; running models' output in its sandbox | |
+| A model | Proposing triage verdicts, oracles, upatches and attacks | Deciding anything. Each of its outputs is followed by a step that runs code. |
+| The upstream fix | Being the reference for what the vulnerability is | Being a good change for a service that cannot take it yet |
+| Where the tree is published, and the network | Availability | Integrity. A target verifies the signature and every payload's digest. |
+| A target's report | Telling the operator what to work on | Anything about another target |
+| The dashboard's user | Promoting, withdrawing, changing model settings | One admin token grants full control. Use a dedicated local account. |
+
+## What a upatch is
+
+A check in front of one Python function, inside the application. It is a
+mitigation until the dependency is upgraded, not a boundary: code that
+already runs in the process can undo it.
+
+## What each mechanism does not cover
+
+**The engine**
+
+- Only pure-Python functions reachable by name. No C extensions, no
+  functions defined inside other functions.
+- Calls already in progress finish on the old code.
+- A module imported after a upatch arrives is patched on the next pass, not
+  at import.
+- One upatch per function. A second one for the same target waits.
+- Observe mode works for functions and coroutines, not for generators. If
+  a upatch passes `original` on as a value instead of calling it, a
+  would-be refusal runs the original a second time.
+- Every Python process that has the variables set starts an engine,
+  including one-off commands run in a service's container, unless
+  `PYSHIRUDO_ONLY` names the processes it is meant for.
+
+**Source triage**
+
+- Off unless a service sets `PYSHIRUDO_SEND_SOURCE`. With it, the
+  service's own source leaves the process, is stored by the operator, and
+  is sent to the operator's model service.
+- A function judged unreachable gets no upatch. That judgement is a
+  model's, made without the dependency's source. It is strict by
+  instruction (doubt means build) and is asked again when the source
+  changes, but a wrong "unreachable" leaves a reachable function
+  unguarded. The dashboard's source triage report lists every such judgement for review.
+
+**Trust and delivery**
+
+- Rollback protection lives in memory: a restarted process accepts any
+  validly signed generation, including an older one.
+- Whoever serves the tree can withhold updates. Nothing expires.
+- No key revocation or rotation. One signer.
+- Registry access is anonymous only.
+- `mldsa.py` is checked against signatures made by OpenSSL 3.5 and 4.1, not
+  against the NIST ACVP vectors.
+- A upatch describes a vulnerability the service still has. Where the tree
+  is published does not have to be trusted, but it should not be public.
+
+**The pipeline**
+
+- It handles disclosed advisories that have a fixed release. With no fix
+  there is nothing to check an oracle against, and it stops.
+- A result is only as good as the oracle. The oracle is written by a model
+  and checked against the two releases; an oracle that agrees with the fix
+  on the examples it wrote can still be wrong elsewhere.
+- The upstream fix is the reference. A fix that also changes ordinary
+  behaviour makes ordinary inputs fail validation, and the case is not
+  built.
+- The forge's verdict comes from a harness that shares a process tree with
+  the candidate. The sandbox contains the candidate; it does not make the
+  verdict tamper-proof.
+- A candidate is accepted when the red side fails to break it. A red side
+  that tries little also fails to break it, so a round in which it tried
+  fewer than three new inputs counts only once the candidate has eight
+  tests behind it (hidden exploits it stops, plus attempts made against
+  it). Eight is a floor, not a measure of how hard it was attacked.
+- Triage rarely says `upgrade_only` since it was told to build when unsure.
+  What filters is module reachability, a check that the named function
+  exists and is Python in the installed release, and failed builds. The
+  first two cost no model call; the last does.
+- Overhead is measured and reported. Nothing is refused for being slow.
+- The forge sends the target's source and the fix with every call. They
+  are sent as a prefix that is the same from call to call, and the Claude
+  API backend marks it for caching; that backend has not been run live, so
+  the saving is not measured. The other backends cache whatever their
+  service caches by itself.
+
+**Running unattended**
+
+- Automatic promotion is a soak for stability, not a check for false
+  positives. A upatch that refuses legitimate traffic enforces after the
+  period unless it also breaks. The circuit breaker covers a upatch that
+  crashes; nothing covers one that is too strict.
+- The operator holds the signing key so that it can run unattended.
+  Whoever controls the operator, or the models it calls, can publish to
+  every process that trusts that key.
+- A target's report decides which packages the operator looks up and
+  installs in its sandbox. A hostile target can waste the operator's model
+  budget.
+- The stored API key is protected by file permissions only.
+- The operator binds to loopback. Admin API reads and writes require the admin token.
+  The dashboard marker on writes is an extra browser check. Targets get a separate
+  shared report token. A report token holder can impersonate a reporting instance.
+- Docker Desktop uses a separate target-only HTTPS listener on loopback.
+  The generated profile pins its self-signed certificate for that connection.
+  The target bypasses proxy settings for this endpoint and refuses redirects.
+  Never distribute the TLS private key. See [rotation and enrollment](../deploy/README.md#docker-desktop-on-macos).
+- Only direct reports may include application source. Reports omit command-line
+  arguments. Inventory, paths, package names, model outputs, dashboard events
+  and diagnostic logs can still be sensitive. Keep them in a private directory.
+- Model keys are bound to the normalized base URL. Changing that URL clears the
+  saved key unless a new one is supplied. Only the default OpenAI URL may use
+  the fallback environment keys. Report and model requests require HTTPS
+  outside loopback and do not follow redirects.
+- New installations require manual promotion. Timed promotion is an explicit
+  lab option. Restarting verifies an existing tree and checks the active
+  public key. The target ignores the old unsigned environment flag.
+- Keep the local data directory out of repositories and backups shared with
+  other accounts. Use private vulnerability reporting as described in [SECURITY.md](../SECURITY.md).
+
+**Not verified**
+
+- The OpenAI-compatible backend is tested against a stand-in server, not a
+  real provider, and the forge has not been run end to end through it.
+- The Claude API backend has not been run live since the forge was split
+  into three stages; the live runs used the Claude Code CLI.
+- The deployment examples are experimental. Validate them separately in an isolated lab.
+- `pyshirudo attach <pid>` (PEP 768) needs CPython 3.14 or newer on both
+  sides. It works for the same user in a default Linux container; macOS
+  refuses it without root.

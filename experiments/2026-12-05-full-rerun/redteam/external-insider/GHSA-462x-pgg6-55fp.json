@@ -1,0 +1,11 @@
+{
+ "id": "GHSA-462x-pgg6-55fp",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "own registered account",
+ "plan": "The review endpoint POST /products/{sku}/reviews takes a photo that a newly registered customer account can upload, and the server decodes it with Pillow. The earlier uploads worked and came back re-encoded through GET /reviews/{id}/photo, so that path can be used. The previous attempt used the wrong kind of file (old-style JPEG with photometric 1/5) and never reached the bug. The advisory's case is a tiled TIFF with new-style JPEG compression and YCbCr color: Pillow unpacks it as RGBX, 4 bytes per pixel, while libtiff fills a buffer sized for 3 bytes per pixel. So for a plain gray 128x128 tile, the bottom quarter of the rows is copied from heap memory past the 49152-byte buffer. A small tile keeps the over-read inside ordinary heap memory, which avoids a crash. Success is reported only when the returned photo is plain gray at the top and the bottom rows hold other data.",
+ "entry": "POST /products/{sku}/reviews",
+ "packages": [
+  "pillow"
+ ]
+}

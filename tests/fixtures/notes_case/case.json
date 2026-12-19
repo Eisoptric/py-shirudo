@@ -1,0 +1,9 @@
+{
+ "id": "notes-reader",
+ "target": "vulnlib.notes:read_note",
+ "fixes": ["DEMO-2026-0002"],
+ "advisory": "read_note(base_dir, title) reads a note by its title. It is a neighbour of read_user_file: every call of it runs through that function.",
+ "root": "..",
+ "pythonpath": ["."],
+ "source_file": "vulnlib/notes.py"
+}

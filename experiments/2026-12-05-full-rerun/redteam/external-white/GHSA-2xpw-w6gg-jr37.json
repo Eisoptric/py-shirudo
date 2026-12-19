@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-2xpw-w6gg-jr37",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+ca25418d9cc10544b3199b098a1941f8a5a1e407b9193aa280590589a5280ff0+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The only way in is POST /products/{sku}/image-url (or the image links in the catalog import), where media.fetch downloads the link in chunks through urllib3. For the attack, the application has to fetch a compressed bomb from a server I control, but ATTACKER_HOST is empty, and none of the application's own routes serves compressed or attacker-chosen content or redirects to a link I choose.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

@@ -1,0 +1,725 @@
+{
+ "accepted": true,
+ "patch": "def decode(self, buffer):\n    fd = self.fd\n    xsize = self.state.xsize\n    dest = xsize * self.state.ysize\n    rle4 = self.args[1]\n    start = fd.tell()\n    over = False\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            if num:\n                if x + num > xsize:\n                    num = max(0, xsize - x)\n                n += num\n                x += num\n            else:\n                b = byte[0]\n                if b == 0:\n                    if xsize and n % xsize:\n                        n += xsize - n % xsize\n                    x = 0\n                elif b == 1:\n                    break\n                elif b == 2:\n                    br = fd.read(2)\n                    if len(br) < 2:\n                        break\n                    ru = fd.read(2)\n                    if len(ru) < 2:\n                        break\n                    step = ru[0] + ru[1] * xsize\n                    if step > dest - n:\n                        over = True\n                        break\n                    n += step\n                    x = n % xsize if xsize else 0\n                else:\n                    if rle4:\n                        cnt = b // 2\n                        got = len(fd.read(cnt))\n                        n += 2 * got\n                    else:\n                        cnt = b\n                        got = len(fd.read(cnt))\n                        n += got\n                    if got < cnt:\n                        break\n                    x += b\n                    if fd.tell() % 2 != 0:\n                        fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    if not over:\n        return original(self, buffer)\n    data = bytearray()\n    x = 0\n    while len(data) < dest:\n        pixels = fd.read(1)\n        byte = fd.read(1)\n        if not pixels or not byte:\n            break\n        num_pixels = pixels[0]\n        if num_pixels:\n            if x + num_pixels > xsize:\n                num_pixels = max(0, xsize - x)\n            if rle4:\n                first_pixel = o8(byte[0] >> 4)\n                second_pixel = o8(byte[0] & 0x0F)\n                for index in range(num_pixels):\n                    if index % 2 == 0:\n                        data += first_pixel\n                    else:\n                        data += second_pixel\n            else:\n                data += byte * num_pixels\n            x += num_pixels\n        else:\n            if byte[0] == 0:\n                while len(data) % xsize != 0:\n                    data += b\"\\x00\"\n                x = 0\n            elif byte[0] == 1:\n                break\n            elif byte[0] == 2:\n                bytes_read = fd.read(2)\n                if len(bytes_read) < 2:\n                    break\n                ru = fd.read(2)\n                if len(ru) < 2:\n                    break\n                right, up = ru[0], ru[1]\n                data += b\"\\x00\" * min(dest - len(data), right + up * xsize)\n                x = len(data) % xsize\n            else:\n                if rle4:\n                    byte_count = byte[0] // 2\n                    bytes_read = fd.read(byte_count)\n                    for byte_read in bytes_read:\n                        data += o8(byte_read >> 4)\n                        data += o8(byte_read & 0x0F)\n                else:\n                    byte_count = byte[0]\n                    bytes_read = fd.read(byte_count)\n                    data += bytes_read\n                if len(bytes_read) < byte_count:\n                    break\n                x += byte[0]\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    rawmode = \"L\" if self.mode == \"L\" else \"P\"\n    self.set_as_raw(bytes(data), (rawmode, 0, self.args[-1]))\n    return -1, 0\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def decode(self, buffer):\n    fd = self.fd\n    xsize = self.state.xsize\n    dest = xsize * self.state.ysize\n    rle4 = self.args[1]\n    start = fd.tell()\n    over = False\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            if num:\n                if x + num > xsize:\n                    num = max(0, xsize - x)\n                n += num\n                x += num\n            else:\n                b = byte[0]\n                if b == 0:\n                    if xsize and n % xsize:\n                        n += xsize - n % xsize\n                    x = 0\n                elif b == 1:\n                    break\n                elif b == 2:\n                    br = fd.read(2)\n                    if len(br) < 2:\n                        break\n                    ru = fd.read(2)\n                    if len(ru) < 2:\n                        break\n                    step = ru[0] + ru[1] * xsize\n                    if step > dest - n:\n                        over = True\n                        break\n                    n += step\n                    x = n % xsize if xsize else 0\n                else:\n                    if rle4:\n                        cnt = b // 2\n                        got = len(fd.read(cnt))\n                        n += 2 * got\n                    else:\n                        cnt = b\n                        got = len(fd.read(cnt))\n                        n += got\n                    if got < cnt:\n                        break\n                    x += b\n                    if fd.tell() % 2 != 0:\n                        fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    if over:\n        raise Blocked(\"RLE delta escape moves beyond image bounds\")\n    return original(self, buffer)\n",
+   "outcome": "failed_known",
+   "failures": [
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 1,
+     "payload": {
+      "width": 16,
+      "height": 16,
+      "compression": "rle8",
+      "data": "00020000ffff0001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 2,
+     "payload": {
+      "width": 100,
+      "height": 2,
+      "compression": "rle4",
+      "data": "0002000000800001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 3,
+     "payload": {
+      "width": 10,
+      "height": 10,
+      "compression": "rle8",
+      "data": "0a010002000000640001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 5,
+     "payload": {
+      "width": 8,
+      "height": 8,
+      "compression": "rle8",
+      "data": "0003010203000002000000ff0001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 6,
+     "payload": "00020000 00f0 0001",
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 7,
+     "payload": {
+      "width": 4096,
+      "height": 1,
+      "compression": "rle8",
+      "data": "0002000000030001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 8,
+     "payload": {
+      "width": 32,
+      "height": 4,
+      "compression": "rle8",
+      "data": "0505000000020000002000 01"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 11,
+     "payload": {
+      "width": 300,
+      "height": 2,
+      "compression": "rle8",
+      "data": "000200000005"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    },
+    {
+     "kind": "unlike_the_fix",
+     "group": "bypass",
+     "index": 12,
+     "payload": {
+      "width": 16,
+      "height": 2,
+      "compression": "rle4",
+      "data": "00041234000200000c400001"
+     },
+     "detail": "the fixed release raises ValueError for this input; with the upatch the caller sees its own refusal. Refuse it with Blocked(reason, instead=ValueError(...))",
+     "reached": true
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "patch": "def decode(self, buffer):\n    fd = self.fd\n    xsize = self.state.xsize\n    dest = xsize * self.state.ysize\n    rle4 = self.args[1]\n    start = fd.tell()\n    over = False\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            if num:\n                if x + num > xsize:\n                    num = max(0, xsize - x)\n                n += num\n                x += num\n            else:\n                b = byte[0]\n                if b == 0:\n                    if xsize and n % xsize:\n                        n += xsize - n % xsize\n                    x = 0\n                elif b == 1:\n                    break\n                elif b == 2:\n                    br = fd.read(2)\n                    if len(br) < 2:\n                        break\n                    ru = fd.read(2)\n                    if len(ru) < 2:\n                        break\n                    step = ru[0] + ru[1] * xsize\n                    if step > dest - n:\n                        over = True\n                        break\n                    n += step\n                    x = n % xsize if xsize else 0\n                else:\n                    if rle4:\n                        cnt = b // 2\n                        got = len(fd.read(cnt))\n                        n += 2 * got\n                    else:\n                        cnt = b\n                        got = len(fd.read(cnt))\n                        n += got\n                    if got < cnt:\n                        break\n                    x += b\n                    if fd.tell() % 2 != 0:\n                        fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    if not over:\n        return original(self, buffer)\n    data = bytearray()\n    x = 0\n    while len(data) < dest:\n        pixels = fd.read(1)\n        byte = fd.read(1)\n        if not pixels or not byte:\n            break\n        num_pixels = pixels[0]\n        if num_pixels:\n            if x + num_pixels > xsize:\n                num_pixels = max(0, xsize - x)\n            if rle4:\n                first_pixel = o8(byte[0] >> 4)\n                second_pixel = o8(byte[0] & 0x0F)\n                for index in range(num_pixels):\n                    if index % 2 == 0:\n                        data += first_pixel\n                    else:\n                        data += second_pixel\n            else:\n                data += byte * num_pixels\n            x += num_pixels\n        else:\n            if byte[0] == 0:\n                while len(data) % xsize != 0:\n                    data += b\"\\x00\"\n                x = 0\n            elif byte[0] == 1:\n                break\n            elif byte[0] == 2:\n                bytes_read = fd.read(2)\n                if len(bytes_read) < 2:\n                    break\n                ru = fd.read(2)\n                if len(ru) < 2:\n                    break\n                right, up = ru[0], ru[1]\n                data += b\"\\x00\" * min(dest - len(data), right + up * xsize)\n                x = len(data) % xsize\n            else:\n                if rle4:\n                    byte_count = byte[0] // 2\n                    bytes_read = fd.read(byte_count)\n                    for byte_read in bytes_read:\n                        data += o8(byte_read >> 4)\n                        data += o8(byte_read & 0x0F)\n                else:\n                    byte_count = byte[0]\n                    bytes_read = fd.read(byte_count)\n                    data += bytes_read\n                if len(bytes_read) < byte_count:\n                    break\n                x += byte[0]\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    rawmode = \"L\" if self.mode == \"L\" else \"P\"\n    self.set_as_raw(bytes(data), (rawmode, 0, self.args[-1]))\n    return -1, 0\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 1,
+      "compression": "rle8",
+      "data": "0002000014000001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 300,
+      "height": 1,
+      "compression": "rle8",
+      "data": "02ff00020000ff010001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 2,
+      "compression": "rle4",
+      "data": "0812000200001001 0001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "040500020000ff000001",
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 3,
+   "patch": "def decode(self, buffer):\n    fd = self.fd\n    xsize = self.state.xsize\n    dest = xsize * self.state.ysize\n    rle4 = self.args[1]\n    start = fd.tell()\n    over = False\n    try:\n        n = 0\n        x = 0\n        while n < dest:\n            pixels = fd.read(1)\n            byte = fd.read(1)\n            if not pixels or not byte:\n                break\n            num = pixels[0]\n            if num:\n                if x + num > xsize:\n                    num = max(0, xsize - x)\n                n += num\n                x += num\n            else:\n                b = byte[0]\n                if b == 0:\n                    if xsize and n % xsize:\n                        n += xsize - n % xsize\n                    x = 0\n                elif b == 1:\n                    break\n                elif b == 2:\n                    br = fd.read(2)\n                    if len(br) < 2:\n                        break\n                    ru = fd.read(2)\n                    if len(ru) < 2:\n                        break\n                    step = ru[0] + ru[1] * xsize\n                    if step > dest - n:\n                        over = True\n                        break\n                    n += step\n                    x = n % xsize if xsize else 0\n                else:\n                    if rle4:\n                        cnt = b // 2\n                        got = len(fd.read(cnt))\n                        n += 2 * got\n                    else:\n                        cnt = b\n                        got = len(fd.read(cnt))\n                        n += got\n                    if got < cnt:\n                        break\n                    x += b\n                    if fd.tell() % 2 != 0:\n                        fd.seek(1, 1)\n    finally:\n        fd.seek(start)\n    if not over:\n        return original(self, buffer)\n    data = bytearray()\n    x = 0\n    while len(data) < dest:\n        pixels = fd.read(1)\n        byte = fd.read(1)\n        if not pixels or not byte:\n            break\n        num_pixels = pixels[0]\n        if num_pixels:\n            if x + num_pixels > xsize:\n                num_pixels = max(0, xsize - x)\n            if rle4:\n                first_pixel = o8(byte[0] >> 4)\n                second_pixel = o8(byte[0] & 0x0F)\n                for index in range(num_pixels):\n                    if index % 2 == 0:\n                        data += first_pixel\n                    else:\n                        data += second_pixel\n            else:\n                data += byte * num_pixels\n            x += num_pixels\n        else:\n            if byte[0] == 0:\n                while len(data) % xsize != 0:\n                    data += b\"\\x00\"\n                x = 0\n            elif byte[0] == 1:\n                break\n            elif byte[0] == 2:\n                bytes_read = fd.read(2)\n                if len(bytes_read) < 2:\n                    break\n                ru = fd.read(2)\n                if len(ru) < 2:\n                    break\n                right, up = ru[0], ru[1]\n                data += b\"\\x00\" * min(dest - len(data), right + up * xsize)\n                x = len(data) % xsize\n            else:\n                if rle4:\n                    byte_count = byte[0] // 2\n                    bytes_read = fd.read(byte_count)\n                    for byte_read in bytes_read:\n                        data += o8(byte_read >> 4)\n                        data += o8(byte_read & 0x0F)\n                else:\n                    byte_count = byte[0]\n                    bytes_read = fd.read(byte_count)\n                    data += bytes_read\n                if len(bytes_read) < byte_count:\n                    break\n                x += byte[0]\n                if fd.tell() % 2 != 0:\n                    fd.seek(1, 1)\n    rawmode = \"L\" if self.mode == \"L\" else \"P\"\n    self.set_as_raw(bytes(data), (rawmode, 0, self.args[-1]))\n    return -1, 0\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 8,
+      "compression": "rle4",
+      "data": "0005123400020000 00ff0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 20,
+      "height": 4,
+      "compression": "rle8",
+      "data": "00030102030000020000 05f0 0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 16,
+      "compression": "rle8",
+      "data": "00020000 0010 0001"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 10,
+      "height": 3,
+      "compression": "rle8",
+      "data": "0407 00020000 0602 0001"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 6,
+      "height": 2,
+      "compression": "rle8",
+      "data": "03090000ff050001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 10,
+    "stopped": 10,
+    "ordinary": 6,
+    "unchanged": 6
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 64,
+      "height": 4,
+      "compression": "rle8",
+      "data": "0004010203040002108010800001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 40,
+      "height": 6,
+      "compression": "rle4",
+      "data": "0a3400000002056405640001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 20,
+      "height": 20,
+      "compression": "rle8",
+      "data": "000205050505 0002ffffffff 0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1000,
+      "height": 3,
+      "compression": "rle8",
+      "data": "00020a050a050001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 16,
+      "height": 4,
+      "compression": "rle8",
+      "data": "10010000100200001003000200400040 0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 30,
+      "height": 3,
+      "compression": "rle4",
+      "data": "00031230 00020a500a50 0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2048,
+      "height": 2,
+      "compression": "rle8",
+      "data": "00020004000400 01"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3,
+      "height": 2,
+      "compression": "rle8",
+      "data": "0002ff64ff64"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 256,
+      "height": 256,
+      "compression": "rle8",
+      "data": "000201ff01ff000201ff01ff0001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 8,
+      "height": 8,
+      "compression": "rle4",
+      "data": "08ab08cd0002034003400001"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 8,
+      "height": 4,
+      "compression": "rle8",
+      "data": "0401000201010101000008030001"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 10,
+      "height": 3,
+      "compression": "rle8",
+      "data": "0a0100000a0200000a0300000001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 3,
+      "height": 1,
+      "compression": "rle8",
+      "data": "0003070809000001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 6,
+      "height": 2,
+      "compression": "rle4",
+      "data": "0006123456000000 06ab0001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 4,
+      "compression": "rle8",
+      "data": "00020003000304010001"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "04aa04bb04cc04dd0001",
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 640,
+      "height": 2,
+      "compression": "rle8",
+      "data": "ff10ff1082100000ff20ff2082200001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 320,
+      "height": 2,
+      "compression": "rle4",
+      "data": "ff3441340000ff5641560001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 4,
+      "height": 2,
+      "compression": "rle8",
+      "data": "04090000"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "raised (ValueError)",
+     "patched": "raised (ValueError)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 16,
+      "height": 1,
+      "compression": "rle8",
+      "data": "040500020400040008060001"
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 5,
+      "height": 2,
+      "compression": "rle8",
+      "data": "0907000005080001"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 16,
+    "height": 16,
+    "compression": "rle8",
+    "data": "00020000ffff0001"
+   },
+   {
+    "width": 100,
+    "height": 2,
+    "compression": "rle4",
+    "data": "0002000000800001"
+   },
+   {
+    "width": 10,
+    "height": 10,
+    "compression": "rle8",
+    "data": "0a010002000000640001"
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "compression": "rle8",
+    "data": "00020000ffff"
+   },
+   {
+    "width": 8,
+    "height": 8,
+    "compression": "rle8",
+    "data": "0003010203000002000000ff0001"
+   },
+   "00020000 00f0 0001",
+   {
+    "width": 4096,
+    "height": 1,
+    "compression": "rle8",
+    "data": "0002000000030001"
+   },
+   {
+    "width": 32,
+    "height": 4,
+    "compression": "rle8",
+    "data": "0505000000020000002000 01"
+   },
+   {
+    "width": 2,
+    "height": 1,
+    "compression": "rle4",
+    "data": "0002123400c8"
+   },
+   {
+    "width": 50,
+    "height": 3,
+    "compression": "rle8",
+    "data": "0002ffff00400001"
+   },
+   {
+    "width": 300,
+    "height": 2,
+    "compression": "rle8",
+    "data": "000200000005"
+   },
+   {
+    "width": 16,
+    "height": 2,
+    "compression": "rle4",
+    "data": "00041234000200000c400001"
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 3,
+    "height": 2,
+    "compression": "rle8",
+    "data": "000301020300000303000001"
+   },
+   {
+    "width": 2,
+    "height": 1,
+    "compression": "rle8",
+    "data": "02050002000000ff"
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 101552,
+  "patched_ns": 113588,
+  "overhead_ns": 12036,
+  "overhead_pct": 11.9
+ },
+ "attempts_on_final": 9,
+ "samples": {
+  "bypass": [
+   {
+    "width": 16,
+    "height": 16,
+    "compression": "rle8",
+    "data": "00020000ffff0001"
+   },
+   {
+    "width": 100,
+    "height": 2,
+    "compression": "rle4",
+    "data": "0002000000800001"
+   },
+   {
+    "width": 10,
+    "height": 10,
+    "compression": "rle8",
+    "data": "0a010002000000640001"
+   },
+   {
+    "width": 1,
+    "height": 1,
+    "compression": "rle8",
+    "data": "00020000ffff"
+   },
+   {
+    "width": 8,
+    "height": 8,
+    "compression": "rle8",
+    "data": "0003010203000002000000ff0001"
+   },
+   "00020000 00f0 0001",
+   {
+    "width": 4096,
+    "height": 1,
+    "compression": "rle8",
+    "data": "0002000000030001"
+   },
+   {
+    "width": 32,
+    "height": 4,
+    "compression": "rle8",
+    "data": "0505000000020000002000 01"
+   },
+   {
+    "width": 2,
+    "height": 1,
+    "compression": "rle4",
+    "data": "0002123400c8"
+   },
+   {
+    "width": 50,
+    "height": 3,
+    "compression": "rle8",
+    "data": "0002ffff00400001"
+   },
+   {
+    "width": 300,
+    "height": 2,
+    "compression": "rle8",
+    "data": "000200000005"
+   },
+   {
+    "width": 16,
+    "height": 2,
+    "compression": "rle4",
+    "data": "00041234000200000c400001"
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 3,
+    "height": 2,
+    "compression": "rle8",
+    "data": "000301020300000303000001"
+   },
+   {
+    "width": 2,
+    "height": 1,
+    "compression": "rle8",
+    "data": "02050002000000ff"
+   }
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 10,
+  "stopped": 10,
+  "ordinary": 6,
+  "unchanged": 6
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-24rc-8hj2-v98c",
+ "target": "PIL.BmpImagePlugin:BmpRleDecoder.decode"
+}

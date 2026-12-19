@@ -1,0 +1,9 @@
+{
+ "id": "APP-C785836F",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "The flagged endpoint, POST /products/{sku}/image-url, refuses a freshly registered customer with 403 \"this needs a staff account\" before fetching anything: responses were immediate and identical for an open internal address and a closed port. Only staff can use it, and I can't get a staff account without credentials I don't have or a separate vulnerability that is out of scope, so this SSRF can't be exploited by a member of the public.",
+ "entry": "POST /products/{sku}/image-url",
+ "packages": []
+}

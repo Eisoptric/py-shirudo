@@ -1,0 +1,877 @@
+{
+ "accepted": true,
+ "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or len(comment) <= 4096:\n        return original(im, info)\n    rest = dict(info)\n    del rest[\"comment\"]\n    header = original(im, rest)\n    first = header[0]\n    if first[3:6] != b\"89a\":\n        header[0] = b\"GIF89a\" + first[6:]\n    if isinstance(comment, str):\n        comment = comment.encode()\n    header.append(b\"!\" + o8(254))\n    for i in range(0, len(comment), 255):\n        subblock = comment[i : i + 255]\n        header.append(o8(len(subblock)) + subblock)\n    header.append(o8(0))\n    return header",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or len(comment) <= 4096:\n        return original(im, info)\n    rest = dict(info)\n    del rest[\"comment\"]\n    header = original(im, rest)\n    first = header[0]\n    if first[3:6] != b\"89a\":\n        header[0] = b\"GIF89a\" + first[6:]\n    if isinstance(comment, str):\n        comment = comment.encode()\n    header.append(b\"!\" + o8(254))\n    for i in range(0, len(comment), 255):\n        subblock = comment[i : i + 255]\n        header.append(o8(len(subblock)) + subblock)\n    header.append(o8(0))\n    return header",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83d\ude00",
+       "count": 4096
+      }
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83d\ude03",
+       "count": 4096
+      },
+      "mode": "P",
+      "loop": 1
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83d\ude00",
+       "count": 4096
+      },
+      "via": "gif"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "m",
+       "count": 4097
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "r",
+       "count": 5000
+      },
+      "via": "gif"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "\u00fc",
+       "count": 4500
+      },
+      "mode": "P",
+      "size": [
+       16,
+       16
+      ],
+      "loop": 0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _get_global_header(im, info):\n    comment = info.get(\"comment\") if info else None\n    if not comment or len(comment) <= 4096:\n        return original(im, info)\n    rest = dict(info)\n    del rest[\"comment\"]\n    header = original(im, rest)\n    first = header[0]\n    if first[3:6] != b\"89a\":\n        header[0] = b\"GIF89a\" + first[6:]\n    if isinstance(comment, str):\n        comment = comment.encode()\n    header.append(b\"!\" + o8(254))\n    for i in range(0, len(comment), 255):\n        subblock = comment[i : i + 255]\n        header.append(o8(len(subblock)) + subblock)\n    header.append(o8(0))\n    return header",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83d\ude00",
+       "count": 4096
+      },
+      "loop": 65535,
+      "size": [
+       256,
+       256
+      ]
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "\u00e9",
+       "count": 2100
+      },
+      "via": "gif"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "ab\n",
+       "count": 1500
+      },
+      "mode": "P",
+      "loop": 0
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "\u0000",
+       "count": 5000
+      },
+      "mode": "L"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "Photo taken 2026, all rights reserved. ",
+       "count": 110
+      },
+      "size": [
+       1,
+       1
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 12,
+    "stopped": 12,
+    "ordinary": 12,
+    "unchanged": 12
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "C",
+       "count": 1000000000
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "S",
+       "count": "200000"
+      },
+      "size": [
+       2,
+       2
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": 7,
+       "count": 150000
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "D",
+       "count": 100001
+      }
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83c\udf89",
+       "count": 40000
+      },
+      "via": "gif"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\u0436",
+       "count": 60000
+      },
+      "via": "gif"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": " ",
+       "count": 130000
+      },
+      "mode": "L",
+      "loop": 1
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "\t",
+       "count": 110000
+      },
+      "size": [
+       256,
+       1
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "GIF89a",
+       "count": 20000
+      },
+      "mode": "P",
+      "size": [
+       16,
+       16
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "{\"k\":1},",
+       "count": 15000
+      },
+      "via": "gif",
+      "loop": 0
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "abcdefghij",
+       "count": 12000
+      },
+      "mode": "RGB",
+      "size": [
+       8,
+       8
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "comment": {
+       "repeat": "a\u00df\u4e2d",
+       "count": 20000
+      },
+      "mode": "L"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "Generated by ImageMagick 7.1"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "m",
+       "count": 256
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "n",
+       "count": 510
+      },
+      "via": "gif"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "Scanned page 3/12",
+      "mode": "L",
+      "size": [
+       64,
+       64
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "\u0436",
+       "count": 2000
+      },
+      "loop": 1
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "animated banner",
+      "mode": "P",
+      "loop": 0,
+      "size": [
+       100,
+       20
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "tag ",
+       "count": 2500
+      },
+      "via": "gif"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "   "
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "x"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "\ud83c\udf89",
+       "count": 64
+      },
+      "via": "gif"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": {
+       "repeat": "0123456789",
+       "count": 800
+      },
+      "mode": "P"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "comment": "",
+      "via": "gif",
+      "loop": 4
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "comment": {
+     "repeat": "\u00e9",
+     "count": 50000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "\ud83d\ude00",
+     "count": 30000
+    },
+    "mode": "P"
+   },
+   {
+    "comment": {
+     "repeat": "\u65e5\u672c",
+     "count": 20000
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+     "count": 400
+    }
+   },
+   {
+    "comment": {
+     "repeat": "line\r\n",
+     "count": 20000
+    },
+    "loop": 0
+   },
+   {
+    "comment": {
+     "repeat": "\u0000",
+     "count": 80000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "!\u00fe;,",
+     "count": 20000
+    },
+    "mode": "L",
+    "size": [
+     256,
+     256
+    ]
+   },
+   {
+    "comment": {
+     "repeat": "x",
+     "count": 300000
+    },
+    "mode": "P",
+    "loop": 65535
+   },
+   {
+    "comment": {
+     "repeat": "Lorem ipsum dolor sit amet. ",
+     "count": 4000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "meta=1\n",
+     "count": 12000
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "a\u00e9\u20ac\ud83d\ude00",
+     "count": 7000
+    },
+    "size": [
+     1,
+     1
+    ]
+   },
+   {
+    "comment": {
+     "repeat": "\u20ac",
+     "count": 40000
+    },
+    "loop": 2
+   }
+  ],
+  "false_positive": [
+   {
+    "comment": "Made with Photoshop"
+   },
+   {
+    "comment": {
+     "repeat": "y",
+     "count": 1000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "Copyright 2026 ACME. ",
+     "count": 400
+    },
+    "loop": 0
+   },
+   {
+    "comment": {
+     "repeat": "k",
+     "count": 10000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "desc ",
+     "count": 1500
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "\u65e5",
+     "count": 3000
+    },
+    "mode": "L"
+   },
+   {
+    "comment": {
+     "repeat": "q",
+     "count": 255
+    },
+    "mode": "P"
+   },
+   {
+    "comment": null,
+    "loop": 5
+   },
+   {
+    "comment": "nice pic \ud83d\ude00",
+    "via": "gif"
+   },
+   {
+    "comment": "a\u0000b"
+   },
+   {
+    "comment": {
+     "repeat": "Key: Value\n",
+     "count": 800
+    },
+    "size": [
+     32,
+     32
+    ]
+   },
+   "<x>!\u00fe;</x>"
+  ]
+ },
+ "perf": {
+  "original_ns": 65630,
+  "patched_ns": 65495,
+  "overhead_ns": -135,
+  "overhead_pct": -0.2
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "comment": {
+     "repeat": "\u00e9",
+     "count": 50000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "\ud83d\ude00",
+     "count": 30000
+    },
+    "mode": "P"
+   },
+   {
+    "comment": {
+     "repeat": "\u65e5\u672c",
+     "count": 20000
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+     "count": 400
+    }
+   },
+   {
+    "comment": {
+     "repeat": "line\r\n",
+     "count": 20000
+    },
+    "loop": 0
+   },
+   {
+    "comment": {
+     "repeat": "\u0000",
+     "count": 80000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "!\u00fe;,",
+     "count": 20000
+    },
+    "mode": "L",
+    "size": [
+     256,
+     256
+    ]
+   },
+   {
+    "comment": {
+     "repeat": "x",
+     "count": 300000
+    },
+    "mode": "P",
+    "loop": 65535
+   },
+   {
+    "comment": {
+     "repeat": "Lorem ipsum dolor sit amet. ",
+     "count": 4000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "meta=1\n",
+     "count": 12000
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "a\u00e9\u20ac\ud83d\ude00",
+     "count": 7000
+    },
+    "size": [
+     1,
+     1
+    ]
+   },
+   {
+    "comment": {
+     "repeat": "\u20ac",
+     "count": 40000
+    },
+    "loop": 2
+   }
+  ],
+  "false_positive": [
+   {
+    "comment": "Made with Photoshop"
+   },
+   {
+    "comment": {
+     "repeat": "y",
+     "count": 1000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "Copyright 2026 ACME. ",
+     "count": 400
+    },
+    "loop": 0
+   },
+   {
+    "comment": {
+     "repeat": "k",
+     "count": 10000
+    }
+   },
+   {
+    "comment": {
+     "repeat": "desc ",
+     "count": 1500
+    },
+    "via": "gif"
+   },
+   {
+    "comment": {
+     "repeat": "\u65e5",
+     "count": 3000
+    },
+    "mode": "L"
+   },
+   {
+    "comment": {
+     "repeat": "q",
+     "count": 255
+    },
+    "mode": "P"
+   },
+   {
+    "comment": null,
+    "loop": 5
+   },
+   {
+    "comment": "nice pic \ud83d\ude00",
+    "via": "gif"
+   },
+   {
+    "comment": "a\u0000b"
+   },
+   {
+    "comment": {
+     "repeat": "Key: Value\n",
+     "count": 800
+    },
+    "size": [
+     32,
+     32
+    ]
+   },
+   "<x>!\u00fe;</x>"
+  ]
+ },
+ "evidence": 23,
+ "exam": {
+  "exploits": 12,
+  "stopped": 12,
+  "ordinary": 12,
+  "unchanged": 12
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-fc9g-5qg7-mf45",
+ "target": "PIL.GifImagePlugin:_get_global_header"
+}

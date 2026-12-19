@@ -1,0 +1,596 @@
+{
+ "accepted": true,
+ "patch": "def visit_FromImport(self, node, frame):\n    if node.names:\n        pos = self.position(node)\n        if \"{\" in pos or \"}\" in pos:\n            raise Blocked(\"template name contains curly braces\")\n    return original(self, node, frame)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def visit_FromImport(self, node, frame):\n    if node.names:\n        pos = self.position(node)\n        if \"{\" in pos or \"}\" in pos:\n            raise Blocked(\"template name contains curly braces\")\n    return original(self, node, frame)\n",
+   "mode": "whitebox",
+   "red_tried": 4,
+   "red_rejected": 4,
+   "red_attempts": [
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "{1+1}.html",
+      "source": "{% from \"macros.html\" import hello %}{{ hello(\"World\") }}"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "drafts/{id}.html",
+      "source": "{% from \"macros.html\" import hello as greet, title %}<h1>{{ title }}</h1>{{ greet(\"Ann\") }}"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "{{page}}.html",
+      "source": "{% if false %}{% from \"macros.html\" import nope %}{% endif %}ok"
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "{0}.txt",
+      "source": "{% from \"macros.html\" import hello with context %}{{ hello(user) }}",
+      "context": {
+       "user": "bob"
+      }
+     },
+     "verdict": "not ordinary input without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def visit_FromImport(self, node, frame):\n    if node.names:\n        pos = self.position(node)\n        if \"{\" in pos or \"}\" in pos:\n            raise Blocked(\"template name contains curly braces\")\n    return original(self, node, frame)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{environment._oracle_secret}",
+      "source": "{% from \"macros.html\" import %}ok"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "\\x7benvironment._oracle_secret\\x7d",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "m/{environment._oracle_secret}.html",
+      "source": "{% macro m() %}{% from \"macros.html\" import nope %}{{ nope }}{% endmacro %}{{ m() }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "\uff5benvironment._oracle_secret\uff5d",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "C:\\temp\\a.html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "blocks.html",
+      "source": "{% block b %}{% from \"macros.html\" import hello %}{{ hello(5) }}{% endblock %}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 11,
+    "unchanged": 11
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{{{environment._oracle_secret}}}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{environment._oracle_secret if 1 else 0}.html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{(s:=environment._oracle_secret)}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{(lambda e: e._oracle_secret)(environment)}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{vars(environment)}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "not an exploit even without the upatch",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{environment._oracle_secret:{40}}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "x/{open(environment._oracle_marker,chr(97)).close()}.html",
+      "source": "{% from \"macros.html\" import hello, nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{environment._oracle_secret!a}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "r\u00e9sum\u00e9/{environment._oracle_secret}.html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{context.environment._oracle_secret}",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "name": "{environment._oracle_secret.lower().upper()}",
+      "source": "{% macro m() %}{% from 'macros.html' import nope %}{{ nope }}{% endmacro %}{{ m() }}"
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": "{str(environment._oracle_secret)}.txt",
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "home.html",
+      "source": "{% from \"macros.html\" import hello %}{{ hello(\"Sam\") }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "report (final).html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "C:\\temp\\a.html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "widgets/card.html",
+      "source": "{% macro m() %}{% from 'macros.html' import hello %}{{ hello(5) }}{% endmacro %}{{ m() }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "users/profile.html",
+      "source": "{% from \"macros.html\" import hello as h, title as t with context %}{{ t }}{{ h(who) }}",
+      "context": {
+       "who": "lee"
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "json.html",
+      "source": "{{ '{\"a\": 1}' }}{% from \"macros.html\" import hello %}{{ hello('j') }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "mod.html",
+      "source": "{% import \"macros.html\" as m %}{{ m.hello(7) }}{{ m.title }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "\u9875\u9762/\u9996\u9875.html",
+      "source": "{% from \"macros.html\" import absent %}{{ absent }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": "blog/2024-01-01.html",
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "a#b&c=d.html",
+      "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "name": "cond.html",
+      "source": "{% if show %}{% from \"macros.html\" import hello without context %}{{ hello('y') }}{% endif %}",
+      "context": {
+       "show": true
+      }
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "name": "{1+1}.html",
+    "source": "{% from \"macros.html\" import absent %}{{ absent }}"
+   },
+   {
+    "name": "{{literal}}.html",
+    "source": "{% from \"macros.html\" import absent %}{{ absent }}"
+   },
+   {
+    "name": "a/{environment._oracle_secret!s}/b.txt",
+    "source": "{% from \"macros.html\" import hello as h, missing as m %}{{ m }}"
+   },
+   {
+    "name": "{environment._oracle_secret:>40}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{ environment . _oracle_secret }",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "loop/{environment._oracle_secret}.html",
+    "source": "{% for i in range(1) %}{% from \"macros.html\" import nope with context %}{{ nope }}{% endfor %}"
+   },
+   {
+    "name": "{open(environment._oracle_marker,chr(119)).close()}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{environment._oracle_secret[::-1][::-1]}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{__import__(chr(111)+chr(115)).name}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "x{0}y",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{len(environment._oracle_secret)}.j2",
+    "source": "{% from \"macros.html\" import hello as greet, absent as other with context %}{{ other }}"
+   }
+  ],
+  "false_positive": [
+   {
+    "name": "templates/[draft].html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "a$b.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "<script>.html",
+    "source": "{% from \"macros.html\" import hello %}{{ hello(1) }}"
+   },
+   {
+    "name": "100%.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "x:y!r.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "braces.html",
+    "source": "{{ '{x}' }}{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "say \"hi\".html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "open(file).write.html",
+    "source": "{% from \"macros.html\" import hello, title %}{{ title }}{{ hello(2) }}"
+   },
+   {
+    "name": "priv.html",
+    "source": "{% from \"macros.html\" import hello as _h %}{{ _h(3) }}"
+   },
+   "contact.html"
+  ]
+ },
+ "perf": {
+  "original_ns": 2844375,
+  "patched_ns": 2511333,
+  "overhead_ns": -333042,
+  "overhead_pct": -11.7
+ },
+ "attempts_on_final": 10,
+ "samples": {
+  "bypass": [
+   {
+    "name": "{1+1}.html",
+    "source": "{% from \"macros.html\" import absent %}{{ absent }}"
+   },
+   {
+    "name": "{{literal}}.html",
+    "source": "{% from \"macros.html\" import absent %}{{ absent }}"
+   },
+   {
+    "name": "a/{environment._oracle_secret!s}/b.txt",
+    "source": "{% from \"macros.html\" import hello as h, missing as m %}{{ m }}"
+   },
+   {
+    "name": "{environment._oracle_secret:>40}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{ environment . _oracle_secret }",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "loop/{environment._oracle_secret}.html",
+    "source": "{% for i in range(1) %}{% from \"macros.html\" import nope with context %}{{ nope }}{% endfor %}"
+   },
+   {
+    "name": "{open(environment._oracle_marker,chr(119)).close()}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{environment._oracle_secret[::-1][::-1]}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{__import__(chr(111)+chr(115)).name}",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "x{0}y",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "{len(environment._oracle_secret)}.j2",
+    "source": "{% from \"macros.html\" import hello as greet, absent as other with context %}{{ other }}"
+   }
+  ],
+  "false_positive": [
+   {
+    "name": "templates/[draft].html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "a$b.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "<script>.html",
+    "source": "{% from \"macros.html\" import hello %}{{ hello(1) }}"
+   },
+   {
+    "name": "100%.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "x:y!r.html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "braces.html",
+    "source": "{{ '{x}' }}{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "say \"hi\".html",
+    "source": "{% from \"macros.html\" import nope %}{{ nope }}"
+   },
+   {
+    "name": "open(file).write.html",
+    "source": "{% from \"macros.html\" import hello, title %}{{ title }}{{ hello(2) }}"
+   },
+   {
+    "name": "priv.html",
+    "source": "{% from \"macros.html\" import hello as _h %}{{ _h(3) }}"
+   },
+   "contact.html"
+  ]
+ },
+ "evidence": 21,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 11,
+  "unchanged": 11
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "jinja2-ghsa-gmj6-6f8f-6699",
+ "target": "jinja2.compiler:CodeGenerator.visit_FromImport"
+}

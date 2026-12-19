@@ -1,0 +1,8 @@
+{
+ "id": "GHSA-r73j-pqj5-w3x7",
+ "source_sha256": "059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-2:public-may-register",
+ "script": null,
+ "needs": null,
+ "plan": "Pillow can only write PDFs, not read them as images, and no endpoint open to me appears to run PdfParser on a PDF I supply.",
+ "entry": ""
+}

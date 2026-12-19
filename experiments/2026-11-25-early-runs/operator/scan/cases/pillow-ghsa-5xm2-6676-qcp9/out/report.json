@@ -1,0 +1,1533 @@
+{
+ "accepted": true,
+ "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        disposal = self.info.get(\"disposal\") if self.info else None\n        if rewind or disposal == 1 or disposal == 2:\n            w, h = self.size\n            try:\n                # Image._crop runs _decompression_bomb_check on the box size\n                # before touching the image argument; None makes it stop there.\n                self._crop(None, (0, 0, w, h))\n            except AttributeError:\n                pass\n            except Exception:\n                raise Blocked(\"APNG canvas exceeds decompression bomb limit\")\n    return original(self, frame, rewind)\n",
+ "rounds": [
+  {
+   "round": 1,
+   "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        disposal = self.info.get(\"disposal\") if self.info else None\n        if rewind or disposal == 1 or disposal == 2:\n            w, h = self.size\n            try:\n                # Image._crop runs _decompression_bomb_check on the box size\n                # before touching the image argument; None makes it stop there.\n                self._crop(None, (0, 0, w, h))\n            except AttributeError:\n                pass\n            except Exception:\n                raise Blocked(\"APNG canvas exceeds decompression bomb limit\")\n    return original(self, frame, rewind)\n",
+   "mode": "whitebox",
+   "red_tried": 6,
+   "red_rejected": 6,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 3000,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 257
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2000001,
+      "height": 1,
+      "color_type": 4,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 2147483647,
+      "color_type": 0,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1,
+        "blend_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1000,
+      "height": 2000,
+      "color_type": 0,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       },
+       {
+        "width": 1,
+        "height": 1,
+        "x": 5,
+        "y": 5
+       }
+      ]
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1500,
+      "height": 1300,
+      "default_image": true,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 2,
+        "height": 2,
+        "x": 10,
+        "y": 10
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1999,
+      "height": 1000,
+      "color_type": 3,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1,
+        "x": 1998,
+        "y": 999
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held"
+  },
+  {
+   "round": 2,
+   "patch": "def _seek(self, frame, rewind=False):\n    if frame == 0:\n        disposal = self.info.get(\"disposal\") if self.info else None\n        if rewind or disposal == 1 or disposal == 2:\n            w, h = self.size\n            try:\n                # Image._crop runs _decompression_bomb_check on the box size\n                # before touching the image argument; None makes it stop there.\n                self._crop(None, (0, 0, w, h))\n            except AttributeError:\n                pass\n            except Exception:\n                raise Blocked(\"APNG canvas exceeds decompression bomb limit\")\n    return original(self, frame, rewind)\n",
+   "mode": "whitebox",
+   "red_tried": 5,
+   "red_rejected": 5,
+   "red_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1415,
+      "height": 1414,
+      "color_type": 3,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1,
+        "blend_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 700,
+      "color_type": 4,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 513
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 2000,
+      "height": 1000,
+      "frames": [
+       {
+        "width": 2000,
+        "height": 1000,
+        "dispose_op": 1
+       },
+       {
+        "width": 10,
+        "height": 10,
+        "x": 5,
+        "y": 5
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1999,
+      "height": 1000,
+      "color_type": 2,
+      "frames": [
+       {
+        "width": 1999,
+        "height": 1000,
+        "dispose_op": 2
+       },
+       {
+        "width": 3,
+        "height": 3,
+        "x": 1996,
+        "y": 997,
+        "dispose_op": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1414,
+      "height": 1414,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       },
+       {
+        "width": 4,
+        "height": 4,
+        "x": 1410,
+        "y": 1410,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ],
+   "bypasses": [],
+   "false_positives": [],
+   "outcome": "held",
+   "exam": {
+    "exploits": 11,
+    "stopped": 11,
+    "ordinary": 9,
+    "unchanged": 9
+   },
+   "exam_attempts": [
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1415,
+      "height": 1415,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1000,
+      "height": 2001,
+      "color_type": 0,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2000001,
+      "height": 1,
+      "color_type": 4,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 3000,
+      "height": 2000,
+      "color_type": 6,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 1000,
+        "height": 1000,
+        "x": 500,
+        "y": 500,
+        "dispose_op": 2
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 65535,
+      "height": 65535,
+      "color_type": 3,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 10000,
+      "height": 10000,
+      "num_frames": 1,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2500,
+      "height": 2500,
+      "color_type": 2,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1,
+        "blend_op": 1,
+        "delay_num": 0,
+        "delay_den": 0
+       },
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1,
+      "height": 4000000,
+      "color_type": 0,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "y": 3999999,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2147483647,
+      "height": 2147483647,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 2100,
+      "height": 1000,
+      "color_type": 2,
+      "bit_depth": 16,
+      "num_plays": 1,
+      "frames": [
+       {
+        "width": 2100,
+        "height": 1000,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "bypass",
+     "payload": {
+      "width": 1500,
+      "height": 1500,
+      "num_frames": 3,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "x": 1499,
+        "y": 1499,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "stopped by the upatch",
+     "original": "returned normally and the exploit took effect",
+     "patched": "blocked (APNG canvas exceeds decompression bomb limit)",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1400,
+      "height": 1400,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1000,
+      "height": 2000,
+      "color_type": 0,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 1
+       },
+       {
+        "width": 4,
+        "height": 4,
+        "x": 10,
+        "y": 10
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1500,
+      "height": 1300,
+      "color_type": 2,
+      "frames": []
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": false
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 128,
+      "height": 128,
+      "frames": [
+       {
+        "width": 128,
+        "height": 128,
+        "dispose_op": 2
+       },
+       {
+        "width": 64,
+        "height": 64,
+        "x": 32,
+        "y": 32,
+        "dispose_op": 2
+       },
+       {
+        "width": 128,
+        "height": 128,
+        "blend_op": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 256,
+      "height": 256,
+      "color_type": 3,
+      "frames": [
+       {
+        "width": 256,
+        "height": 256,
+        "dispose_op": 1
+       },
+       {
+        "width": 100,
+        "height": 50,
+        "x": 156,
+        "y": 206,
+        "dispose_op": 1,
+        "blend_op": 1
+       },
+       {
+        "width": 256,
+        "height": 256
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 2048,
+      "height": 976,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 0
+       },
+       {
+        "width": 2,
+        "height": 2,
+        "dispose_op": 1
+       },
+       {
+        "width": 1,
+        "height": 1
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 100,
+      "height": 100,
+      "color_type": 2,
+      "bit_depth": 16,
+      "frames": [
+       {
+        "width": 100,
+        "height": 100,
+        "dispose_op": 2
+       },
+       {
+        "width": 50,
+        "height": 50,
+        "x": 50,
+        "y": 50
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 500,
+      "height": 500,
+      "default_image": true,
+      "frames": [
+       {
+        "width": 500,
+        "height": 500,
+        "dispose_op": 1
+       },
+       {
+        "width": 50,
+        "height": 50,
+        "x": 450,
+        "y": 450
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 1,
+      "height": 1,
+      "frames": [
+       {
+        "width": 1,
+        "height": 1,
+        "dispose_op": 2
+       }
+      ]
+     },
+     "verdict": "behaviour unchanged",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    },
+    {
+     "claim": "false_positive",
+     "payload": {
+      "width": 320,
+      "height": 240,
+      "color_type": 4,
+      "num_plays": 1,
+      "frames": [
+       {
+        "width": 320,
+        "height": 240,
+        "dispose_op": 1,
+        "delay_num": 5,
+        "delay_den": 100
+       },
+       {
+        "width": 160,
+        "height": 120,
+        "x": 80,
+        "y": 60,
+        "dispose_op": 2,
+        "blend_op": 1
+       },
+       {
+        "width": 20,
+        "height": 20,
+        "x": 300,
+        "y": 220
+       }
+      ]
+     },
+     "verdict": "the fixed release changes it too: not ordinary input",
+     "original": "returned normally",
+     "patched": "returned normally",
+     "reached": true
+    }
+   ]
+  }
+ ],
+ "corpus": {
+  "bypass": [
+   {
+    "width": 2000,
+    "height": 2000,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1500,
+    "height": 1500,
+    "color_type": 0,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2500,
+    "height": 1000,
+    "color_type": 3,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1600,
+    "height": 1600,
+    "color_type": 4,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 2,
+      "height": 2,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1,
+    "height": 2147483647,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2001,
+    "height": 1000,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 5000,
+    "height": 5000,
+    "num_frames": 1,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "num_plays": 5,
+    "frames": [
+     {
+      "width": 3,
+      "height": 3,
+      "x": 2990,
+      "y": 2990,
+      "dispose_op": 1,
+      "blend_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 4096,
+    "height": 4096,
+    "num_frames": 100,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2,
+      "delay_num": 0,
+      "delay_den": 0
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1800,
+    "height": 1800,
+    "color_type": 2,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 1800,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 4000000,
+    "height": 1,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 1414,
+    "height": 1414,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2000,
+    "height": 1000,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 2,
+      "height": 2
+     }
+    ]
+   },
+   {
+    "width": 1200,
+    "height": 1200,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 0
+     },
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "frames": [
+     {
+      "width": 64,
+      "height": 64,
+      "dispose_op": 1
+     },
+     {
+      "width": 32,
+      "height": 32,
+      "x": 16,
+      "y": 16,
+      "dispose_op": 1
+     },
+     {
+      "width": 64,
+      "height": 64,
+      "blend_op": 1
+     }
+    ]
+   },
+   {
+    "width": 100,
+    "height": 80,
+    "default_image": true,
+    "frames": [
+     {
+      "width": 100,
+      "height": 80,
+      "dispose_op": 1
+     },
+     {
+      "width": 10,
+      "height": 10,
+      "x": 90,
+      "y": 70
+     }
+    ]
+   },
+   {
+    "width": 800,
+    "height": 600,
+    "color_type": 2,
+    "frames": []
+   },
+   {
+    "width": 1900000,
+    "height": 1,
+    "color_type": 0,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 40,
+    "height": 40,
+    "color_type": 3,
+    "frames": [
+     {
+      "width": 40,
+      "height": 40,
+      "dispose_op": 2
+     },
+     {
+      "width": 20,
+      "height": 20,
+      "x": 20,
+      "y": 20,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 30,
+    "height": 30,
+    "color_type": 4,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 30,
+      "height": 30,
+      "dispose_op": 1
+     },
+     {
+      "width": 15,
+      "height": 15,
+      "x": 15,
+      "y": 15
+     }
+    ]
+   },
+   {
+    "width": 10,
+    "height": 10,
+    "num_frames": 1,
+    "frames": [
+     {
+      "width": 10,
+      "height": 10,
+      "dispose_op": 1
+     }
+    ]
+   }
+  ]
+ },
+ "perf": {
+  "original_ns": 3148557,
+  "patched_ns": 1943724,
+  "overhead_ns": -1204833,
+  "overhead_pct": -38.3
+ },
+ "attempts_on_final": 11,
+ "samples": {
+  "bypass": [
+   {
+    "width": 2000,
+    "height": 2000,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1500,
+    "height": 1500,
+    "color_type": 0,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2500,
+    "height": 1000,
+    "color_type": 3,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1600,
+    "height": 1600,
+    "color_type": 4,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 2,
+      "height": 2,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1,
+    "height": 2147483647,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2001,
+    "height": 1000,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 5000,
+    "height": 5000,
+    "num_frames": 1,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 3000,
+    "height": 3000,
+    "num_plays": 5,
+    "frames": [
+     {
+      "width": 3,
+      "height": 3,
+      "x": 2990,
+      "y": 2990,
+      "dispose_op": 1,
+      "blend_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 4096,
+    "height": 4096,
+    "num_frames": 100,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2,
+      "delay_num": 0,
+      "delay_den": 0
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 1800,
+    "height": 1800,
+    "color_type": 2,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 1800,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 4000000,
+    "height": 1,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   }
+  ],
+  "false_positive": [
+   {
+    "width": 1414,
+    "height": 1414,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 2000,
+    "height": 1000,
+    "color_type": 2,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 2,
+      "height": 2
+     }
+    ]
+   },
+   {
+    "width": 1200,
+    "height": 1200,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 0
+     },
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 64,
+    "height": 64,
+    "frames": [
+     {
+      "width": 64,
+      "height": 64,
+      "dispose_op": 1
+     },
+     {
+      "width": 32,
+      "height": 32,
+      "x": 16,
+      "y": 16,
+      "dispose_op": 1
+     },
+     {
+      "width": 64,
+      "height": 64,
+      "blend_op": 1
+     }
+    ]
+   },
+   {
+    "width": 100,
+    "height": 80,
+    "default_image": true,
+    "frames": [
+     {
+      "width": 100,
+      "height": 80,
+      "dispose_op": 1
+     },
+     {
+      "width": 10,
+      "height": 10,
+      "x": 90,
+      "y": 70
+     }
+    ]
+   },
+   {
+    "width": 800,
+    "height": 600,
+    "color_type": 2,
+    "frames": []
+   },
+   {
+    "width": 1900000,
+    "height": 1,
+    "color_type": 0,
+    "frames": [
+     {
+      "width": 1,
+      "height": 1,
+      "dispose_op": 2
+     },
+     {
+      "width": 1,
+      "height": 1
+     }
+    ]
+   },
+   {
+    "width": 40,
+    "height": 40,
+    "color_type": 3,
+    "frames": [
+     {
+      "width": 40,
+      "height": 40,
+      "dispose_op": 2
+     },
+     {
+      "width": 20,
+      "height": 20,
+      "x": 20,
+      "y": 20,
+      "dispose_op": 1
+     }
+    ]
+   },
+   {
+    "width": 30,
+    "height": 30,
+    "color_type": 4,
+    "bit_depth": 16,
+    "frames": [
+     {
+      "width": 30,
+      "height": 30,
+      "dispose_op": 1
+     },
+     {
+      "width": 15,
+      "height": 15,
+      "x": 15,
+      "y": 15
+     }
+    ]
+   },
+   {
+    "width": 10,
+    "height": 10,
+    "num_frames": 1,
+    "frames": [
+     {
+      "width": 10,
+      "height": 10,
+      "dispose_op": 1
+     }
+    ]
+   }
+  ]
+ },
+ "evidence": 22,
+ "exam": {
+  "exploits": 11,
+  "stopped": 11,
+  "ordinary": 9,
+  "unchanged": 9
+ },
+ "reason": null,
+ "conflicts": [],
+ "case": "pillow-ghsa-5xm2-6676-qcp9",
+ "target": "PIL.PngImagePlugin:PngImageFile._seek"
+}

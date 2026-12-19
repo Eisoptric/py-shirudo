@@ -1,0 +1,47 @@
+# The demo target: the Corner Shop, with pyshirudo installed in its image.
+#
+#   docker compose -f demo/shop/docker-compose.yml up -d --build
+#
+# Nothing about pyshirudo is in the image's start command. It is told where
+# its operator is by environment alone:
+#
+#   target.env   written by the operator when it starts (its address as seen
+#                from a container, the report token, the public key to trust);
+#                the dashboard's Settings shows the same lines
+#   below        what is this service's own business: how often to look for
+#                a new tree, which process to start in, whether to send source
+services:
+  shop:
+    build:
+      context: ../..
+      dockerfile: demo/shop/Dockerfile
+    image: pyshirudo-shop
+    container_name: pyshirudo-shop
+    hostname: shop
+    ports:
+      - "127.0.0.1:8770:8770"
+    env_file:
+      - ../../.pyshirudo/target.env
+    environment:
+      PYSHIRUDO_INTERVAL: "5"            # seconds between looks at the tree
+      PYSHIRUDO_ONLY: uvicorn            # start only in the service's own process
+      PYSHIRUDO_SEND_SOURCE: "1"         # let the operator's source triage read the shop's code
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]
+
+  # The same image with nothing of pyshirudo in its environment, so that
+  # pyshirudo stays asleep in it: the control a red team compares against
+  # when it attacks the running shop (its plain_url). Started only when asked for:
+  #
+  #   docker compose -f demo/shop/docker-compose.yml --profile control up -d
+  shop-plain:
+    profiles: [control]
+    image: pyshirudo-shop
+    container_name: pyshirudo-shop-plain
+    hostname: shop-plain
+    ports:
+      - "127.0.0.1:8771:8770"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]

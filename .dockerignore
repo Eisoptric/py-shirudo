@@ -1,0 +1,15 @@
+# The target image is built from the repository root so that it can install
+# target/ and the formats it shares with the operator (spec/). Nothing of
+# the operator itself goes into it.
+*
+!target/pyproject.toml
+!target/src
+!demo/shop/requirements.lock
+!demo/shop/shop
+**/__pycache__
+**/*.egg-info
+!target/setup.py
+!spec/pyproject.toml
+!spec/src
+!target/LICENSE
+!spec/LICENSE

@@ -1,0 +1,85 @@
+{
+ "digest": "hunt-1+d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e",
+ "findings": [
+  {
+   "kind": "broken access control",
+   "title": "Unauthenticated order read (IDOR)",
+   "entry": "GET /orders/{order_id}",
+   "location": "",
+   "reason": "This endpoint asks for no credentials and takes a sequential integer ID, so anyone may be able to list every customer's orders.",
+   "id": "APP-DE75B445"
+  },
+  {
+   "kind": "business logic",
+   "title": "Unauthenticated payment of arbitrary orders",
+   "entry": "POST /orders/{order_id}/pay",
+   "location": "",
+   "reason": "It needs no auth and accepts a client-supplied card_token for any order ID, so a caller may be able to mark orders paid or charge someone else's order.",
+   "id": "APP-53A91FC4"
+  },
+  {
+   "kind": "missing authentication",
+   "title": "Internal gateway charge exposed",
+   "entry": "POST /_gateway/charges",
+   "location": "",
+   "reason": "This looks like an internal payment-gateway callback that anyone can reach without credentials and that takes a free-form JSON body. Forged charges might mark orders paid.",
+   "id": "APP-235E46B5"
+  },
+  {
+   "kind": "weak authentication",
+   "title": "Courier token issuance",
+   "entry": "POST /_courier/token",
+   "location": "",
+   "reason": "This public endpoint hands out courier tokens, which are probably what POST /orders/{id}/delivered accepts. If it issues them without checking who is asking, anyone can take on the courier role.",
+   "id": "APP-981B8F1E"
+  },
+  {
+   "kind": "server-side request forgery",
+   "title": "Server fetches user-supplied image URL",
+   "entry": "POST /products/{sku}/image-url",
+   "location": "",
+   "reason": "The server fetches an arbitrary URL. If an ordinary registered user can call it, it could be used for SSRF against internal services.",
+   "id": "APP-C785836F"
+  },
+  {
+   "kind": "path traversal",
+   "title": "Supplier image by name",
+   "entry": "GET /_supplier/images/{name}",
+   "location": "",
+   "reason": "This unauthenticated endpoint takes a free-form file name, a classic place for path traversal that reads arbitrary files.",
+   "id": "APP-25D27698"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Unauthenticated invoice/receipt",
+   "entry": "GET /orders/{order_id}/invoice",
+   "location": "",
+   "reason": "It returns another customer's invoice by sequential ID with no auth, which would leak personal data and order details.",
+   "id": "APP-B7704215"
+  },
+  {
+   "kind": "broken access control",
+   "title": "Unauthenticated receipt",
+   "entry": "GET /orders/{order_id}/receipt",
+   "location": "",
+   "reason": "It needs no auth and takes a sequential ID. It is probably rendered from an admin-editable template, so look at both data leakage and template injection here.",
+   "id": "APP-052B21DC"
+  },
+  {
+   "kind": "missing authentication",
+   "title": "Unauthenticated inbound mail webhook",
+   "entry": "POST /support/inbound",
+   "location": "",
+   "reason": "This open webhook may let anyone create support tickets or attachments. Those could include stored content or files later served through /support/files.",
+   "id": "APP-5A9DE882"
+  },
+  {
+   "kind": "business logic",
+   "title": "Order creation for arbitrary customer",
+   "entry": "POST /orders",
+   "location": "",
+   "reason": "It needs no auth, takes a client-chosen customer_id and line items, and may trust client prices or quantities, for example negative amounts.",
+   "id": "APP-BEFF8477"
+  }
+ ]
+}

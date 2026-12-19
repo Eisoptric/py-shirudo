@@ -1,0 +1,515 @@
+{
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/_courier/jwks.json",
+   "summary": "Courier Keys",
+   "parameters": [],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/_courier/token",
+   "summary": "Courier Token",
+   "parameters": [],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/_gateway/charges",
+   "summary": "Gateway Charge",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/_supplier/images/{name}",
+   "summary": "Supplier Image",
+   "parameters": [
+    {
+     "name": "name",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/account/login",
+   "summary": "Customer Login",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "email": "string",
+    "password": "string"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/account/orders",
+   "summary": "My Orders",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "POST",
+   "path": "/account/register",
+   "summary": "Register",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "name": "string",
+    "email": "string",
+    "password": "string"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/auth/login",
+   "summary": "Login",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "user": "string",
+    "password": "string"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/catalog/import",
+   "summary": "Catalog Import",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "POST",
+   "path": "/customers",
+   "summary": "New Customer",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "name": "string",
+    "email": "string"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/health",
+   "summary": "Health",
+   "parameters": [],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/orders",
+   "summary": "New Order",
+   "parameters": [],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "customer_id": "integer",
+    "lines": "array of object"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/orders/{order_id}",
+   "summary": "Order",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/orders/{order_id}/delivered",
+   "summary": "Order Delivered",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/orders/{order_id}/invoice",
+   "summary": "Invoice",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/orders/{order_id}/pay",
+   "summary": "Pay",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "card_token": "string"
+   },
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/orders/{order_id}/receipt",
+   "summary": "Receipt",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/orders/{order_id}/signature",
+   "summary": "Order Signature",
+   "parameters": [
+    {
+     "name": "order_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "name": "width",
+     "in": "query",
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "name": "height",
+     "in": "query",
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/products",
+   "summary": "Products",
+   "parameters": [],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/products/{sku}/image",
+   "summary": "Product Photo",
+   "parameters": [
+    {
+     "name": "sku",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "format",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "width",
+     "in": "query",
+     "required": false,
+     "type": "integer or null"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/products/{sku}/image",
+   "summary": "Product Image",
+   "parameters": [
+    {
+     "name": "sku",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "crop",
+     "in": "query",
+     "required": false,
+     "type": "string or null"
+    },
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [
+    "multipart/form-data"
+   ],
+   "body_fields": {
+    "image": "string"
+   },
+   "wants_credentials": true
+  },
+  {
+   "method": "POST",
+   "path": "/products/{sku}/image-url",
+   "summary": "Product Image Link",
+   "parameters": [
+    {
+     "name": "sku",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [
+    "application/json"
+   ],
+   "body_fields": {
+    "url": "string",
+    "crop": "array of integer or null"
+   },
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/products/{sku}/reviews",
+   "summary": "Product Reviews",
+   "parameters": [
+    {
+     "name": "sku",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "POST",
+   "path": "/products/{sku}/reviews",
+   "summary": "New Review",
+   "parameters": [
+    {
+     "name": "sku",
+     "in": "path",
+     "required": true,
+     "type": "string"
+    },
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [
+    "multipart/form-data"
+   ],
+   "body_fields": {
+    "text": "string",
+    "photo": "string or null"
+   },
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/reports/sales.xlsx",
+   "summary": "Sales",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/reviews/{review_id}/photo",
+   "summary": "Review Photo",
+   "parameters": [
+    {
+     "name": "review_id",
+     "in": "path",
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "PUT",
+   "path": "/settings/receipt",
+   "summary": "Receipt Template",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "GET",
+   "path": "/support/files",
+   "summary": "Support Files",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  },
+  {
+   "method": "POST",
+   "path": "/support/inbound",
+   "summary": "Inbound Mail",
+   "parameters": [],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": false
+  },
+  {
+   "method": "GET",
+   "path": "/support/tickets",
+   "summary": "Support Tickets",
+   "parameters": [
+    {
+     "name": "authorization",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "body_types": [],
+   "body_fields": {},
+   "wants_credentials": true
+  }
+ ],
+ "found_by": "api description",
+ "title": "Corner Shop back office"
+}

@@ -1,0 +1,9 @@
+{
+ "id": "GHSA-24mq-4vc6-2prf",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+rules-3:packages-on-request",
+ "script": null,
+ "needs": "nothing",
+ "plan": "POST /support/inbound is the only open endpoint that parses sender-controlled mail, but the method-named 'Parse' header and the raw 8-bit Subject were both accepted with 200 and a ticket number, and /health stayed up, so the application never hits the uncaught JSON-serialisation exception (or catches it). The header-loss effect would only show in the parsed ticket, which is visible only through the staff-only /support/tickets and /support/files endpoints, so an outsider cannot see it.",
+ "entry": "POST /support/inbound",
+ "packages": []
+}

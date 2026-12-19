@@ -1,0 +1,12 @@
+{
+ "id": "GHSA-5x8w-8jj5-q52h",
+ "source_sha256": "d1cca29f64ca91c1+059710024ca5a889e9d5d8245c09b0a629575567337f0a7bb4fc8abab7e4438e+4ab59546108e104aa6e17366229dcfae6c310c4b5dcc5327924835ecf6b7661f+rules-3:packages-on-request",
+ "script": null,
+ "needs": "staff account",
+ "plan": "I chose POST /products/{sku}/image (plus the reviews photo sink), because with the staff account I can upload bytes the server opens with Image.open/.load; the crafted OLE2/FPX file reaches the vulnerable JPEG-tile decoder. The prior 400 matched plain garbage, so the decode never ran; the fix is to present the same OLE2 content under .jpg/.png/image-mime disguises (Pillow detects FPX by content, not extension) and to force processing via the crop query, trying the reviews sink too.",
+ "entry": "POST /products/{sku}/image",
+ "packages": [
+  "pillow==10.2.0",
+  "olefile==0.47"
+ ]
+}
