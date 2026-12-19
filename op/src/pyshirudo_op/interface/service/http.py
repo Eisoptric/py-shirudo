@@ -134,6 +134,9 @@ def handler(operator, *, targets_only=False):
         def do_POST(self):
             path = self.path.split("?", 1)[0]
             if targets_only and path not in ("/v1/reports", "/v1/logs"):
+                # Read a small unread body first: closing with it unread makes Linux reset
+                # the connection and drop the 404.
+                self._body(64 * 1024)
                 return self._send(404, {"error": "not found"})
             if path == "/v1/reports":
                 if not self._authorized(operator.token):
