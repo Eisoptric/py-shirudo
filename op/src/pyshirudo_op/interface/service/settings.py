@@ -27,6 +27,9 @@ class Settings:
         endpoint = saved.get("endpoint") or self.defaults["endpoint"] or ""
         # A pre-preview key has no record of the destination it was entered for.
         bound = bool(endpoint) and saved.get("key_endpoint") == endpoint
+        # Nothing saved: the default period. A saved choice is kept, and a timer
+        # saved without its confirmation (an earlier build's, or "a person
+        # promotes") waits for a person until the setting is saved again.
         promotion = saved.get("promote_after", self.defaults["promote_after"])
         if "promote_after" in saved and not saved.get("promotion_confirmed"):
             promotion = -1

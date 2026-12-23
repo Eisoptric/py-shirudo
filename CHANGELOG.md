@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Enforce after 15 minutes of observation by default. A upatch that some process runs in observe mode, with no load failure and no circuit-breaker trip reported, now starts refusing without a person. The timer checks stability, not false positives: a upatch that is too strict enforces too, and stays until a person withdraws it. Leave "minutes in observe mode" empty to approve each one by hand.
+- Keep what was saved. An operator whose settings were saved from the dashboard keeps its choice, and unconfirmed timers from earlier builds are still ignored.
+
+### 升級注意事項
+
+本版預設觀察 15 分鐘後自動轉強制。曾在管理介面儲存過設定的 Operator 沿用原本的選擇；從未儲存過設定的 Operator 升級後採用新預設，已觀察超過 15 分鐘的 upatch 會在下一次檢查（約 20 秒內）轉為強制。要維持人工批准，請在升級前把觀察時間留空並儲存。計時只檢查能否載入與斷路器，不判斷誤擋。
+
 ## v0.1.0 Research Preview
 
 First public candidate for the CPython target, shared specification and local operator.

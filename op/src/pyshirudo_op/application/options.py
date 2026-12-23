@@ -22,7 +22,7 @@ class Options:
     listen: str = "127.0.0.1:8780"
     docker_port: int | None = None        # automatic on macOS, -1 disables, 0 requests a free port
     every: int = 1800                     # seconds between passes
-    promote_after: int | None = None              # seconds in observe mode; None for never
+    promote_after: int | None = 900       # seconds observed before a upatch enforces; None: a person promotes
     no_scan: bool = False                 # serve only: run no passes
     unsigned: bool = False                # legacy input, rejected by the service
     publish_cmd: str = None               # run after every publish; {dir} is the tree directory

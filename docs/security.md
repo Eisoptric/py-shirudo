@@ -89,6 +89,11 @@ already runs in the process can undo it.
 
 **Running unattended**
 
+- A new installation runs unattended to the end: a upatch is generated,
+  tested, signed, observed for 15 minutes and then enforces. The case for
+  that default is the cost of undoing it. Withdrawal is one signed operation
+  that every process applies within seconds, with no rebuild and no restart.
+  Noticing a upatch that should be withdrawn is left to people.
 - Automatic promotion is a soak for stability, not a check for false
   positives. A upatch that refuses legitimate traffic enforces after the
   period unless it also breaks. The circuit breaker covers a upatch that
@@ -114,8 +119,9 @@ already runs in the process can undo it.
   saved key unless a new one is supplied. Only the default OpenAI URL may use
   the fallback environment keys. Report and model requests require HTTPS
   outside loopback and do not follow redirects.
-- New installations require manual promotion. Timed promotion is an explicit
-  lab option. Restarting verifies an existing tree and checks the active
+- New installations promote a upatch after 15 minutes in observe mode. Leave
+  the observation minutes empty to require a person for each one; a saved
+  choice is kept. Restarting verifies an existing tree and checks the active
   public key. The target ignores the old unsigned environment flag.
 - Keep the local data directory out of repositories and backups shared with
   other accounts. Use private vulnerability reporting as described in [SECURITY.md](../SECURITY.md).

@@ -2,7 +2,8 @@
 
 A upatch is promoted when all of this holds:
 
-- it was staged at least ``--promote-after`` seconds ago;
+- it was staged at least ``promote_after`` seconds ago (15 minutes unless the
+  operator was told otherwise; ``None`` leaves every promotion to a person);
 - at least one reporting process runs exactly that payload in observe mode,
   or holds it for a module that is not imported yet;
 - no process reports that it could not load it, or that its circuit breaker

@@ -33,7 +33,7 @@ kept in the data directory:
 | --- | --- | --- |
 | Model service, model, effort | Claude Code, medium | who answers, and how hard it thinks |
 | Minutes between passes | 30 | how often the pipeline looks for new advisories |
-| Minutes in observe mode | empty | Require approval. A number opts in to automatic promotion, including zero. |
+| Minutes in observe mode | 15 | After this long a upatch enforces by itself; zero enforces at once. Empty requires a person's approval for each one. |
 | Functions built at the same time | 0 | 0 for all of them |
 | Model calls per pass | 0 | 0 for no limit |
 
@@ -215,9 +215,10 @@ admin token for reads and writes. The Vite development proxy runs on
    into a target. A missing or mismatched public key stops startup. Restore
    trusted material from a verified backup or provision a new signing identity.
    The operator refuses to sign an existing unverified tree on restart.
-3. Review the model destination and re-enter the key. The preview ignores
-   unbound legacy keys and unconfirmed auto-promotion timers. Leave observation
-   minutes blank and review requests before promoting.
+3. Review the model destination and re-enter the key. Unbound legacy keys and
+   unconfirmed auto-promotion timers are ignored. A new data directory enforces
+   after 15 minutes of observation: leave observation minutes blank, and save,
+   to review each upatch before promoting.
 4. Keep source reporting off until you have checked what will be sent. Test
    on synthetic data, withdraw the guard and verify the original behavior.
 
@@ -228,5 +229,6 @@ admin token for reads and writes. The Vite development proxy runs on
 透過可信通道核對新公鑰指紋後，再替測試服務配置 Target。不要沿用未簽章模式。
 缺少可信公鑰、金鑰不符或既有發布資料未通過驗證時，請先停止部署並從可信備份還原。
 
-重新確認模型端點並輸入金鑰。觀察時間留空代表必須人工批准。先用合成資料驗證
+重新確認模型端點並輸入金鑰。新的資料目錄預設觀察 15 分鐘後自動轉強制；
+觀察時間留空並儲存，代表必須人工批准。先用合成資料驗證
 觀察、批准和撤回，再決定是否啟用應用程式原始碼分享。

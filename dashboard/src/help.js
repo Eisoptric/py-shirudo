@@ -111,7 +111,7 @@ export const HELP = {
     operate: [
       ["dl", [
         ["立即掃描", "不等下一輪，馬上開始。"],
-        ["轉強制", "讓一個觀察中的修補立刻開始擋。預設需要人工確認，只有設定觀察分鐘數才會自動轉強制。"],
+        ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設觀察 15 分鐘後自動轉強制；在「設定」把觀察分鐘數留空，就改由人工確認。"],
         ["撤回", "從 tree 移除一個修補。各副本會在幾秒內卸載，函式恢復原狀。"],
         ["設定", "選擇模型服務（Claude Code 登入、OpenAI 相容 API、Claude API），以及管線一次做多少。"],
         ["Claude Code 啟用／停用", "停用後管線不再透過 Claude Code 呼叫模型，進行中的那一輪立刻停止。查公告和轉強制照常。"],
@@ -252,7 +252,7 @@ export const HELP = {
     operate: [
       ["dl", [
         ["Scan now", "Start a pass without waiting for the next one."],
-        ["Enforce", "Make an observing upatch refuse calls now. Manual approval is the default. Timed enforcement requires explicit opt-in."],
+        ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 15 minutes of observation. Leave the minutes empty under Settings to require a person for each one."],
         ["Withdraw", "Remove a upatch from the tree. Copies unload it within seconds and the function is as it was."],
         ["Settings", "Choose the model service (Claude Code login, an OpenAI-compatible API, the Claude API) and how much the pipeline does at once."],
         ["Claude Code enable / disable", "When disabled, the pipeline makes no model calls through Claude Code, and a running pass stops at once. Lookups and promotions go on."],

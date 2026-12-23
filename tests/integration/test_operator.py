@@ -599,9 +599,21 @@ def test_switching_endpoint_discards_key_and_never_reuses_environment(op, monkey
     assert models.make(op.args).api_key == "environment-two"
 
 
+def test_a_new_operator_enforces_after_fifteen_minutes_and_keeps_a_saved_choice(tmp_path):
+    args = Options(data=str(tmp_path))
+    assert args.promote_after == 900
+    operator = server.Operator(tmp_path, args)
+    assert args.promote_after == 900 and operator.public_settings()["promote_after"] == 900
+    operator.save_settings({"jobs": 1})                    # saving something else keeps the period
+    assert server.Operator(tmp_path, Options()).args.promote_after == 900
+    operator.save_settings({"promote_after": -1})          # "a person promotes" outlives a restart
+    assert args.promote_after is None
+    assert server.Operator(tmp_path, Options()).args.promote_after is None
+
+
 def test_old_settings_need_explicit_key_and_promotion_confirmation(tmp_path):
     args = Options(data=str(tmp_path))
-    assert args.promote_after is None
+    assert args.promote_after == 900                        # the default, which an old file does not get
     (tmp_path / "settings.json").write_text(json.dumps({
         "endpoint": "https://example.org/v1", "backend": "openai", "api_key": "previous",
         "promote_after": 900,

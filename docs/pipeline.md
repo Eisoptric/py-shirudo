@@ -6,8 +6,8 @@ How an advisory becomes a upatch that a service enforces. Two parts: the
 
 ```
 inventory ──► advisories ──► triage ──► reachable? ──► case ──► forge ──► observe ──► enforce
-(targets)     (OSV)          (model)    (modules)      (model,   (blue, red,  (staged)    (after
-                                                        checked   sandbox)                 approval)
+(targets)     (OSV)          (model)    (modules)      (model,   (blue, red,  (staged)    (after 15 min
+                                                        checked   sandbox)                 or approval)
                                                         against
                                                         the fix)
 ```
@@ -44,9 +44,11 @@ whenever "Scan now" is pressed. One pass does this:
    target's source file. The tree is signed with the operator's key.
 
 An observe-mode upatch refuses nothing: where it would raise `Blocked` it
-emits `upatch_would_block` and the call goes through. After reading the
-candidate and those events, a person makes it enforce with the button next
-to it in the dashboard, or the service does so if timed promotion has been enabled.
+emits `upatch_would_block` and the call goes through. The service makes it
+enforce once the observation period is over (15 minutes unless changed). A
+person can do so sooner with the button next to it in the dashboard, or
+withdraw it. With the setting left empty nothing enforces until that button
+is pressed.
 
 The pass runs in two parallel phases: triage (verdicts
 are kept in `triage_cache.json` and not paid for twice), then builds
@@ -75,7 +77,8 @@ Running unattended:
   after), and none reports that it failed to load or tripped its
   circuit breaker. How often it would have refused is logged but not
   judged: from outside, an attack and a false positive look the same.
-  By default a person must approve the change in the dashboard.
+  The setting starts at 15 minutes. Left empty, a person must approve the
+  change in the dashboard.
 
 Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
 `not_accepted`, `target_insufficient`, `upgrade_only`, `no_fix_released`,

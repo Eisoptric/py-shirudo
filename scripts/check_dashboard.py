@@ -42,7 +42,7 @@ def check(browser, url, data, language, width):
     page.locator("nav.bar-nav > button").nth(1).click()
     fieldset = page.locator("fieldset.limits input")
     fieldset.first.wait_for()
-    assert fieldset.last.input_value() == ""
+    assert fieldset.last.input_value() == "15"       # the default observation period, in minutes
     form = page.locator("form.form")
     form.locator("select").first.select_option("openai")
     key_field = form.locator('input[type="password"]')
@@ -51,7 +51,7 @@ def check(browser, url, data, language, width):
     assert key_field.input_value() == ""
     with page.expect_response(url + "/api/settings") as saved:
         form.locator('button[type="submit"]').click()
-    assert saved.value.status == 200 and saved.value.json()["settings"]["promote_after"] == -1
+    assert saved.value.status == 200 and saved.value.json()["settings"]["promote_after"] == 900
     page.reload()
     field.wait_for()
     login(admin)
