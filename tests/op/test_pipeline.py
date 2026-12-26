@@ -501,7 +501,7 @@ def _report(tmp_path, upatches):
     return str(inv)
 
 
-def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999):
+def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999, calls=300):
     """One check. ``observed_ago``: when a process was first seen to run it,
     set by hand; without it that is what earlier checks wrote down."""
     import time
@@ -511,7 +511,7 @@ def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999
     if observed_ago is not None:
         payload = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].payload_sha256
         (work / "observed.json").write_text(json.dumps(
-            {"fix-1": {"payload_sha256": payload, "since": time.time() - observed_ago}}))
+            {"fix-1": {"payload_sha256": payload, "since": time.time() - observed_ago, "calls": {"earlier": calls}}}))
     args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after)
     lines = []
     promote.promote_soaked(args, lines.append)
@@ -525,14 +525,15 @@ def test_a_upatch_enforces_after_its_observation_period(tmp_path):
                           "hits": 0}], "not_loaded": []}
     inv = _report(tmp_path, loaded)
     mode, lines = _promote(tmp_path, tree, inv, observed_ago=100)
-    assert mode == "observe" and "waits: 1" in lines[0] and "would have refused no call" in lines[0]
+    assert mode == "observe" and "waits: 1" in lines[0] and "none refused" in lines[0]
     mode, lines = _promote(tmp_path, tree, inv, observed_ago=700)
     assert mode == "enforce" and "now enforces" in lines[0]
 
 
-def _runs(tmp_path, op, hits, started=1.0, mode="observe", payload=None):
+def _runs(tmp_path, op, hits, started=1.0, mode="observe", payload=None, calls=0, faults=0):
     inv = _report(tmp_path, {"loaded": [{"id": "fix-1", "payload_sha256": payload or op.payload_sha256,
-                                         "mode": mode, "hits": hits}], "not_loaded": []})
+                                         "mode": mode, "hits": hits,
+                                         "calls": calls, "faults": faults}], "not_loaded": []})
     path = os.path.join(inv, "svc-1.json")
     doc = json.loads(open(path).read())
     with open(path, "w") as file:
@@ -542,7 +543,7 @@ def _runs(tmp_path, op, hits, started=1.0, mode="observe", payload=None):
 
 def _resume(tmp_path, tree, inv, op):
     args = scan_options(inventory=[inv], work=str(tmp_path / "work"), tree=tree, promote_after=600)
-    return promote.resume(args, "fix-1", op.payload_sha256)
+    return promote.resume(args, op)
 
 
 def test_one_call_it_would_have_refused_holds_a_upatch(tmp_path):
@@ -635,14 +636,54 @@ def test_another_payload_under_the_same_id_is_observed_from_the_start(tmp_path):
     assert _promote(tmp_path, tree, inv)[0] == "observe"
 
 
-def test_a_upatch_held_for_a_module_not_imported_yet_is_promoted(tmp_path):
+def test_a_upatch_nobody_called_keeps_observing(tmp_path):
     tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=99999, calls=0)
+    assert mode == "observe" and "0 of 300 real calls" in lines[0]
+    # The same while its module is not imported: there is nothing to go by.
     held = {"loaded": [], "not_loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256,
                                           "category": "pending"}]}
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=100)
-    assert mode == "observe" and "waits" in lines[0]
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=700)
-    assert mode == "enforce"
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=99999)
+    assert mode == "observe" and "module is not imported" in lines[0]
+
+
+def test_enough_calls_do_not_shorten_the_time(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=10**6), observed_ago=100)[0] == "observe"
+
+
+def test_calls_add_up_over_processes_and_restarts(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=150), observed_ago=700, calls=0)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=149, started=2.0))
+    assert mode == "observe" and "299 of 300" in lines[0]
+    # A report that is read twice, or that comes late with less, adds nothing.
+    assert "299 of 300" in _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=100, started=2.0))[1][0]
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=150, started=2.0))[0] == "enforce"
+
+
+def test_calls_from_before_a_hold_do_not_count_after_it(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 1, calls=500)
+    _promote(tmp_path, tree, inv, observed_ago=700)
+    assert _resume(tmp_path, tree, inv, op)
+    assert "0 of 300" in _promote(tmp_path, tree, inv, after=0)[1][0]
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 1, calls=800), after=0)[0] == "enforce"
+
+
+def test_a_upatch_that_failed_by_itself_is_held(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, faults=2), observed_ago=700)
+    assert mode == "observe" and "is now held" in lines[0] and "failed by itself on 2" in lines[0]
+
+
+def test_a_hold_written_by_an_earlier_build_still_holds(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "held.json").write_text(json.dumps({"fix-1": {
+        "payload_sha256": op.payload_sha256, "held": {"since": 1.0, "calls": 3}, "set_aside": {"a": 1}}}))
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=700)
+    assert mode == "observe" and "stays held" in lines[0] and "refused 3" in lines[0]
 
 
 def test_model_stops_at_a_usage_limit_and_at_its_budget(monkeypatch, tmp_path):

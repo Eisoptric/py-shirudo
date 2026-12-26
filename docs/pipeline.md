@@ -6,7 +6,7 @@ How an advisory becomes a upatch that a service enforces. Two parts: the
 
 ```
 inventory ──► advisories ──► triage ──► reachable? ──► case ──► forge ──► observe ──► enforce
-(targets)     (OSV)          (model)    (modules)      (model,   (blue, red,  (staged)    (after 15 min
+(targets)     (OSV)          (model)    (modules)      (model,   (blue, red,  (staged)    (after 300 calls
                                                         checked   sandbox)                 or approval)
                                                         against
                                                         the fix)
@@ -48,7 +48,7 @@ whenever "Scan now" is pressed. One pass does this:
 
 An observe-mode upatch refuses nothing: where it would raise `Blocked` it
 emits `upatch_would_block` and the call goes through. The service makes it
-enforce once the observation period is over (15 minutes unless changed). A
+enforce once enough real calls have been observed (300, and 15 minutes at least, unless changed). A
 person can do so sooner with the button next to it in the dashboard, or
 withdraw it. With the setting left empty nothing enforces until that button
 is pressed.
@@ -73,18 +73,26 @@ Running unattended:
 - The setting "model calls per pass" ends a pass after that many calls. If the account's
   usage limit is reached the pass also ends at once. Either way unfinished
   work is tried again next pass; nothing is recorded as failed.
-- The setting "minutes in observe mode" makes a staged upatch enforce once
-  processes have reported for that long that they run exactly that payload
-  in observe mode (or holding it for a module that is not imported yet:
-  there is nothing to observe before then, and it must refuse from the first
-  call after), and none reports that it failed to load or tripped its
-  circuit breaker. The clock starts with the first such report while the
-  setting is on, not when the upatch was staged, so a service that comes up
-  late is observed in full; it starts again once every process that had the
-  upatch is gone. A further copy of a service does not restart it. The setting starts at 15 minutes. Left
-  empty, a person must approve the change in the dashboard.
-- One call a upatch would have refused while it was observed **holds** it: it
-  no longer enforces by itself. From outside, an attack and a false positive
+- A staged upatch enforces by itself once the function it guards was called
+  often enough while it was observed: 300 real calls over all processes, and
+  no less than 15 minutes. Both are settings. The calls are what decides; the
+  minutes only keep a burst of a few seconds from being enough. **A upatch
+  that is never called keeps observing**, for as long as that lasts. That
+  includes one that waits for a module nobody has imported: the first calls
+  after the import are observed, not refused.
+- Why 300: when none of n calls would have been refused, fewer than 3/n of
+  calls like them would be, with 95% confidence (the rule of three). 300 says
+  1 in 100, 3,000 says 1 in 1,000. It is about calls like those seen. The
+  same request 300 times is one observation, which the count cannot know.
+- The clock and the count start with the first report that a process runs
+  exactly that payload, not when it was staged. A further copy of a service
+  adds its calls; the calls of a copy that is gone still count. When every
+  copy is gone both start over. None may report that it failed to load the
+  upatch or tripped its circuit breaker. A target from before calls were
+  counted reports none, so there a person has to press Enforce. With the
+  minutes left empty a person always has to.
+- One call a upatch would have refused while it was observed, or on which it
+  failed by itself, **holds** it: it no longer enforces by itself. From outside, an attack and a false positive
   look the same, so a person has to say which it was. The dashboard shows the
   hold and the number of calls; the events panel has the reason of each. Three
   ways out: *Enforce* (they were attacks), *Withdraw* (the upatch is wrong), or

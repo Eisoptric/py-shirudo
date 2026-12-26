@@ -112,7 +112,7 @@ class Views:
         args = self.args
         return {
             "data": self.data, "interval": args.every, "budget": args.budget_calls,
-            "soak": args.promote_after, "backend": args.backend, "effort": args.effort,
+            "soak": args.promote_after, "soak_calls": args.promote_calls, "backend": args.backend, "effort": args.effort,
             "jobs": args.jobs, "model": args.model, "signing": bool(args.key),
             "key": self.key_fingerprint(),
             "publish_cmd": bool(getattr(args, "publish_cmd", None)),
@@ -138,7 +138,7 @@ class Views:
         tree["sha256"] = hashlib.sha256(document).hexdigest()
         staged_at = self._work_file("staged.json")
         observed = self._work_file(promote.OBSERVED)
-        holds = self._work_file(promote.HELD)
+        holds = promote.holds(self.work)
         tested = {}      # upatch id -> its coverage; none for one written by hand
         for result in self._work_file("results.json").values():
             if result.get("case_id"):
@@ -158,7 +158,7 @@ class Views:
             by_itself = upatch.mode == "observe" and self.args.promote_after is not None
             seen = observed.get(upatch.id) or {}
             hold = holds.get(upatch.id) or {}
-            held = None             # {"since", "calls"}: it would have refused calls
+            held = None             # {"since", "hits", "faults"}: see promote.py
             if by_itself and hold.get("payload_sha256") == upatch.payload_sha256:
                 held = hold["held"]
             enforce_at = None       # no process has it yet, it is held, or a person promotes it
@@ -169,7 +169,7 @@ class Views:
                 "fixes": upatch.fixes, "selector": upatch.selector,
                 "payload_sha256": upatch.payload_sha256,
                 "staged_at": since, "enforce_at": enforce_at, "enforces_by_itself": by_itself,
-                "held": held,
+                "held": held, "calls": promote.calls_seen(seen) if enforce_at else None,
                 "coverage": tested.get(upatch.id),
                 "partial": coverage.is_partial(tested.get(upatch.id)),
                 "loaded_on": len(loaded),

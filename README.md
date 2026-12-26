@@ -4,7 +4,7 @@
 
 A Python dependency has a fix. Your next deployment is hours away. Can you put a narrow, reversible check in front of the affected function while you prepare the upgrade?
 
-pyshirudo is an Eisoptric research prototype for CPython. An operator signs a small, version-specific guard called an *upatch*. A running process verifies it, observes what the guard would refuse, and starts refusing once the observation period is over (15 minutes by default) or a person approves it. Existing references see the new behavior on their next call. A call already running finishes with the old code.
+pyshirudo is an Eisoptric research prototype for CPython. An operator signs a small, version-specific guard called an *upatch*. A running process verifies it, observes what the guard would refuse, and starts refusing once enough real calls have been observed (300 by default, over at least 15 minutes) or a person approves it. Existing references see the new behavior on their next call. A call already running finishes with the old code.
 
 Use a disposable lab service with synthetic data. A guard runs with the application's privileges. Keep the signing key private and schedule the upstream upgrade.
 
@@ -28,7 +28,7 @@ The script creates a temporary signing key. It keeps a reference to a synthetic 
 | Explicit approval | Raises `UpatchBlocked` | Returns 15 |
 | Withdraw | Returns −5 again | Returns 15 |
 
-The script approves its own synthetic example at once. A running operator, by default, makes a upatch enforce **after 15 minutes in observe mode**; leave that setting empty and each one waits for a person. The example measures behavior, not the effectiveness of a real vulnerability fix.
+The script approves its own synthetic example at once. A running operator, by default, makes a upatch enforce **after 300 real calls and at least 15 minutes in observe mode**; leave the minutes empty and each one waits for a person. The example measures behavior, not the effectiveness of a real vulnerability fix.
 
 For a runtime-only install, use `python -m pip install ./spec ./target`. The wheel installs a startup hook. Without a configured tree or operator the engine stays idle. See [target configuration](deploy/README.md).
 

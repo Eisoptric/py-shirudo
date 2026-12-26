@@ -44,6 +44,7 @@ class Settings:
                 # When the pipeline runs, and how long a upatch only observes.
                 "every": saved.get("every", self.defaults["every"]),
                 "promote_after": promotion,
+                "promote_calls": saved.get("promote_calls", self.defaults["promote_calls"]),
                 "effort": saved.get("effort") or self.defaults["effort"]}
 
     def _write_settings(self, values):
@@ -97,8 +98,9 @@ class Settings:
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= most:
                 raise ValueError(f"{name} must be a whole number from 0 (no limit) to {most}")
             limits[name] = value
-        # Seconds between passes; seconds in observe mode (-1: a person promotes).
-        for name, least, most in (("every", 60, 7 * 86400), ("promote_after", -1, 30 * 86400)):
+        # Seconds between passes; seconds in observe mode (-1: a person promotes), and calls.
+        for name, least, most in (("every", 60, 7 * 86400), ("promote_after", -1, 30 * 86400),
+                                  ("promote_calls", 1, 10_000_000)):
             value = body.get(name, current[name])
             if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
                 raise ValueError(f"{name} must be a whole number from {least} to {most}")
@@ -124,6 +126,7 @@ class Settings:
         self.args.jobs, self.args.budget_calls = saved["jobs"], saved["budget_calls"]
         self.args.every, self.args.effort = saved["every"], saved["effort"]
         # -1 means never: a person promotes each upatch.
+        self.args.promote_calls = saved["promote_calls"]
         self.args.promote_after = None if saved["promote_after"] < 0 else saved["promote_after"]
 
     def test_settings(self):

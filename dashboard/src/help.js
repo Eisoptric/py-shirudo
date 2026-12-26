@@ -34,7 +34,7 @@ export const HELP = {
         "紅藍對抗：紅隊先攻擊未修補的函式，建立一批隱藏樣本。藍隊只看公告、修補和已知攻擊來寫修補，看不到隱藏樣本和判定方式。候選修補要通過全部隱藏樣本，再被讀得到原始碼的紅隊攻擊。",
         "發佈：通過的修補簽章後加入 tree，先以觀察模式發佈，只對該套件版本生效。",
         "載入：Target 驗證簽章和每個修補的雜湊，確認函式的原始檔和修補當初針對的是同一份，然後替換函式的程式碼。",
-        "轉強制：觀察期滿，執行它的行程都沒有回報問題，期間也沒有任何「本來會擋」的呼叫，Operator 就把它轉成強制。",
+        "轉強制：累積夠多真實呼叫（預設 300 次）且至少觀察 15 分鐘，執行它的行程都沒有回報問題，期間也沒有任何「本來會擋」的呼叫，Operator 就把它轉成強制。",
       ]],
       ["h", "觀察與強制"],
       ["dl", [
@@ -111,8 +111,8 @@ export const HELP = {
     operate: [
       ["dl", [
         ["立即掃描", "不等下一輪，馬上開始。"],
-        ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設觀察 15 分鐘後自動轉強制；在「設定」把觀察分鐘數留空，就改由人工確認。"],
-        ["重新觀察", "觀察期間只要有一次「本來會擋」的呼叫，修補就會暫停，不會自動轉強制。確認那些呼叫後按這裡，已記錄的不再計入，觀察期從頭算起。若確認是攻擊，直接按「轉強制」。"],
+        ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設要至少 15 分鐘而且有 300 次真實呼叫才自動轉強制，從沒被呼叫就一直觀察；在「設定」把觀察分鐘數留空，就改由人工確認。"],
+        ["重新觀察", "觀察期間只要有一次「本來會擋」的呼叫，或修補本身出錯一次，修補就會暫停，不會自動轉強制。確認那些呼叫後按這裡，已記錄的不再計入，觀察期從頭算起。若確認是攻擊，直接按「轉強制」。"],
         ["撤回", "從 tree 移除一個修補。各副本會在幾秒內卸載，函式恢復原狀。"],
         ["設定", "選擇模型服務（Claude Code 登入、OpenAI 相容 API、Claude API），以及管線一次做多少。"],
         ["Claude Code 啟用／停用", "停用後管線不再透過 Claude Code 呼叫模型，進行中的那一輪立刻停止。查公告和轉強制照常。"],
@@ -140,7 +140,7 @@ export const HELP = {
       ["p", "完整的清單在專案的 docs/security.md。"],
     ],
     about: { version: "版本", pid: "行程編號", data: "資料目錄", url: "這個服務", tree: "Tree 位置（給 Target 用）",
-      key: "簽章金鑰指紋", unsigned: "未簽章", model: "模型", interval: "掃描間隔", soak: "觀察期",
+      key: "簽章金鑰指紋", unsigned: "未簽章", model: "模型", interval: "掃描間隔", soak: "自動強制的條件", soak_is: (t, n) => `至少 ${t}與 ${n} 次真實呼叫`,
       never: "不自動轉強制", jobs: "同時建置", budget: "每輪呼叫上限", unlimited: "不限",
       docs: "文件", docsText: "專案裡的 README.md、docs/（管線、操作、格式、資安模型）和 deploy/README.md（加進服務）。" },
   },
@@ -176,7 +176,7 @@ export const HELP = {
         "Red against blue: the red side attacks the unpatched function to build a hidden corpus. The blue side writes a upatch from the advisory, the fix and the known exploit only; it never sees the corpus or the judging. A candidate must pass the whole corpus and then survive a red side that reads its source.",
         "Publish: an accepted upatch is signed and added to the tree, in observe mode, for exactly that package version.",
         "Load: the target verifies the signature and each payload's digest, checks that the function's source file is the one the upatch was written for, and swaps the function's code.",
-        "Enforce: after the observation period, if the processes running it report no problem and it would have refused no call, the operator makes it enforce.",
+        "Enforce: after enough real calls (300 by default) and at least 15 minutes, if the processes running it report no problem and it would have refused no call, the operator makes it enforce.",
       ]],
       ["h", "Observe and enforce"],
       ["dl", [
@@ -253,8 +253,8 @@ export const HELP = {
     operate: [
       ["dl", [
         ["Scan now", "Start a pass without waiting for the next one."],
-        ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 15 minutes of observation. Leave the minutes empty under Settings to require a person for each one."],
-        ["Observe again", "One call a upatch would have refused holds it: it does not enforce by itself. After checking those calls, this sets them aside and starts the period over. If they were attacks, press Enforce instead."],
+        ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 300 real calls and at least 15 minutes; one that is never called keeps observing. Leave the minutes empty under Settings to require a person for each one."],
+        ["Observe again", "One call a upatch would have refused, or on which it failed by itself, holds it: it does not enforce by itself. After checking those calls, this sets them aside and starts the period over. If they were attacks, press Enforce instead."],
         ["Withdraw", "Remove a upatch from the tree. Copies unload it within seconds and the function is as it was."],
         ["Settings", "Choose the model service (Claude Code login, an OpenAI-compatible API, the Claude API) and how much the pipeline does at once."],
         ["Claude Code enable / disable", "When disabled, the pipeline makes no model calls through Claude Code, and a running pass stops at once. Lookups and promotions go on."],
@@ -282,7 +282,7 @@ export const HELP = {
       ["p", "The full list is in docs/security.md in the project."],
     ],
     about: { version: "Version", pid: "Process id", data: "Data directory", url: "This service", tree: "Tree location (for targets)",
-      key: "Signing key fingerprint", unsigned: "unsigned", model: "Model", interval: "Scan interval", soak: "Observation period",
+      key: "Signing key fingerprint", unsigned: "unsigned", model: "Model", interval: "Scan interval", soak: "Enforces by itself after", soak_is: (t, n) => `at least ${t} and ${n} real calls`,
       never: "never enforces on its own", jobs: "Built at once", budget: "Model calls per pass", unlimited: "no limit",
       docs: "Documents", docsText: "In the project: README.md, docs/ (pipeline, operating, formats, security model) and deploy/README.md (adding it to a service)." },
   },

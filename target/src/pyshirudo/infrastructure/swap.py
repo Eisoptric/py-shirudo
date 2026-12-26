@@ -110,7 +110,10 @@ def _build(tree, handle_name, freevars, observe=False):
         )],
         orelse=[], finalbody=[],
     )
-    fn.body = [guarded]
+    count = ast.Expr(ast.Call(
+        func=ast.Attribute(value=ast.Name(id=handle_name, ctx=ast.Load()),
+                           attr="called", ctx=ast.Load()), args=[], keywords=[]))
+    fn.body = [guarded] if observe else [count, guarded]
     if observe:
         # except ...: report; if <handle>.observing(exc): return <handle>.passthrough(call)
         handle = lambda attr: ast.Attribute(  # noqa: E731

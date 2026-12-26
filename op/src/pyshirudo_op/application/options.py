@@ -23,6 +23,7 @@ class Options:
     docker_port: int | None = None        # automatic on macOS, -1 disables, 0 requests a free port
     every: int = 1800                     # seconds between passes
     promote_after: int | None = 900       # seconds observed before a upatch enforces; None: a person promotes
+    promote_calls: int = 300              # real calls observed before a upatch enforces, at least 1
     no_scan: bool = False                 # serve only: run no passes
     unsigned: bool = False                # legacy input, rejected by the service
     publish_cmd: str = None               # run after every publish; {dir} is the tree directory

@@ -58,6 +58,11 @@ class _Base:
 
     def _changed(self):
         upatches = self.status() if self.status is not None else None
+        if upatches:
+            # Every call changes the count. Worth a report of its own is each doubling;
+            # the exact number goes out with the next one.
+            upatches = dict(upatches, loaded=[dict(u, calls=u["calls"].bit_length())
+                                              for u in upatches["loaded"]])
         return (len(sys.modules), json.dumps(upatches, sort_keys=True, default=str))
 
 

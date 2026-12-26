@@ -64,6 +64,7 @@ class Handle:
         self._on_trip = on_trip
         self._on_fault = on_fault
         self._code = getattr(original, "__code__", None)
+        self.calls = 0      # not locked: threads may lose a few, never add one
 
     def _own(self, exc):
         """True if ``exc`` was raised by this upatch's own code; anything from
@@ -107,12 +108,16 @@ class Handle:
         return not (isinstance(exc, UpatchBlocked) or self._from_original(exc)
                     or getattr(exc, "__pyshirudo_deliberate__", False))
 
+    def called(self):
+        self.calls += 1
+
     # Observe mode: the upatch decides, nothing is refused, and a upatch that
     # does not work harms no call. The installed code routes its calls of
     # ``original`` through ``observed_call``, so that a result it already has
     # is returned instead of running the original a second time.
 
     def begin(self, *args, **kwargs):
+        self.calls += 1
         return Call(args, kwargs)
 
     def observed_call(self, call, *args, **kwargs):

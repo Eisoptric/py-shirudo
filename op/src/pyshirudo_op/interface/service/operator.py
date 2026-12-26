@@ -44,7 +44,8 @@ class Operator(Settings, Views):
                          "jobs": args.jobs or 0, "budget_calls": args.budget_calls or 0,
                          "every": args.every, "effort": args.effort,
                          "promote_after": -1 if args.promote_after is None
-                         else args.promote_after}
+                         else args.promote_after,
+                         "promote_calls": args.promote_calls}
         self.apply_settings()
         args.paused_reason = self.paused
         self._backfill()
@@ -358,7 +359,7 @@ class Operator(Settings, Views):
                     return 409, "it already enforces"
                 publish.enforce(tree, upatch)
             elif action == "resume":
-                if not promote.resume(self.args, upatch_id, upatch.payload_sha256):
+                if not promote.resume(self.args, upatch):
                     return 409, "it is not held"
                 self.log(f"dashboard: resume {upatch_id}: the calls so far are set aside, "
                          "it is observed from the start")

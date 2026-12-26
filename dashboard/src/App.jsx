@@ -189,7 +189,7 @@ function Dashboard({ initial, lock }) {
           </section>
           <section className="panel">
             <h2>{t("upatches")}</h2>
-            <Upatches tree={tree} now={now} onOpen={setOpen} onAct={act} busy={busy} />
+            <Upatches tree={tree} soakCalls={operator.soak_calls} now={now} onOpen={setOpen} onAct={act} busy={busy} />
           </section>
           <section className="panel">
             <h2>{t("advisories")}</h2>
@@ -207,7 +207,7 @@ function Dashboard({ initial, lock }) {
       <footer>
         {t("footer", {
           interval: span(operator.interval),
-          soak: operator.soak == null ? t("soak_never") : t("soak_auto", { t: span(operator.soak) }),
+          soak: operator.soak == null ? t("soak_never") : t("soak_auto", { t: span(operator.soak), n: operator.soak_calls }),
           model: settings.model, backend: settings.backend, data: operator.data,
         })}
         {operator.key ? ` · ${t("key", { k: operator.key })}` : ""} · pyshirudo {operator.version}

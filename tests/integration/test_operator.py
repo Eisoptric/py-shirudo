@@ -27,7 +27,8 @@ GUARD = "def plain(x):\n    if x < 0:\n        raise Blocked('negative')\n    re
 
 @pytest.fixture
 def op(tmp_path):
-    args = Options(data=str(tmp_path / "op"), no_scan=True, unsigned=True, promote_after=600)
+    args = Options(data=str(tmp_path / "op"), no_scan=True, unsigned=True, promote_after=600,
+                   promote_calls=1)
     server.configure(args)
     operator = server.Operator(args.data, args)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler(operator))
@@ -141,21 +142,24 @@ def test_the_dashboard_shows_a_hold_and_observes_again(op, engine):
     engine.reconcile()
     targets.plain(-1)                                                       # would be refused
     check()
-    assert row()["mode"] == "observe" and row()["held"]["calls"] == 1 and row()["enforce_at"] is None
+    assert row()["mode"] == "observe" and row()["held"]["hits"] == 1 and row()["enforce_at"] is None
     assert call(op, "POST", "/api/upatches/neg/resume")[0] == 403           # not from the dashboard
     assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 200
     assert row()["held"] is None
     assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 409
     targets.plain(-1)
     check()
-    assert row()["held"]["calls"] == 1                                      # one more: held again
+    assert row()["held"]["hits"] == 1                                      # one more: held again
     call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)
+    check()
+    assert row()["mode"] == "observe" and row()["calls"] == 0                # nothing called since
+    targets.plain(1)
     check()
     assert row()["mode"] == "enforce" and row()["held"] is None
     # A held upatch can also be enforced by a person at once.
     publish(op, "neg2")
     json_files.save(os.path.join(op.work, "held.json"), {"neg2": {
-        "payload_sha256": row()["payload_sha256"], "held": {"since": 1.0, "calls": 2}, "set_aside": {}}})
+        "payload_sha256": row()["payload_sha256"], "held": {"since": 1.0, "hits": 2, "faults": 0}}})
     assert call(op, "POST", "/api/upatches/neg2/promote", headers=dashboard)[0] == 200
 
 
@@ -685,7 +689,7 @@ def test_switching_endpoint_discards_key_and_never_reuses_environment(op, monkey
 
 def test_a_new_operator_enforces_after_fifteen_minutes_and_keeps_a_saved_choice(tmp_path):
     args = Options(data=str(tmp_path))
-    assert args.promote_after == 900
+    assert args.promote_after == 900 and args.promote_calls == 300
     operator = server.Operator(tmp_path, args)
     assert args.promote_after == 900 and operator.public_settings()["promote_after"] == 900
     operator.save_settings({"jobs": 1})                    # saving something else keeps the period
@@ -789,3 +793,25 @@ def test_saved_credentials_and_tokens_are_private(op):
     for name in ("settings.json", "report_token", "admin_token"):
         assert S_IMODE((data / name).stat().st_mode) == 0o600
     assert not list(data.glob(".settings-*"))
+
+
+def test_how_many_calls_are_needed_is_a_setting_of_at_least_one(op):
+    dashboard = {"X-Pyshirudo": "dashboard"}
+    assert call(op, "POST", "/api/settings", {"promote_calls": 3000}, dashboard)[0] == 200
+    assert op.args.promote_calls == 3000
+    for wrong in (0, -1, "300", True):
+        assert call(op, "POST", "/api/settings", {"promote_calls": wrong}, dashboard)[0] == 400
+
+
+def test_a_call_count_alone_does_not_make_a_report_each_time(op, engine):
+    from pyshirudo.infrastructure.report import Reporter as Quiet
+
+    publish(op)
+    engine.reconcile()
+    quiet = Quiet(op.url, token=op.token, status=engine.status, heartbeat=3600)
+    sent = []
+    quiet._post = sent.append
+    for _ in range(300):
+        targets.plain(1)
+        quiet.write()
+    assert len(sent) == 9                       # the 1st, 2nd, 4th ... 256th

@@ -11,6 +11,7 @@ export default function Settings({ current, onClose, onSaved }) {
     jobs: String(current.jobs ?? 0), budget_calls: String(current.budget_calls ?? 0),
     every_minutes: String(Math.round((current.every ?? 1800) / 60)),
     observe_minutes: (current.promote_after ?? -1) < 0 ? "" : String(Math.round((current.promote_after ?? -1) / 60)),
+    promote_calls: String(current.promote_calls ?? 300),
     effort: current.effort || "medium",
   });
   const [targetText, setTargetText] = useState(null);
@@ -27,7 +28,8 @@ export default function Settings({ current, onClose, onSaved }) {
       jobs: whole(form.jobs || "0"), budget_calls: whole(form.budget_calls || "0"),
       every: minutes(form.every_minutes || "30"),
       // Left empty: a upatch stays in observe mode until a person promotes it.
-      promote_after: form.observe_minutes.trim() === "" ? -1 : minutes(form.observe_minutes) };
+      promote_after: form.observe_minutes.trim() === "" ? -1 : minutes(form.observe_minutes),
+      promote_calls: whole(form.promote_calls || "300") };
     if (openai) {
       body.endpoint = form.endpoint;
       if (form.clear_key) body.clear_key = true;
@@ -115,6 +117,10 @@ export default function Settings({ current, onClose, onSaved }) {
             <label>{t("set_observe")}
               <input value={form.observe_minutes} onChange={set("observe_minutes")} inputMode="numeric" />
               <small>{t("set_observe_hint")}</small>
+            </label>
+            <label>{t("set_calls")}
+              <input value={form.promote_calls} onChange={set("promote_calls")} inputMode="numeric" />
+              <small>{t("set_calls_hint")}</small>
             </label>
             <label>{t("set_effort")}
               <select value={form.effort} onChange={set("effort")}>

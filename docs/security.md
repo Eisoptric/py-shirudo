@@ -27,6 +27,8 @@ already runs in the process can undo it.
 - Calls already in progress finish on the old code.
 - A module imported after a upatch arrives is patched on the next pass, not
   at import.
+- Calls are counted without a lock: threads may lose a few, so the count is
+  never too high.
 - One upatch per function. A second one for the same target waits.
 - Observe mode works for functions and coroutines, not for generators. If
   a upatch passes `original` on as a value instead of calling it, a
@@ -98,14 +100,16 @@ already runs in the process can undo it.
 **Running unattended**
 
 - A new installation runs unattended to the end: a upatch is generated,
-  tested, signed, observed for 15 minutes and then enforces. The case for
+  tested, signed, observed for 300 real calls and at least 15 minutes, and then enforces. The case for
   that default is the cost of undoing it. Withdrawal is one signed operation
   that every process applies within seconds, with no rebuild and no restart.
   Noticing a upatch that should be withdrawn is left to people.
 - Automatic promotion stops at the first call a upatch would have refused
   while it was observed, until a person decides. That finds a upatch that is
-  too strict only if the traffic of those minutes shows it: one that no call
-  reached enforces all the same, and nothing covers a false positive that
+  too
+  strict only if the observed traffic shows it. A upatch that no call reached
+  never enforces by itself, so it protects nothing until a person presses
+  Enforce. Nothing covers a false positive that
   first comes up after that. The circuit breaker covers a upatch that crashes.
 - Anyone who can send an attack during the observation period can keep a
   upatch from enforcing by itself, since that call holds it. The service then
@@ -131,7 +135,7 @@ already runs in the process can undo it.
   saved key unless a new one is supplied. Only the default OpenAI URL may use
   the fallback environment keys. Report and model requests require HTTPS
   outside loopback and do not follow redirects.
-- New installations promote a upatch after 15 minutes in observe mode. Leave
+- New installations promote a upatch after 300 real calls and at least 15 minutes in observe mode. Leave
   the observation minutes empty to require a person for each one; a saved
   choice is kept. Restarting verifies an existing tree and checks the active
   public key. The target ignores the old unsigned environment flag.

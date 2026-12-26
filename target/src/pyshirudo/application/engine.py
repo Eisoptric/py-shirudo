@@ -78,7 +78,8 @@ class Engine:
                 "verifier": getattr(self.verifier, "name", type(self.verifier).__name__),
                 "loaded": [
                     {"id": i.upatch_id, "target": i.target, "payload_sha256": i.payload_sha256,
-                     "mode": i.mode, "hits": self.hits.get(i.upatch_id, 0),
+                     "mode": i.mode, "calls": i.handle.calls,
+                     "hits": self.hits.get(i.upatch_id, 0),
                      "faults": self.faults.get(i.upatch_id, 0)}
                     for i in self.applied.values()
                 ],
@@ -175,6 +176,7 @@ class Engine:
             observe=op.mode == "observe",
         )
         holder.append(installed)
+        self.hits[op.id] = self.faults[op.id] = 0     # like the calls: of this load
         self.applied[op.id] = installed
         self._fold("load", op.id, op.payload_sha256)
         self.emit("upatch_loaded", id=op.id, payload_sha256=op.payload_sha256,
