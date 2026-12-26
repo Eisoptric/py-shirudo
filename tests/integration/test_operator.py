@@ -126,6 +126,39 @@ def test_dashboard_promotes_and_withdraws(op, engine):
     assert call(op, "POST", "/api/upatches/nope/withdraw", headers=dashboard)[0] == 404
 
 
+def test_the_dashboard_shows_a_hold_and_observes_again(op, engine):
+    def row():
+        return call(op, "GET", "/api/state")[1]["tree"]["upatches"][0]
+
+    def check():
+        engine.reconcile()
+        engine.reporter.write()
+        promote.promote_soaked(op.args, op.log, quiet=True)
+
+    dashboard = {"X-Pyshirudo": "dashboard"}
+    publish(op)
+    op.args.promote_after = 0
+    engine.reconcile()
+    targets.plain(-1)                                                       # would be refused
+    check()
+    assert row()["mode"] == "observe" and row()["held"]["calls"] == 1 and row()["enforce_at"] is None
+    assert call(op, "POST", "/api/upatches/neg/resume")[0] == 403           # not from the dashboard
+    assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 200
+    assert row()["held"] is None
+    assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 409
+    targets.plain(-1)
+    check()
+    assert row()["held"]["calls"] == 1                                      # one more: held again
+    call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)
+    check()
+    assert row()["mode"] == "enforce" and row()["held"] is None
+    # A held upatch can also be enforced by a person at once.
+    publish(op, "neg2")
+    json_files.save(os.path.join(op.work, "held.json"), {"neg2": {
+        "payload_sha256": row()["payload_sha256"], "held": {"since": 1.0, "calls": 2}, "set_aside": {}}})
+    assert call(op, "POST", "/api/upatches/neg2/promote", headers=dashboard)[0] == 200
+
+
 def test_reports_need_the_token_and_the_right_shape(op):
     good = {"host": "shop", "pid": 1, "packages": [], "started": 1.0}
     assert call(op, "POST", "/v1/reports", good)[0] == 401

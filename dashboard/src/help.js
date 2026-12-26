@@ -34,7 +34,7 @@ export const HELP = {
         "紅藍對抗：紅隊先攻擊未修補的函式，建立一批隱藏樣本。藍隊只看公告、修補和已知攻擊來寫修補，看不到隱藏樣本和判定方式。候選修補要通過全部隱藏樣本，再被讀得到原始碼的紅隊攻擊。",
         "發佈：通過的修補簽章後加入 tree，先以觀察模式發佈，只對該套件版本生效。",
         "載入：Target 驗證簽章和每個修補的雜湊，確認函式的原始檔和修補當初針對的是同一份，然後替換函式的程式碼。",
-        "轉強制：觀察期滿，執行它的行程都沒有回報問題，Operator 就把它轉成強制。",
+        "轉強制：觀察期滿，執行它的行程都沒有回報問題，期間也沒有任何「本來會擋」的呼叫，Operator 就把它轉成強制。",
       ]],
       ["h", "觀察與強制"],
       ["dl", [
@@ -112,6 +112,7 @@ export const HELP = {
       ["dl", [
         ["立即掃描", "不等下一輪，馬上開始。"],
         ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設觀察 15 分鐘後自動轉強制；在「設定」把觀察分鐘數留空，就改由人工確認。"],
+        ["重新觀察", "觀察期間只要有一次「本來會擋」的呼叫，修補就會暫停，不會自動轉強制。確認那些呼叫後按這裡，已記錄的不再計入，觀察期從頭算起。若確認是攻擊，直接按「轉強制」。"],
         ["撤回", "從 tree 移除一個修補。各副本會在幾秒內卸載，函式恢復原狀。"],
         ["設定", "選擇模型服務（Claude Code 登入、OpenAI 相容 API、Claude API），以及管線一次做多少。"],
         ["Claude Code 啟用／停用", "停用後管線不再透過 Claude Code 呼叫模型，進行中的那一輪立刻停止。查公告和轉強制照常。"],
@@ -129,7 +130,7 @@ export const HELP = {
       ["ul", [
         "修補是應用程式內的檢查，不是安全邊界。已經在行程內執行的程式碼可以把它拿掉。",
         "只能替換用 Python 寫、可以用名稱找到的函式。C 擴展裡的函式不行。",
-        "自動轉強制只驗證穩定性，不驗證誤擋。太嚴格的修補會擋掉正常流量，觀察期滿仍會生效。",
+        "觀察期間出現「本來會擋」的呼叫時，修補會暫停自動轉強制，因為這裡分不出攻擊和誤擋。觀察期間沒遇到的誤擋仍可能在強制後發生；攻擊者也能藉此讓修補停在觀察，所以暫停時請儘快處理。",
         "Operator 持有簽章私鑰。能控制 Operator 或它呼叫的模型的人，就能對所有信任這把金鑰的服務發佈程式碼。",
         "判定程式是模型寫的，再用上游修補交叉驗證。它在自己寫的範例上和上游一致，不代表在別處也正確。",
         "修補的內容描述的是服務還沒修的漏洞。tree 放的位置不必可信，但不該公開。",
@@ -175,7 +176,7 @@ export const HELP = {
         "Red against blue: the red side attacks the unpatched function to build a hidden corpus. The blue side writes a upatch from the advisory, the fix and the known exploit only; it never sees the corpus or the judging. A candidate must pass the whole corpus and then survive a red side that reads its source.",
         "Publish: an accepted upatch is signed and added to the tree, in observe mode, for exactly that package version.",
         "Load: the target verifies the signature and each payload's digest, checks that the function's source file is the one the upatch was written for, and swaps the function's code.",
-        "Enforce: after the observation period, if the processes running it report no problem, the operator makes it enforce.",
+        "Enforce: after the observation period, if the processes running it report no problem and it would have refused no call, the operator makes it enforce.",
       ]],
       ["h", "Observe and enforce"],
       ["dl", [
@@ -253,6 +254,7 @@ export const HELP = {
       ["dl", [
         ["Scan now", "Start a pass without waiting for the next one."],
         ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 15 minutes of observation. Leave the minutes empty under Settings to require a person for each one."],
+        ["Observe again", "One call a upatch would have refused holds it: it does not enforce by itself. After checking those calls, this sets them aside and starts the period over. If they were attacks, press Enforce instead."],
         ["Withdraw", "Remove a upatch from the tree. Copies unload it within seconds and the function is as it was."],
         ["Settings", "Choose the model service (Claude Code login, an OpenAI-compatible API, the Claude API) and how much the pipeline does at once."],
         ["Claude Code enable / disable", "When disabled, the pipeline makes no model calls through Claude Code, and a running pass stops at once. Lookups and promotions go on."],
@@ -270,7 +272,7 @@ export const HELP = {
       ["ul", [
         "A upatch is a check inside the application, not a boundary. Code already running in the process can remove it.",
         "Only functions written in Python and reachable by name can be replaced. Functions in C extensions cannot.",
-        "Automatic promotion checks stability, not false positives. A upatch that is too strict refuses ordinary traffic and still enforces when the period ends.",
+        "A call a upatch would have refused during observation stops it from enforcing by itself, because an attack and a false positive look the same from here. A false positive that did not come up during observation can still happen afterwards. An attacker can also keep a upatch from enforcing this way, so look at a held one soon.",
         "The operator holds the signing key. Whoever controls the operator, or the models it calls, can publish code to every service that trusts that key.",
         "The oracle is written by a model and cross-checked against the upstream fix. Agreeing with the fix on the examples it wrote does not make it right elsewhere.",
         "A upatch describes a vulnerability the service still has. Where the tree is kept does not have to be trusted, but it should not be public.",

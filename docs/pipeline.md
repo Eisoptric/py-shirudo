@@ -81,10 +81,18 @@ Running unattended:
   circuit breaker. The clock starts with the first such report while the
   setting is on, not when the upatch was staged, so a service that comes up
   late is observed in full; it starts again once every process that had the
-  upatch is gone. A further copy of a service does not restart it. How often
-  it would have refused is logged but not judged: from outside, an attack
-  and a false positive look the same. The setting starts at 15 minutes. Left
+  upatch is gone. A further copy of a service does not restart it. The setting starts at 15 minutes. Left
   empty, a person must approve the change in the dashboard.
+- One call a upatch would have refused while it was observed **holds** it: it
+  no longer enforces by itself. From outside, an attack and a false positive
+  look the same, so a person has to say which it was. The dashboard shows the
+  hold and the number of calls; the events panel has the reason of each. Three
+  ways out: *Enforce* (they were attacks), *Withdraw* (the upatch is wrong), or
+  *Observe again*, which sets those calls aside and starts the period over;
+  one more call holds it again. A hold outlives a restart of the service and
+  of the operator. It works on what processes report: a call refused in the
+  last seconds before the period ends, or in a process that died before it
+  reported, is not seen.
 
 Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
 `not_covered` (a upatch guards the same function, but no exploit was tested

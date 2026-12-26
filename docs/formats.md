@@ -213,7 +213,7 @@ An exploit that hangs or crashes the vulnerable release needs no help from
 | `GET /api/state` | the dashboard | everything it shows, as one document |
 | `GET /api/case/<id>` | the dashboard | one case: candidate, rounds, oracle, fix |
 | `GET /api/replica/<instance>` | the dashboard | one process: its dependency chain, each advisory, and whether that process runs the upatch |
-| `POST /api/upatches/<id>/promote`, `/withdraw` | the dashboard | |
+| `POST /api/upatches/<id>/promote`, `/withdraw`, `/resume` | the dashboard | `resume` observes a held upatch again; 409 if it is not held |
 | `POST /api/scan/run` | the dashboard | start a pass now |
 | `POST /api/settings`, `/api/settings/test` | the dashboard | model settings; the key is never returned |
 | `POST /api/claude/login`, `/enable`, `/disable` | the dashboard | Claude Code |

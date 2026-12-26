@@ -522,12 +522,76 @@ def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999
 def test_a_upatch_enforces_after_its_observation_period(tmp_path):
     tree, op = _observed_tree(tmp_path)
     loaded = {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256, "mode": "observe",
-                          "hits": 2}], "not_loaded": []}
+                          "hits": 0}], "not_loaded": []}
     inv = _report(tmp_path, loaded)
     mode, lines = _promote(tmp_path, tree, inv, observed_ago=100)
-    assert mode == "observe" and "waits: 1" in lines[0] and "would have refused 2 call(s)" in lines[0]
+    assert mode == "observe" and "waits: 1" in lines[0] and "would have refused no call" in lines[0]
     mode, lines = _promote(tmp_path, tree, inv, observed_ago=700)
     assert mode == "enforce" and "now enforces" in lines[0]
+
+
+def _runs(tmp_path, op, hits, started=1.0, mode="observe", payload=None):
+    inv = _report(tmp_path, {"loaded": [{"id": "fix-1", "payload_sha256": payload or op.payload_sha256,
+                                         "mode": mode, "hits": hits}], "not_loaded": []})
+    path = os.path.join(inv, "svc-1.json")
+    doc = json.loads(open(path).read())
+    with open(path, "w") as file:
+        json.dump(dict(doc, started=started), file)
+    return inv
+
+
+def _resume(tmp_path, tree, inv, op):
+    args = scan_options(inventory=[inv], work=str(tmp_path / "work"), tree=tree, promote_after=600)
+    return promote.resume(args, "fix-1", op.payload_sha256)
+
+
+def test_one_call_it_would_have_refused_holds_a_upatch(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 1), observed_ago=700)
+    assert mode == "observe" and "is now held" in lines[0] and "refused 1 call(s)" in lines[0]
+    # The process restarts and its count with it; the hold stays, and is not news.
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, started=2.0), observed_ago=700)
+    assert mode == "observe" and "stays held" in lines[0]
+    # Also when nobody runs it for a while.
+    assert _promote(tmp_path, tree, _report(tmp_path, {"loaded": [], "not_loaded": []}))[0] == "observe"
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, started=3.0), observed_ago=700)[0] == "observe"
+
+
+def test_a_held_upatch_is_observed_again_from_the_start_and_held_again(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 3)
+    _promote(tmp_path, tree, inv, observed_ago=700)
+    assert _resume(tmp_path, tree, inv, op) and not _resume(tmp_path, tree, inv, op)
+    # The same three calls do not hold it, and the period starts over.
+    mode, lines = _promote(tmp_path, tree, inv)
+    assert mode == "observe" and "waits: 0s" in lines[0]
+    # A fourth does, and so does the first of a restarted process.
+    assert "is now held" in _promote(tmp_path, tree, _runs(tmp_path, op, 4), observed_ago=700)[1][0]
+    assert _resume(tmp_path, tree, inv := _runs(tmp_path, op, 4), op)
+    assert "is now held" in _promote(tmp_path, tree, _runs(tmp_path, op, 1, started=2.0),
+                                     observed_ago=700)[1][0]
+    assert _resume(tmp_path, tree, inv := _runs(tmp_path, op, 1, started=2.0), op)
+    assert _promote(tmp_path, tree, inv, observed_ago=700)[0] == "enforce"
+    _promote(tmp_path, tree, inv)
+    assert json.loads((tmp_path / "work" / "held.json").read_text()) == {}
+
+
+def test_calls_of_another_payload_or_of_enforcing_do_not_hold_it(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 5, payload="0" * 64), observed_ago=700)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 5, mode="enforce"), observed_ago=700)
+    assert not (tmp_path / "work" / "held.json").exists()
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=700)[0] == "enforce"
+
+
+def test_a_new_hold_is_logged_once_by_the_running_service(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    args = scan_options(inventory=[_runs(tmp_path, op, 1)], work=str(tmp_path / "work"),
+                        tree=tree, promote_after=600)
+    lines = []
+    for _ in range(3):
+        promote.promote_soaked(args, lines.append, quiet=True)
+    assert len(lines) == 1 and "is now held" in lines[0]
 
 
 def test_a_upatch_no_process_runs_or_one_that_failed_is_not_promoted(tmp_path):

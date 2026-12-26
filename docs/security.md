@@ -94,10 +94,14 @@ already runs in the process can undo it.
   that default is the cost of undoing it. Withdrawal is one signed operation
   that every process applies within seconds, with no rebuild and no restart.
   Noticing a upatch that should be withdrawn is left to people.
-- Automatic promotion is a soak for stability, not a check for false
-  positives. A upatch that refuses legitimate traffic enforces after the
-  period unless it also breaks. The circuit breaker covers a upatch that
-  crashes; nothing covers one that is too strict.
+- Automatic promotion stops at the first call a upatch would have refused
+  while it was observed, until a person decides. That finds a upatch that is
+  too strict only if the traffic of those minutes shows it: one that no call
+  reached enforces all the same, and nothing covers a false positive that
+  first comes up after that. The circuit breaker covers a upatch that crashes.
+- Anyone who can send an attack during the observation period can keep a
+  upatch from enforcing by itself, since that call holds it. The service then
+  stays as exposed as it was until a person presses Enforce.
 - The operator holds the signing key so that it can run unattended.
   Whoever controls the operator, or the models it calls, can publish to
   every process that trusts that key.

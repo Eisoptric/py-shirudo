@@ -17,7 +17,7 @@ It does three jobs:
     POST /v1/logs                                        or a log collector does
     GET  /api/state   GET /api/case/<id>
     GET  /api/replica/<instance>                         the dashboard reads
-    POST /api/upatches/<id>/promote | withdraw           the dashboard acts
+    POST /api/upatches/<id>/promote | withdraw | resume  the dashboard acts
     POST /api/scan/run
 
 Targets are not trusted with anything here: a report is data, checked for
@@ -207,7 +207,7 @@ def handler(operator, *, targets_only=False):
             if path == "/api/scan/run":
                 operator.wake.set()
                 return self._send(200, {"ok": True})
-            match = re.fullmatch(r"/api/upatches/([a-z0-9._-]{1,64})/(promote|withdraw)", path)
+            match = re.fullmatch(r"/api/upatches/([a-z0-9._-]{1,64})/(promote|withdraw|resume)", path)
             if match:
                 status, message = operator.act(match.group(1), match.group(2))
                 return self._send(status, {"ok": status == 200, "message": message})

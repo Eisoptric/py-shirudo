@@ -33,7 +33,7 @@ kept in the data directory:
 | --- | --- | --- |
 | Model service, model, effort | Claude Code, medium | who answers, and how hard it thinks |
 | Minutes between passes | 30 | how often the pipeline looks for new advisories |
-| Minutes in observe mode | 15 | After this long a upatch enforces by itself; zero enforces at once. Empty requires a person's approval for each one. |
+| Minutes in observe mode | 15 | After this long a upatch enforces by itself, unless it would have refused a call; zero enforces at once. Empty requires a person's approval for each one. |
 | Functions built at the same time | 0 | 0 for all of them |
 | Model calls per pass | 0 | 0 for no limit |
 
@@ -67,6 +67,7 @@ Everything is under the data directory (`.pyshirudo/`):
 | `scan/triage_cache.json` | triage verdicts, so that none is paid for twice |
 | `scan/results.json`, `advisories.json`, `passes.jsonl`, `staged.json` | what the dashboard shows |
 | `scan/observed.json` | since when a process has each upatch that is still in observe mode |
+| `scan/held.json` | which of them are held because they would have refused a call, and which calls a person set aside |
 | `scan/cases/<id>/` | one case: `case.json`, the oracle the model wrote, the fix, both releases, the candidate and the forge report |
 | `settings.json` | model settings, readable by this user only |
 | `admin_token` | local dashboard credential, never copied to targets |
@@ -86,7 +87,8 @@ the operator. It reads `GET /api/state` every two seconds and shows:
 - how many advisories match the targets, and where each one is in the
   pipeline (queued, observing, enforcing, or why it produced no upatch);
 - every published upatch: target function, mode, how many hosts run it,
-  how many calls it refused, and when it will start enforcing;
+  how many calls it refused, and when it will start enforcing,
+  or that it is held and why;
 - each target host and what it last reported;
 - the hosts' events as they happen (loaded, would refuse, refused);
 - the pipeline's log.
@@ -197,7 +199,7 @@ command.
 | Where | What |
 | --- | --- |
 | Header | Scan now. |
-| A upatch's row | Enforce it; withdraw it. |
+| A upatch's row | Enforce it; withdraw it; observe it again after a hold. |
 | Tools | Neighbour check: does any accepted upatch change another function's ordinary calls? Sandbox only. |
 | Tools | Source triage report: which vulnerable functions do the applications that sent their source reach, and how. |
 | Tools | Publish a upatch you wrote yourself. It passes the same gate as a model's and starts in observe mode; it was not forged and no red side attacked it. |
@@ -230,6 +232,6 @@ admin token for reads and writes. The Vite development proxy runs on
 透過可信通道核對新公鑰指紋後，再替測試服務配置 Target。不要沿用未簽章模式。
 缺少可信公鑰、金鑰不符或既有發布資料未通過驗證時，請先停止部署並從可信備份還原。
 
-重新確認模型端點並輸入金鑰。新的資料目錄預設觀察 15 分鐘後自動轉強制；
+重新確認模型端點並輸入金鑰。新的資料目錄預設觀察 15 分鐘後自動轉強制，期間有「本來會擋」的呼叫則暫停；
 觀察時間留空並儲存，代表必須人工批准。先用合成資料驗證
 觀察、批准和撤回，再決定是否啟用應用程式原始碼分享。

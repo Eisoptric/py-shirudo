@@ -138,6 +138,7 @@ class Views:
         tree["sha256"] = hashlib.sha256(document).hexdigest()
         staged_at = self._work_file("staged.json")
         observed = self._work_file(promote.OBSERVED)
+        holds = self._work_file(promote.HELD)
         tested = {}      # upatch id -> its coverage; none for one written by hand
         for result in self._work_file("results.json").values():
             if result.get("case_id"):
@@ -156,14 +157,19 @@ class Views:
             since = staged_at.get(upatch.id)
             by_itself = upatch.mode == "observe" and self.args.promote_after is not None
             seen = observed.get(upatch.id) or {}
-            enforce_at = None       # no process has it yet, or a person promotes it
-            if by_itself and seen.get("payload_sha256") == upatch.payload_sha256:
+            hold = holds.get(upatch.id) or {}
+            held = None             # {"since", "calls"}: it would have refused calls
+            if by_itself and hold.get("payload_sha256") == upatch.payload_sha256:
+                held = hold["held"]
+            enforce_at = None       # no process has it yet, it is held, or a person promotes it
+            if by_itself and not held and seen.get("payload_sha256") == upatch.payload_sha256:
                 enforce_at = seen["since"] + self.args.promote_after
             tree["upatches"].append({
                 "id": upatch.id, "target": upatch.target, "mode": upatch.mode,
                 "fixes": upatch.fixes, "selector": upatch.selector,
                 "payload_sha256": upatch.payload_sha256,
                 "staged_at": since, "enforce_at": enforce_at, "enforces_by_itself": by_itself,
+                "held": held,
                 "coverage": tested.get(upatch.id),
                 "partial": coverage.is_partial(tested.get(upatch.id)),
                 "loaded_on": len(loaded),

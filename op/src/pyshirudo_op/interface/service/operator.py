@@ -103,7 +103,8 @@ class Operator(Settings, Views):
                 and isinstance(doc.get("packages"), list)):
             raise ValueError("not a report")
         name = f"{host}-{pid}"
-        kept = {field: doc.get(field) for field in ("schema", "python", "packages", "upatches")}
+        kept = {field: doc.get(field) for field in ("schema", "python", "packages", "upatches",
+                                                   "started")}
         kept["service"] = str(doc.get("service") or host)[:63]
         kept["source_sha256"] = self.take_source(doc.get("source"))
         tmp = os.path.join(self.inventory_dir, f".{name}.tmp")
@@ -356,6 +357,12 @@ class Operator(Settings, Views):
                 if upatch.mode == "enforce":
                     return 409, "it already enforces"
                 publish.enforce(tree, upatch)
+            elif action == "resume":
+                if not promote.resume(self.args, upatch_id, upatch.payload_sha256):
+                    return 409, "it is not held"
+                self.log(f"dashboard: resume {upatch_id}: the calls so far are set aside, "
+                         "it is observed from the start")
+                return 200, "observed from the start"
             else:
                 tree.operations.append(tree_mod.Operation(
                     seq=len(tree.operations) + 1, op="delete", id=upatch_id))

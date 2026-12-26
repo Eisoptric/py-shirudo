@@ -93,10 +93,11 @@ function Dashboard({ initial, lock }) {
   useEffect(() => { load(); const t = setInterval(load, 2000); return () => clearInterval(t); }, [load]);
 
   const act = async (id, action) => {
+    if (action === "resume" && !window.confirm(t("confirm_resume", { id }))) return;
     if (action === "withdraw" && !window.confirm(t("confirm_withdraw", { id }))) return;
     setBusy(true);
     const answer = await post(`/api/upatches/${id}/${action}`).catch(() => ({ message: t("request_failed") }));
-    setNotice(t(action === "promote" ? "did_promote" : "did_withdraw", { id: short(id), m: answer.message }));
+    setNotice(t(`did_${action}`, { id: short(id), m: answer.message }));
     setBusy(false); load();
   };
   const runScan = async () => { await post("/api/scan/run"); setNotice(t("scan_requested")); load(); };

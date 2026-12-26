@@ -25,12 +25,15 @@ export default function Upatches({ tree, now, onOpen, onAct, busy }) {
             <td className="num">{u.loaded_on}</td>
             <td className="num">{u.hits > 0 ? <b>{u.hits}</b> : 0}</td>
             <td>{u.mode === "observe"
-              ? (u.enforce_at ? t("enforce_in", { t: span(u.enforce_at - now) })
+              ? u.held ? <><Badge tone="warn">{t("held")}</Badge><div className="sub wide">{t("held_why", { n: u.held.calls })}</div></>
+              : (u.enforce_at ? t("enforce_in", { t: span(u.enforce_at - now) })
                 : t(u.enforces_by_itself ? "enforce_unseen" : "enforce_manual"))
               : "—"}</td>
             <td className="actions">
               {u.mode === "observe" &&
                 <button disabled={busy} onClick={() => onAct(u.id, "promote")}>{t("promote")}</button>}
+              {u.held &&
+                <button className="quiet" disabled={busy} onClick={() => onAct(u.id, "resume")}>{t("resume")}</button>}
               <button className="quiet" disabled={busy} onClick={() => onAct(u.id, "withdraw")}>{t("withdraw")}</button>
             </td>
           </tr>

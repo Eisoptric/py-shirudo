@@ -49,7 +49,7 @@ A model can propose candidates using dependency source and advisory material. Ap
 
 ## Limits and evidence
 
-The runtime targets eligible pure-Python functions. It cannot replace native code. Signature verification establishes who authorized a guard. It cannot establish that the guard makes the right decision. A guard that rejects valid work can pass stability checks: with the default observation timer it then enforces, and it stays until a person withdraws it. Rollback protection uses process-local state and resets on restart.
+The runtime targets eligible pure-Python functions. It cannot replace native code. Signature verification establishes who authorized a guard. It cannot establish that the guard makes the right decision. A guard that rejects valid work is held in observe mode if it would have refused a call during the observation period. If that traffic never showed the mistake, it enforces, and stays until a person withdraws it. Rollback protection uses process-local state and resets on restart.
 
 Our [engineering article](https://eisoptric.com/posts/pyshirudo) describes an earlier, single-service experiment, including a second test round that caught four false positives. The study enabled application-source analysis. Its figures describe that experiment and do not benchmark this release.
 

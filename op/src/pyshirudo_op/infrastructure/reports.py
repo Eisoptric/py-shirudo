@@ -19,20 +19,30 @@ def _files(paths):
     return files
 
 
+def _nothing():
+    return {"modes": set(), "hits": 0, "refused": set(), "calls": {}}
+
+
 def upatches(paths):
     """What the reporting processes say about each upatch: id -> the modes it
     runs in, how often it refused (or would have), and why it is not loaded
-    where it is not."""
+    where it is not. ``calls`` has the would-be refusals of each process that
+    observes it: (payload, process) -> count."""
     seen = {}
     for file in _files(paths):
         with open(file, encoding="utf-8") as f:
-            report = json.load(f).get("upatches") or {}
+            doc = json.load(f)
+        report = doc.get("upatches") or {}
+        # With its start time: a restarted process may get the same pid and counts from 0.
+        process = f"{os.path.basename(file)}|{doc.get('started')}"
         for u in report.get("loaded", []):
-            entry = seen.setdefault(u["id"], {"modes": set(), "hits": 0, "refused": set()})
+            entry = seen.setdefault(u["id"], _nothing())
             entry["modes"].add((u["payload_sha256"], u.get("mode", "enforce")))
             entry["hits"] += u.get("hits", 0)
+            if u.get("mode") == "observe" and u.get("hits"):
+                entry["calls"][(u["payload_sha256"], process)] = u["hits"]
         for u in report.get("not_loaded", []):
-            entry = seen.setdefault(u["id"], {"modes": set(), "hits": 0, "refused": set()})
+            entry = seen.setdefault(u["id"], _nothing())
             entry["refused"].add((u["payload_sha256"], u["category"]))
     return seen
 
