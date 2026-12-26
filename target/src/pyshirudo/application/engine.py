@@ -49,6 +49,7 @@ class Engine:
         self._tree_digest = None
         self._settled = {}       # (id, payload) -> category: refused, skipped or tripped
         self._waiting = {}       # (id, payload) -> category: held until it can be loaded
+        self._tripped = {}       # (id, payload) -> its calls and faults when it was taken out
         self._noted = set()      # (id, payload, category) already reported
         self._lock = threading.RLock()
         self._thread = None
@@ -84,7 +85,7 @@ class Engine:
                     for i in self.applied.values()
                 ],
                 "not_loaded": [
-                    {"id": k[0], "payload_sha256": k[1], "category": v}
+                    {"id": k[0], "payload_sha256": k[1], "category": v, **self._tripped.get(k, {})}
                     for k, v in list(self._settled.items()) + list(self._waiting.items())
                 ],
                 "chain": self.chain,
@@ -136,7 +137,10 @@ class Engine:
         installed.revert()
         with self._lock:
             if self.applied.get(installed.upatch_id) is installed:
-                self._settled[(installed.upatch_id, installed.payload_sha256)] = "breaker_tripped"
+                key = (installed.upatch_id, installed.payload_sha256)
+                self._settled[key] = "breaker_tripped"
+                self._tripped[key] = {"mode": installed.mode, "calls": installed.handle.calls,
+                                      "faults": self.faults.get(installed.upatch_id, 0)}
                 self._unload(installed, f"breaker tripped: {type(exc).__name__}: {exc}")
 
     def _load(self, op):
@@ -206,6 +210,8 @@ class Engine:
             except Exception as e:
                 self._note_once("tree_refused", "-", "-", "source_error",
                                 detail=f"{type(e).__name__}: {e}")
+            for installed in self.applied.values():
+                installed.handle.breaker.sample(installed.handle.calls)
             if self.tree is None:
                 return self.status()
 

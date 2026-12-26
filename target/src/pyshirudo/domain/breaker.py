@@ -8,21 +8,40 @@ import time
 from pyshirudo.errors import UpatchBlocked
 
 class Breaker:
-    """Trips after ``threshold`` recorded faults within ``window`` seconds."""
+    """Trips after ``threshold`` faults within ``window`` seconds, if they are
+    at least ``share`` of the calls made in that time.
 
-    def __init__(self, threshold=3, window=60.0):
+    The share is there because of who sends the calls. A upatch that does not
+    work fails on ordinary traffic, so on a good part of it. One odd input
+    that makes it fail, sent three times by somebody who wants it gone, is a
+    small part as long as others use the function too; those calls fail, and
+    the upatch stays."""
+
+    def __init__(self, threshold=3, window=60.0, share=0.1):
         self.threshold = threshold
         self.window = window
+        self.share = share
         self._hits = collections.deque()
+        self._samples = collections.deque([(float("-inf"), 0)])   # (when, calls until then)
         self._lock = threading.Lock()
 
-    def record(self, now=None):
+    def sample(self, calls, now=None):
+        """Remember how many calls there were by now. The engine does so on every pass."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            self._samples.append((now, calls))
+            # Keep one from before the window: the count it began with.
+            while len(self._samples) > 1 and self._samples[1][0] <= now - self.window:
+                self._samples.popleft()
+
+    def record(self, calls=0, now=None):
         now = time.monotonic() if now is None else now
         with self._lock:
             self._hits.append(now)
             while self._hits and now - self._hits[0] > self.window:
                 self._hits.popleft()
-            return len(self._hits) >= self.threshold
+            return (len(self._hits) >= self.threshold
+                    and len(self._hits) >= self.share * (calls - self._samples[0][1]))
 
 
 class Call:
@@ -190,7 +209,7 @@ class Handle:
                     self._on_block(exc)
             elif self._is_fault(exc):
                 self._on_fault(exc)
-                if self.breaker.record():
+                if self.breaker.record(self.calls):
                     self._on_trip(exc)
         except Exception:
             pass

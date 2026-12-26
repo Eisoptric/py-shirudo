@@ -299,6 +299,23 @@ def test_breaker_window():
     assert b.record(now=12)
 
 
+def test_breaker_leaves_a_upatch_that_fails_on_a_small_part_of_the_calls():
+    """Three requests from somebody who found an input that breaks it."""
+    b = Breaker(3, 60, share=0.1)
+    b.sample(0, now=0)
+    assert not any(b.record(calls=1000 + n, now=50) for n in range(20))
+    # The same number when few others call: a tenth is reached.
+    b = Breaker(3, 60, share=0.1)
+    assert [b.record(calls=20 + n, now=50) for n in range(3)] == [False, False, True]
+
+
+def test_breaker_counts_only_the_calls_of_the_window():
+    b = Breaker(3, 60, share=0.1)
+    for second in range(0, 1000, 5):
+        b.sample(100_000, now=second)            # busy once, quiet since
+    assert [b.record(calls=100_000 + n, now=1000) for n in range(1, 4)] == [False, False, True]
+
+
 def test_gate_refuses_format_string_traversal_under_every_name():
     """`"{0.__class__}".format(x)` reaches attributes the gate cannot see. The
     string module offers the same operation under other names."""

@@ -60,6 +60,7 @@ class Operator(Settings, Views):
         self.progress = Progress()      # where each advisory of the running pass is
         # The audits a person asked for from the dashboard: one at a time each.
         self.audits = {"reach": {"running": False}, "neighbours": {"running": False}}
+        self._told_not_copied = False
         self.wake = threading.Event()
         self.lock = threading.Lock()
         self.started = time.time()
@@ -362,8 +363,19 @@ class Operator(Settings, Views):
                 self.log(f"promotion check failed: {type(error).__name__}: {error}")
             try:
                 anomalies.check(self.args, self.log)
+                publish.copy_again()
+                self._tell_not_copied()
             except Exception as error:
                 self.log(f"check of the enforcing upatches failed: {type(error).__name__}: {error}")
+
+    def _tell_not_copied(self):
+        """One notice each time copying the tree starts to fail."""
+        failed = self.tree_dir in publish.NOT_COPIED
+        if failed and not self._told_not_copied:
+            notices.add(self.args, "copy", "The published tree could not be copied to where targets "
+                        "read it. They keep what they have, also a upatch that was withdrawn here. "
+                        "It is tried again.")
+        self._told_not_copied = failed
 
     def run_notices(self):
         while True:
@@ -384,6 +396,7 @@ class Operator(Settings, Views):
                 if upatch.mode == "enforce":
                     return 409, "it already enforces"
                 publish.enforce(tree, upatch)
+                anomalies.enforced(self.args, upatch)
             elif action == "resume":
                 if not promote.resume(self.args, upatch):
                     return 409, "it is not held"
@@ -395,4 +408,7 @@ class Operator(Settings, Views):
                     seq=len(tree.operations) + 1, op="delete", id=upatch_id))
             tree = publish.publish(self.tree_dir, tree, self.args.key)
         self.log(f"dashboard: {action} {upatch_id}  generation {tree.generation}")
+        if self.tree_dir in publish.NOT_COPIED:
+            return 200, (f"generation {tree.generation}, but copying it to where targets read it "
+                         "failed: they do not have it yet; trying again")
         return 200, f"generation {tree.generation}"

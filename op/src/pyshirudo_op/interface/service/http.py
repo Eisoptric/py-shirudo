@@ -288,6 +288,8 @@ def start(args):
         raise
     if getattr(args, "publish_cmd", None):
         publish.AFTER_PUBLISH.append(publish.command_hook(args.publish_cmd, operator.log))
+        if os.path.exists(tree_path):
+            publish.NOT_COPIED.add(args.tree)      # the last copy may not have worked: do it again
     operator.log(f"operator on http://127.0.0.1:{server.server_port}  data {data}  pid {os.getpid()}")
     if not args.no_scan:
         threading.Thread(target=operator.run_scans, name="scan", daemon=True).start()

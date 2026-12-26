@@ -2,7 +2,7 @@ import { useLang } from "../i18n.jsx";
 import { short } from "../api.js";
 import Badge from "./Badge.jsx";
 
-const TONE = { held: "warn", broken: "bad", refusing: "wait", withdrawn: "bad", failing: "warn", copy: "bad" };
+const TONE = { held: "warn", broken: "bad", refusing: "wait", withdrawn: "bad", failing: "warn", faults: "warn", copy: "bad" };
 
 export default function Notices({ notices, sending }) {
   const { t, clock } = useLang();

@@ -102,6 +102,25 @@ Running unattended:
   last seconds before the period ends, or in a process that died before it
   reported, is not seen.
 
+### After it enforces
+
+- **A upatch that does not work is withdrawn by itself.** Failing by itself
+  means that its own code raised: not a refusal, not an exception of the
+  original function, not one it raises with a `raise` statement. Each process
+  takes it out at 3 such calls within a minute if they are at least a tenth
+  of the calls in that minute. When half of the processes that report it have
+  done so, the operator deletes it from the tree. Every process unloads it on
+  its next pass, and one that starts later never loads it. It is not staged
+  again by itself.
+- **Refusals never withdraw anything**, however many there are. Blocked
+  attacks and wrongly refused requests count the same, so an attacker could
+  switch the protection off by attacking. They make a [notice](operate.md#notices).
+- **What cannot be told apart**: whether an input that makes the upatch fail
+  comes from an attacker or a customer. Somebody who knows such an input and
+  sends it as a tenth or more of the calls, to half of the processes, gets
+  the upatch withdrawn. On a function that is hardly ever called that takes
+  three requests. Below that share only their own requests fail.
+
 Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
 `not_covered` (a upatch guards the same function, but no exploit was tested
 for this advisory), `not_accepted`, `target_insufficient`, `upgrade_only`, `no_fix_released`,

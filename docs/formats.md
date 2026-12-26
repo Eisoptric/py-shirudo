@@ -128,7 +128,8 @@ module no process imported is not worked on. `requires` gives the edges of
 the dependency chain, so that an advisory in a package nobody chose
 directly can be traced to the one that pulled it in. `calls` counts calls of
 the guarded function, `hits` refusals, or would-be refusals in observe mode,
-and `faults` the calls on which the upatch itself failed, all since it was
+and `faults` the calls on which the upatch itself failed (also in `not_loaded`, for
+one whose breaker tripped), all since it was
 loaded in that mode. A new report goes out each time the calls have doubled.
 
 ### As log lines

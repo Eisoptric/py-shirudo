@@ -406,3 +406,29 @@ def test_a_broken_coroutine_upatch_fails_no_call_in_observe_mode(env):
     env.engine.reconcile()
     assert asyncio.run(targets.fetch(1)) == 101
     assert len(env.named("upatch_fault")) == 1
+
+
+def test_a_few_odd_calls_do_not_switch_off_a_upatch_others_use(env):
+    env.add("odd", "targets:plain", "def plain(x):\n    if x < 0:\n        raise Blocked('no')\n"
+            "    return original(x)\n")
+    env.engine.reconcile()
+    for n in range(100):
+        targets.plain(n)
+    for _ in range(9):
+        with pytest.raises(TypeError):
+            targets.plain(None)                      # None < 0: the upatch itself fails
+    (loaded,) = env.engine.reconcile()["loaded"]
+    assert loaded["faults"] == 9 and loaded["calls"] == 109
+    with pytest.raises(UpatchBlocked):
+        targets.plain(-1)
+
+
+def test_a_tripped_upatch_says_how_often_it_failed(env):
+    env.add("bad", "targets:plain", "def plain(x):\n    return x.nope\n")
+    env.engine.reconcile()
+    for _ in range(2):
+        with pytest.raises(AttributeError):
+            targets.plain(1)
+    (gone,) = env.engine.reconcile()["not_loaded"]
+    assert gone["category"] == "breaker_tripped"
+    assert (gone["mode"], gone["calls"], gone["faults"]) == ("enforce", 2, 2)

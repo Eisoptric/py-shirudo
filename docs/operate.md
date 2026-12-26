@@ -176,6 +176,10 @@ A notice is written when a upatch
 | `held` | would have refused a call, or failed on one, while observed. It waits for a person |
 | `broken` | kept failing while observed and was taken out of a process |
 | `refusing` | refused calls since it enforces: at the first, and at every tenfold after it |
+| `faults` | failed by itself on calls since it enforces, too few to withdraw it |
+| `failing` | was taken out of less than half of its processes for failing by itself |
+| `withdrawn` | failed by itself in half of its processes or more, and was withdrawn from all |
+| `copy` | (no upatch) the tree could not be copied to where targets read it |
 
 Under Settings, a webhook URL makes the operator also POST each one as JSON:
 `source`, `id`, `at`, `event`, `text` (a whole message, which chat services

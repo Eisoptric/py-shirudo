@@ -53,13 +53,19 @@ class Lab:
         add_upatch(self.args.tree, "neg", "targets:plain", GUARD, mode=mode, fixes=["CVE-1"])
         self.upatch = publish.load_tree(self.args.tree, None).desired()["neg"]
 
-    def report(self, name="a", started=1.0, not_loaded=(), **counts):
+    def report(self, name="a", started=1.0, not_loaded=(), tripped=None, **counts):
         loaded = [{"id": "neg", "payload_sha256": self.upatch.payload_sha256,
                    "mode": self.upatch.mode, **counts}] if counts else []
         (self.inv / f"{name}.json").write_text(json.dumps({
             "packages": [], "started": started, "upatches": {"loaded": loaded, "not_loaded": [
                 {"id": "neg", "payload_sha256": self.upatch.payload_sha256, "category": category}
-                for category in not_loaded]}}))
+                for category in not_loaded] + ([{
+                    "id": "neg", "payload_sha256": self.upatch.payload_sha256, "mode": tripped,
+                    "category": "breaker_tripped", "calls": 20, "faults": 3}] if tripped else [])}}))
+
+    def check(self):
+        anomalies.check(self.args, self.lines.append)
+        return "neg" in publish.load_tree(self.args.tree, None).desired()
 
     def kinds(self):
         return [notice["kind"] for notice in notices.load(self.args.work)]
@@ -106,7 +112,7 @@ def test_a_notice_reaches_the_webhook_once_and_holds_nothing_from_a_request(tmp_
     for _ in range(3):
         notices.deliver(lab.args, lab.lines.append)
     (got,) = hook.got
-    assert got["event"] == "refusing" and got["upatch"] == "neg" and got["facts"] == {"hits": 3, "calls": 9}
+    assert got["event"] == "refusing" and got["upatch"] == "neg" and got["facts"] == {"hits": 3, "calls": 9, "faults": 0}
     assert "refused 3 of 9" in got["text"] and "secret" not in json.dumps(got)
     assert notices.load(lab.args.work)[0]["sent"]
 
@@ -163,3 +169,81 @@ def test_only_the_last_notices_are_kept(tmp_path):
 def test_a_webhook_url_needs_tls_and_no_credentials(url):
     with pytest.raises(ValueError):
         webhook.check(url)
+
+
+# -- withdrawing one that does not work ---------------------------------------
+
+def test_a_upatch_that_broke_in_half_of_the_processes_is_withdrawn_for_good(tmp_path, hook):
+    lab = Lab(tmp_path, hook.url)
+    lab.publish("enforce")
+    for name in "bcd":
+        lab.report(name, calls=50, hits=0, faults=0)
+    lab.report("a", tripped="enforce")
+    assert lab.check() and lab.kinds() == ["failing"]            # 1 of 4: the others keep it
+    lab.report("b", tripped="enforce")
+    assert not lab.check() and lab.kinds() == ["failing", "withdrawn"]
+    assert notices.load(lab.args.work)[-1]["facts"] == {"processes": 2, "of": 4, "calls": 40, "faults": 6}
+    assert not lab.check() and lab.kinds() == ["failing", "withdrawn"]
+    notices.deliver(lab.args, lab.lines.append)
+    assert [got["event"] for got in hook.got] == ["failing", "withdrawn"]
+
+
+def test_processes_that_stopped_reporting_do_not_keep_a_broken_upatch(tmp_path):
+    import os
+    lab = Lab(tmp_path)
+    lab.publish("enforce")
+    for name in "bcd":
+        lab.report(name, calls=50, hits=0, faults=0)
+        os.utime(lab.inv / f"{name}.json", (1, 1))
+    lab.report("a", tripped="enforce")
+    assert not lab.check()
+
+
+def test_no_number_of_refusals_or_few_faults_withdraws(tmp_path):
+    lab = Lab(tmp_path)
+    lab.publish("enforce")
+    lab.report("a", calls=1000, hits=1000, faults=0)
+    lab.report("b", calls=1000, hits=0, faults=20)
+    assert lab.check() and sorted(lab.kinds()) == ["faults", "refusing"]
+
+
+def test_a_trip_from_before_a_person_enforced_it_is_not_news(tmp_path):
+    lab = Lab(tmp_path)
+    lab.publish("observe")
+    lab.report("a", tripped="observe")
+    anomalies.enforced(lab.args, lab.upatch)
+    tree = publish.load_tree(lab.args.tree, None)
+    publish.enforce(tree, lab.upatch)
+    publish.publish(lab.args.tree, tree)
+    assert lab.check() and lab.kinds() == []
+    lab.report("a", started=2.0, tripped="enforce")              # it restarted, and broke again
+    assert not lab.check()
+
+
+def test_a_trip_of_an_older_target_does_not_withdraw(tmp_path):
+    """Its breaker takes three failures for enough, whatever else was called."""
+    lab = Lab(tmp_path)
+    lab.publish("enforce")
+    lab.report("a", not_loaded=["breaker_tripped"])
+    assert lab.check()
+
+
+def test_a_copy_that_failed_is_made_again(tmp_path, monkeypatch):
+    lab = Lab(tmp_path)
+    works = []
+    monkeypatch.setattr(publish, "AFTER_PUBLISH", [lambda directory: bool(works)])
+    monkeypatch.setattr(publish, "NOT_COPIED", set())
+    lab.publish("enforce")
+    assert publish.NOT_COPIED == {lab.args.tree}
+    publish.copy_again()
+    assert publish.NOT_COPIED == {lab.args.tree}
+    works.append(1)
+    publish.copy_again()
+    assert publish.NOT_COPIED == set()
+
+
+def test_the_copy_command_says_whether_it_worked(tmp_path):
+    lines = []
+    assert publish.command_hook("/usr/bin/false {dir}", lines.append)("x") is False
+    assert publish.command_hook("/no/such/command", lines.append)("x") is False
+    assert publish.command_hook("/usr/bin/true", lines.append)("x") is True

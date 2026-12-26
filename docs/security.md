@@ -103,14 +103,19 @@ already runs in the process can undo it.
   tested, signed, observed for 300 real calls and at least 15 minutes, and then enforces. The case for
   that default is the cost of undoing it. Withdrawal is one signed operation
   that every process applies within seconds, with no rebuild and no restart.
-  Noticing a upatch that should be withdrawn is left to people.
+  Noticing one that refuses ordinary requests is left to people, who are told.
 - Automatic promotion stops at the first call a upatch would have refused
   while it was observed, until a person decides. That finds a upatch that is
   too
   strict only if the observed traffic shows it. A upatch that no call reached
   never enforces by itself, so it protects nothing until a person presses
   Enforce. Nothing covers a false positive that
-  first comes up after that. The circuit breaker covers a upatch that crashes.
+  first comes up after that. A upatch that fails by itself is
+  withdrawn: see [After it enforces](pipeline.md#after-it-enforces), also for how
+  an attacker could bring that about.
+- A process that reports, or whoever holds the report token, can say that a
+  upatch failed and so have it withdrawn, or that it was called often enough.
+  All targets share one token.
 - Anyone who can send an attack during the observation period can keep a
   upatch from enforcing by itself, since that call holds it. The service then
   stays as exposed as it was until a person presses Enforce.

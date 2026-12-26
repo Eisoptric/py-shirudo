@@ -62,8 +62,26 @@ def write_signed(directory, document, key):
 
 
 # Called with the tree directory after every publish: the place to copy it
-# to wherever targets read it from.
+# to wherever targets read it from. One that returns False is called again
+# until it works (``copy_again``): a withdrawal that is not copied is none.
 AFTER_PUBLISH = []
+NOT_COPIED = set()      # tree directories whose last copy failed
+
+
+def copy(directory):
+    """Run the hooks. False if one of them failed."""
+    done = [hook(directory) for hook in AFTER_PUBLISH]
+    if False in done:
+        NOT_COPIED.add(directory)
+    else:
+        NOT_COPIED.discard(directory)
+    return False not in done
+
+
+def copy_again():
+    with TREE_LOCK:
+        for directory in list(NOT_COPIED):
+            copy(directory)
 
 
 def publish(directory, tree, key=None):
@@ -71,8 +89,7 @@ def publish(directory, tree, key=None):
     document = tree.dumps()
     tree_mod.parse(document)  # never publish what a node would refuse
     write_signed(directory, document, key)
-    for hook in AFTER_PUBLISH:
-        hook(directory)
+    copy(directory)
     return tree
 
 
@@ -81,7 +98,7 @@ def command_hook(command, log=print):
     directory: ``aws s3 sync {dir} s3://bucket/tree``, ``gsutil -m rsync -r
     {dir} gs://bucket/tree``, ``rsync -a {dir}/ host:/srv/tree/``. No shell is
     involved. A failure is logged and does not undo the publish: targets keep
-    what they have until a later copy succeeds.
+    what they have until a later copy succeeds, and it is tried again.
 
     A reader may catch the copy halfway, with a new tree and an old
     signature. It then refuses that tree and looks again a few seconds later."""
@@ -96,12 +113,13 @@ def command_hook(command, log=print):
             done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         except (OSError, subprocess.SubprocessError) as error:
             log(f"publish command failed: {type(error).__name__}: {error}")
-            return
+            return False
         if done.returncode != 0:
             tail = (done.stderr or done.stdout).strip().splitlines()[-1:] or [""]
             log(f"publish command exited {done.returncode}: {tail[0][:200]}")
-        else:
-            log(f"published the tree with: {cmd[0]}")
+            return False
+        log(f"published the tree with: {cmd[0]}")
+        return True
 
     return hook
 
