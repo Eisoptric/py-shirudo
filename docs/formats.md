@@ -168,7 +168,9 @@ also be written by hand.
 
 ```
 <case>/case.json     id, target, fixes, advisory, package, version, where the
-                     vulnerable and the fixed release are installed
+                     vulnerable and the fixed release are installed; from the
+                     pipeline also the merged `advisories`, `reached_by` (the
+                     routes source triage found) and `coverage`
 <case>/oracle.py     how to tell an exploit from ordinary use
 <case>/fix.diff      the upstream fix
 <case>/site/         the vulnerable release;  <case>/site-fixed/  the fixed one
@@ -186,6 +188,20 @@ also be written by hand.
 | `exploited(ctx, payload, result)` | did the result show the bug? |
 | `side_effect(ctx, payload)` | optional: did the call leave the mark of an exploit? |
 | `hostile(ctx, payload)` | optional: is this an attack attempt whether or not it succeeds? |
+| `COVERS` | optional: which `EXPLOITS`, by position, test which merged advisory or route |
+
+An exploit that hangs or crashes the vulnerable release needs no help from
+`exploited`: it counts if the fixed release finishes it.
+
+`coverage`, in `case.json`, in the forge's report and in `results.json`:
+
+```json
+{"covered": ["GHSA-..."],
+ "gaps": [{"kind": "route", "name": "shop: POST /upload", "detail": "..."}]}
+```
+
+`kind` is `advisory`, `route` or `attempt`. See
+[Protection in part](pipeline.md#protection-in-part).
 
 ## The operator's HTTP interface
 

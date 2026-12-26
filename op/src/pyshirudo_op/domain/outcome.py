@@ -11,6 +11,10 @@ An outcome is a small dictionary:
     exploited   True if the oracle saw the effect of the vulnerability
     hostile     True if the oracle calls the input an attack attempt
     reached     False if the target function was never entered
+    slow        True if the call came back, but used more than half the time
+                it is allowed
+    elsewhere   for "timeout": True if the call had entered the target
+                function and left it, and was held up outside it
 
 A row pairs one payload with two outcomes: ``original`` (no upatch) and
 ``patched`` (the candidate loaded).
@@ -21,6 +25,41 @@ import json
 
 def is_exploited(outcome):
     return bool(outcome.get("exploited"))
+
+
+def died(outcome):
+    """The call never came back: it ran out of time, or it took the process
+    with it. The oracle was never asked, so it cannot have said anything."""
+    return outcome["kind"] in ("timeout", "crashed")
+
+
+def works(outcome, fixed=None):
+    """Does this call show the vulnerability?
+
+    Either the oracle saw the effect, or the call never came back while the
+    fixed release (``fixed``: the same input there) comes back from it
+    unharmed and with time to spare. A service that hangs or dies on an
+    input is attacked by it as surely as one that leaks a file. Without a
+    fixed release a hang alone settles nothing: the input may simply be too
+    heavy for either.
+
+    Nor does a hang after the target was left. The fixed release is often
+    several versions on, and what became quicker there need not be this fix."""
+    if is_exploited(outcome):
+        return True
+    return (died(outcome) and not held_up_elsewhere(outcome)
+            and fixed is not None and survives(fixed))
+
+
+def held_up_elsewhere(outcome):
+    return bool(outcome.get("elsewhere"))
+
+
+def survives(outcome):
+    """It came back in good time, and nothing happened."""
+    if died(outcome) or outcome["kind"] == "oracle_error":
+        return False
+    return not is_exploited(outcome) and not outcome.get("slow")
 
 
 def is_ordinary(outcome):

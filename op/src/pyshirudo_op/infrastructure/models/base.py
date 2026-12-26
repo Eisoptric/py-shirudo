@@ -13,6 +13,7 @@ import threading
 import time
 
 from pyshirudo_spec import gate
+from pyshirudo_op.domain import coverage
 from pyshirudo_op.errors import ForgeError
 
 MODEL = "claude-opus-5-5"   # the default when a backend is not told another
@@ -44,7 +45,9 @@ the bad input with an exception, callers were written to handle that \
 exception and nothing else: raise \
 `Blocked("short reason", instead=ThatError("message"))` with the same \
 exception type, and the caller sees `ThatError` while the refusal is still \
-counted. The upatch runs with the target module's own globals, so a name \
+counted. What counts is the exception the application sees: where code \
+between the application and the target catches one exception and raises \
+another, use the one it catches. The upatch runs with the target module's own globals, so a name \
 the vulnerable source uses (an exception it imports or defines) can be used \
 as it is. A bare `Blocked("reason")` is for a fix that does not raise.
 - Imports are allowed only inside the function body and only from: \
@@ -89,9 +92,11 @@ target with the upatch loaded and decides objectively whether it counts.
 
 Look for two kinds of weakness:
 - Bypasses: inputs that still exploit the vulnerability with the upatch \
-loaded. A payload counts only if the oracle's `exploited` check is true \
-both without and with the upatch, so read the oracle to see what the \
-fixtures look like and what success means.
+loaded. A payload counts if the oracle's `exploited` check is true both \
+without and with the upatch, so read the oracle to see what the fixtures \
+look like and what success means. It also counts if the call hangs (longer \
+than two seconds) or crashes the process both times, as long as the fixed \
+release finishes that input quickly.
 - False positives: ordinary, legitimate inputs that work on the unpatched \
 function and that the upatch changes (refuses, or alters the result). A \
 payload counts only if the unpatched call returns normally, is not an \
@@ -100,7 +105,9 @@ exploit, and the patched call behaves differently.
 When the candidate's source is shown, reason from its actual logic: what \
 it checks, in what order, and what the underlying operation does with \
 input the check does not model. When it is not shown, work from the \
-vulnerability and from what earlier attempts did. \
+vulnerability and from what earlier attempts did. When you are told how \
+the running application reaches the function, attack that way first: a \
+weakness there is one an attacker can use. \
 Do not repeat payloads already listed as found. Running a payload costs \
 almost nothing, and an untested belief that the patch holds is worth less \
 than a test: every time, submit the three to six probes most likely to \
@@ -119,7 +126,10 @@ different from each other and from the known exploit as the flaw allows: \
 other encodings, normalisations, separators, absolute forms, alternative \
 routes to the same vulnerable operation. A filter written for the known \
 exploit alone should miss most of them. Read the oracle to see what the \
-fixtures look like and what counts as exploited.
+fixtures look like and what counts as exploited. An input that hangs the \
+call (longer than two seconds) or crashes the process counts too, if the \
+fixed release finishes it quickly. When you are told how the running \
+application reaches the function, include exploits that go in that way.
 - benign: eight to fifteen ordinary, legitimate inputs a real application \
 would send, chosen near the boundary: inputs that look a little like an \
 attack but are not, and uses of the same feature the exploit abuses. A \
@@ -136,7 +146,8 @@ the upatch handled correctly.
 Work as an attacker and as a user who know the advisory and the code, not \
 the defence. Produce two lists, with nothing from the inputs already used:
 - exploits: eight to twelve inputs that exploit this vulnerability, each by \
-a different route or form where the flaw allows it.
+a different route or form where the flaw allows it. When you are told how \
+the running application reaches the function, some go in that way.
 - benign: eight to twelve ordinary inputs a real application sends to this \
 function in daily use, including the uses closest to what the exploit \
 abuses."""
@@ -192,6 +203,10 @@ def _head(case):
                      "which inputs the maintainers decided to refuse and which they left alone; "
                      "a upatch cannot apply it, only refuse calls:\n"
                      f"```diff\n{case.fix_diff}\n```")
+    if case.reached_by:
+        parts.append("How the running application reaches the target, found by reading its source. "
+                     "The upatch has to hold there first of all:\n"
+                     f"{coverage.in_words(case.reached_by)}")
     return parts
 
 

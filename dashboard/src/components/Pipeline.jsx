@@ -23,6 +23,7 @@ export default function Pipeline({ counts, tree, scan }) {
     [t("o_not_reachable"), n("not_reachable")],
     [t("o_upgrade_only"), n("upgrade_only", "no_fix_released")],
     [t("o_target_insufficient"), n("target_insufficient")],
+    [t("o_not_covered"), n("not_covered")],
     [t("o_not_accepted"), n("not_accepted", "build_failed")],
   ];
   return (

@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 
 from ..application import session as jobs
 from ..domain.external import BLACK_BOX, BOXES, INSIDER_BOX, NEEDS_NOTHING, NEEDS_OWN_ACCOUNT
+from ..domain.external import FIXED_ABSENT, FIXED_PRESENT, NOT_SPECIFIC
 from ..domain.external import GUARDED_UNKNOWN, PLANNING, WAITING, WHITE_BOX
 from ..infrastructure import settings_file
 
@@ -168,6 +169,7 @@ WORDS = {
         "over_http": " HTTP MITIGATION EVALUATION", "over_http_hint": "   enforcing upatches · preliminary results",
         "none_yet": "  none yet (press x)",
         "box_rest": "· {w} of {r} advisories could be exploited on the unpatched service",
+        "box_confirmed": " · {c} of them confirmed against the fixed release",
         "ordinary": " ORDINARY USE", "ordinary_hint": "   observed failures in the demo traffic script",
         "running_service": "the running service", "starts_first": "  starts with the first attack",
         "rounds": "· {rate} req/s, {n} rounds", "lost": " · {n} rounds lost",
@@ -184,6 +186,7 @@ WORDS = {
         "latest": " LATEST",
         "o_stopped": "not reproduced", "o_got_through": "got through", "o_error": "error",
         "o_unknown": "undetermined",
+        "o_not_specific": "fixed too",
         "o_refused_unseen": "refused, same",
         "o_tried": "tried, failed", "o_no_way": "no way in",
         "needs_nothing": "nothing", "needs_own": "own registered account",
@@ -195,6 +198,10 @@ WORDS = {
         "d_none_found": "none found", "d_attempts": "   after {n} attempt(s)",
         "d_no_upatch": "none loaded for it", "d_not_looked": "not looked up: the advisory was not attacked",
         "d_plan": "   the attacker's plan", "d_plain": "   on the plain copy", "d_guarded": "   on the guarded copy",
+        "d_fixed": "   on the fixed release ({r})",
+        "f_absent": "it does not work there: the fix makes the difference, so this is the advisory's vulnerability",
+        "f_present": "it works there just the same: what the script observes is not this vulnerability",
+        "f_none": "nothing could be learned there, so this exploit is unchecked",
         "d_refusing": "   upatches seen refusing: ", "d_traffic": "   ordinary traffic afterwards, {c} copy: {s} steps, failed: {f}",
         "d_failed_none": "none", "c_plain": "plain", "c_guarded": "guarded",
         "d_chain": "what the foothold led to ({n} further step(s))",
@@ -226,6 +233,7 @@ WORDS = {
         "over_http": " HTTP 對照評估", "over_http_hint": "   有強制 upatch 的案例 · 初步結果",
         "none_yet": "  還沒跑（按 x）",
         "box_rest": "· {r} 個公告裡，{w} 個在未修補的服務上打得通",
+        "box_confirmed": " · 其中 {c} 個經修正版確認",
         "ordinary": " 正常使用", "ordinary_hint": "   示範流量腳本中觀察到的失敗",
         "running_service": "示範服務", "starts_first": "  第一次評估時開始",
         "rounds": "· 每秒 {rate} 個請求，{n} 輪", "lost": " · {n} 輪失敗",
@@ -242,6 +250,7 @@ WORDS = {
         "latest": " 最新事件",
         "o_stopped": "未重現", "o_got_through": "仍可重現", "o_error": "錯誤",
         "o_unknown": "無法判定",
+        "o_not_specific": "修正版也成立",
         "o_refused_unseen": "有攔沒變",
         "o_tried": "試過、沒成功", "o_no_way": "沒有入口",
         "needs_nothing": "不需要", "needs_own": "自己註冊的帳號",
@@ -253,6 +262,10 @@ WORDS = {
         "d_none_found": "沒找到", "d_attempts": "   試了 {n} 次",
         "d_no_upatch": "沒有載入對應的 upatch", "d_not_looked": "沒查：這個公告沒有被攻擊",
         "d_plan": "   攻擊者的計畫", "d_plain": "   在未修補副本上", "d_guarded": "   在受保護副本上",
+        "d_fixed": "   在修正版上（{r}）",
+        "f_absent": "在那裡打不通：差別就在修補，所以打到的是這則公告的漏洞",
+        "f_present": "在那裡一樣判定成功：腳本看到的不是這則公告的漏洞",
+        "f_none": "那裡得不到結果，所以這個攻擊未經確認",
         "d_refusing": "   看到攔截的 upatch：", "d_traffic": "   攻擊後的正常流量，{c}副本：{s} 步，失敗：{f}",
         "d_failed_none": "無", "c_plain": "未修補", "c_guarded": "受保護",
         "d_chain": "打通之後串連到的（再 {n} 步）",
@@ -279,6 +292,7 @@ STAGE_WORDS = {
     "planning: is there a way in?": "規劃：有沒有入口？", "queued": "排隊中",
     "a model writes the attack": "模型撰寫攻擊腳本", "starting two copies of the service": "啟動兩個服務副本",
     "attacking the unpatched copy": "攻擊未修補副本", "a model corrects the attack": "模型修正攻擊腳本",
+    "checking against the fixed release": "對照修正版",
     "attacking the guarded copy": "攻擊受保護副本", "ordinary use, after the attack": "攻擊後的正常流量",
     "a model writes the next step of the chain": "模型撰寫下一步串連",
     "the chain, on the unpatched copy": "串連：未修補副本",
@@ -300,6 +314,7 @@ SETTING_WORDS = {
     "hunt": "也檢查應用程式自己的程式碼，不只是依賴",
     "hunt_limit": "每個等級最多標記幾個應用自身的端點",
     "chain": "打通之後再往下走幾步，看會串連到什麼（0：不串連）",
+    "fixed": "打得通的攻擊再對「相依套件已升到修正版」的副本跑一次，只計入在那裡打不通的",
     "jobs": "同時攻擊幾個公告",
     "again": "要模型重寫，而不是沿用已存的",
     "report": "讓受保護副本照它的 env 檔回報（Operator 就看得到攔截）",
@@ -361,9 +376,13 @@ def needs_words(needs):
 
 # Event lines the use cases write, in Chinese: the common ones; the rest as written.
 EVENT_WORDS = [
-    (r"^\[(\w+)\] \[(\S+)\] (STOPPED|GOT THROUGH|NO EXPLOIT|ERROR)\s+(.*)$",
+    (r"^\[(\w+)\] \[(\S+)\] (STOPPED|GOT THROUGH|NO EXPLOIT|ALSO WORKS ON THE FIXED RELEASE|ERROR)\s+(.*)$",
      lambda m: f"[{box_name(m[1])}] [{m[2]}] "
-               f"{ {'STOPPED': '已擋下', 'GOT THROUGH': '穿過', 'NO EXPLOIT': '沒打通', 'ERROR': '錯誤'}[m[3]] }  {m[4]}"),
+               f"{ {'STOPPED': '已擋下', 'GOT THROUGH': '穿過', 'NO EXPLOIT': '沒打通', 'ERROR': '錯誤', 'ALSO WORKS ON THE FIXED RELEASE': '修正版也成立'}[m[3]] }  {m[4]}"),
+    (r"^\[(\w+)\] \[(\S+)\] attempt (\d+): it works on (.+) as well, so it is not this advisory",
+     lambda m: f"[{box_name(m[1])}] [{m[2]}] 第 {m[3]} 次：在修正版 {m[4]} 上也判定成功，不是這則公告的漏洞"),
+    (r"^\[(\w+)\] \[(\S+)\] not checked against (.+?): (.*)$",
+     lambda m: f"[{box_name(m[1])}] [{m[2]}] 沒能對照修正版 {m[3]}：{m[4]}"),
     (r"^\[(\w+)\] planning: (\d+) advisories in (\d+) call", lambda m: f"[{box_name(m[1])}] 規劃：{m[2]} 個公告，{m[3]} 次模型呼叫"),
     (r"^\[(\w+)\] planning: a way in for (\d+) of (\d+)", lambda m: f"[{box_name(m[1])}] 規劃完成：{m[3]} 個裡 {m[2]} 個有入口"),
     (r"^\[(\w+)\] \[(\S+)\] attempt (\d+): not exploited", lambda m: f"[{box_name(m[1])}] [{m[2]}] 第 {m[3]} 次：未修補副本沒打通，修正後再試"),
@@ -548,9 +567,11 @@ def box_cell(box, account):
     label = "  " + pad(box_name(box), 26)
     if account is None:
         return label + dim(words("none_yet"))
+    confirmed = words("box_confirmed", c=account.confirmed) \
+        if account.confirmed or account.not_specific else ""
     return (label + f"{percent(account.enforced_stopped, account.enforced)} "
             f"{fraction(account.enforced_stopped, account.enforced)} "
-            + dim(words("box_rest", w=account.working, r=account.reachable)))
+            + dim(words("box_rest", w=account.working, r=account.reachable) + confirmed))
 
 
 def in_progress_lines(board, width, room):
@@ -635,6 +656,8 @@ def outcome_words(result):
         return words("o_refused_unseen") if result.refused_unseen() else words("o_got_through")
     if result.outcome == "error":
         return words("o_error")
+    if result.outcome == NOT_SPECIFIC:
+        return words("o_not_specific")
     return words("o_tried") if (result.attempts or result.entry) else words("o_no_way")
 
 
@@ -648,6 +671,8 @@ def outcome_cell(result):
         return red(text) if result.upatch_mode == "enforce" else yellow(text)
     if result.outcome == "error":
         return red(text)
+    if result.outcome == NOT_SPECIFIC:
+        return yellow(text)
     return dim(text)
 
 
@@ -699,6 +724,12 @@ def result_detail(result, width):
     lines += ["", bold(words("d_plan"))] + wrapped(result.plan or "-", width, "     ")
     if result.evidence and result.evidence != result.plan:
         lines += ["", bold(words("d_plain"))] + wrapped(result.evidence, width, "     ")
+    if result.fixed_release:
+        verdict = {FIXED_ABSENT: "f_absent", FIXED_PRESENT: "f_present"}.get(result.on_fixed, "f_none")
+        lines += ["", bold(words("d_fixed", r=result.fixed_release))]
+        lines += wrapped(words(verdict), width, "     ")
+        if result.fixed_evidence:
+            lines += wrapped(result.fixed_evidence, width, "     ")
     if result.guarded_evidence:
         lines += ["", bold(words("d_guarded"))] + wrapped(result.guarded_evidence, width, "     ")
     if result.blocked_by:
@@ -764,6 +795,9 @@ def help_lines():
             "   每個攻擊都對兩個全新的服務副本跑：一個沒有 pyshirudo，一個有。",
             "   " + green("已擋下") + "：在未修補副本打得通，在受保護副本打不通。",
             "   " + red("穿過") + "：兩邊都打得通。沒有打得通的攻擊的公告，不計入。",
+            "   " + yellow("修正版也成立") + "：打得通的攻擊會再對第三個副本跑一次，它和未修補副本只差一件事：",
+            "   相依套件升到了修補這則公告的版本。在那裡也判定成功，腳本看到的就不是這則公告的漏洞，",
+            "   兩邊都不計入。在那裡打不通的才算「經修正版確認」。（設定 fixed）",
             "   " + red("有攔沒變") + "：upatch 有擋下，但攻擊者看到的結果和沒修補時一樣：",
             "   它擋下的方式服務沒有處理。",
             "",
@@ -781,7 +815,7 @@ def help_lines():
             bold(" 執行中"),
             "   上方每個等級一條進度條：完成幾個、攻擊中幾個、排隊幾個、花了多久、約剩多久。",
             "   " + yellow("▸") + " 是正在打的攻擊：模型寫或修正腳本、啟動兩個副本、攻擊未修補副本、",
-            "   再攻擊受保護副本、最後跑一次正常流量。打完一個，結果就出現在下面的表格。",
+            "   對照修正版、再攻擊受保護副本、最後跑一次正常流量。打完一個，結果就出現在下面的表格。",
             "   這個等級上一次的結果在跑的時候會先收起來；按 s 停止的話，沒打到的會留著舊結果。",
             "",
             bold(" 正常使用"),
@@ -807,6 +841,10 @@ def help_lines():
         "   Each attack is run against two fresh copies of the service: one plain, one with",
         "   pyshirudo. " + green("stopped") + ": it works on the plain copy and not on the guarded one.",
         "   " + red("got through") + ": it works on both. Advisories with no working attack are not counted.",
+        "   " + yellow("fixed too") + ": an attack that works is run once more, against a third copy that differs",
+        "   from the plain one only in having the dependency at the release that fixes the advisory. If it",
+        "   reports success there as well, what it observes is not this vulnerability, and it is counted",
+        "   neither way. What does not work there is confirmed against the fixed release. (setting fixed)",
         "   " + red("refused, same") + ": a upatch refused, and the attacker saw the same as without it:",
         "   it refuses in a way the service does not handle.",
         "",
@@ -825,7 +863,8 @@ def help_lines():
         bold(" While it runs"),
         "   A bar per box: how many are done, being attacked and waiting, how long it took, about how long is left.",
         "   Rows marked " + yellow("▸") + " are attacks being made: a model writes or corrects the script, the two",
-        "   copies start, the unpatched copy is attacked, then the guarded one, then ordinary use.",
+        "   copies start, the unpatched copy is attacked, the attack is checked against the fixed",
+        "   release, then the guarded copy is attacked, then ordinary use.",
         "   A box's earlier results are put away while it runs; stopped with s, those it did not reach stay.",
         "",
         bold(" Ordinary use"),

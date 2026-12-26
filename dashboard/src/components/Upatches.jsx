@@ -1,6 +1,7 @@
 import { useLang } from "../i18n.jsx";
 import { short } from "../api.js";
 import Badge from "./Badge.jsx";
+import { PartialBadge } from "./Coverage.jsx";
 
 export default function Upatches({ tree, now, onOpen, onAct, busy }) {
   const { t, span } = useLang();
@@ -18,7 +19,8 @@ export default function Upatches({ tree, now, onOpen, onAct, busy }) {
             <td><button className="link" onClick={() => onOpen(u.id)}>{short(u.id)}</button>
               <div className="sub">{u.fixes.filter((f) => f.startsWith("CVE")).join(" ") || u.fixes[0]}</div></td>
             <td><code>{u.target}</code></td>
-            <td><Badge tone={u.mode === "enforce" ? "bad" : "wait"}>{t(u.mode === "enforce" ? "mode_enforce" : "mode_observe")}</Badge>
+            <td><Badge tone={u.mode === "enforce" ? "bad" : "wait"}>{t(u.mode === "enforce" ? "mode_enforce" : "mode_observe")}</Badge>{" "}
+              <PartialBadge partial={u.partial} />
               {u.not_loaded.length > 0 && <Badge tone="warn">{u.not_loaded.join(", ")}</Badge>}</td>
             <td className="num">{u.loaded_on}</td>
             <td className="num">{u.hits > 0 ? <b>{u.hits}</b> : 0}</td>

@@ -5,7 +5,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from ..domain.advisory import Advisory, without_duplicates
+from ..domain.advisory import Advisory, first_fixed, without_duplicates
+from .lockfile import normal_name
 
 API = "https://api.osv.dev/v1"
 
@@ -42,13 +43,29 @@ def advisory_ids(packages):
     return ids_per_package
 
 
+def fixed_releases(record, name):
+    """Every release a record says fixes it, for the package called ``name``."""
+    found = []
+    for affected in record.get("affected") or []:
+        package = affected.get("package") or {}
+        if package.get("ecosystem") != "PyPI" or normal_name(str(package.get("name", ""))) != name:
+            continue
+        for span in affected.get("ranges") or []:
+            if span.get("type") != "ECOSYSTEM":
+                continue
+            found += [str(event["fixed"]) for event in span.get("events") or [] if "fixed" in event]
+    return found
+
+
 def advisory(advisory_id, package):
     """One advisory in full."""
     record = _request("/vulns/" + urllib.parse.quote(advisory_id, safe=""))
     names = [record["id"]] + list(record.get("aliases", []))
     return Advisory(id=record["id"], package=package.name, version=package.version,
                     summary=record.get("summary", ""), details=record.get("details", ""),
-                    names=names)
+                    names=names,
+                    fixed=first_fixed(fixed_releases(record, normal_name(package.name)),
+                                      package.version))
 
 
 def advisories_for(packages):

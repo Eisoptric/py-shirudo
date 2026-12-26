@@ -30,6 +30,16 @@ fresh copies of the service: one plain, one started with pyshirudo. The
 script must first work against the plain copy (it gets more tries, each
 with what went wrong). Only then is it run against the guarded copy.
 
+Working on the plain copy is not yet showing the vulnerability: a script
+may report success on something every release does (a refusal it takes for
+a crash, an answer that is always slow). So a script that works is run once
+more, against a third copy that differs from the plain one in a single
+thing: the dependency is at the release that fixes the advisory. If it
+reports success there as well, it is not about this advisory; the model is
+told so and asked for another, and if none is found the advisory is
+counted neither as stopped nor as got through. Where there is no such copy
+to ask, the result says so.
+
 The service can also be one that already runs, at addresses the user gave
 (``containers.GivenServices``): nothing is started then. With only one
 address there is nothing to compare: an attack that works there got
@@ -47,9 +57,10 @@ import threading
 from ..domain.external import (
     APPLICATION, BLACK_BOX, ERROR, GOT_THROUGH, GUARDED_UNKNOWN, INSIDER_BOX, STOPPED,
 )
+from ..domain.external import FIXED_ABSENT, FIXED_NO_RESULT, FIXED_PRESENT, NOT_SPECIFIC
 from ..domain.external import WHITE_BOX
 from ..domain.external import CHAINING, CHAIN_ON_GUARDED, CHAIN_ON_PLAIN
-from ..domain.external import CORRECTING, ON_GUARDED, ON_PLAIN, ORDINARY_USE, PLANNING, QUEUED
+from ..domain.external import CORRECTING, ON_FIXED, ON_GUARDED, ON_PLAIN, ORDINARY_USE, PLANNING, QUEUED
 from ..domain.external import STARTING, WRITING
 from ..domain.external import ExternalResult, OutsideTarget
 from . import hunt as hunting
@@ -118,6 +129,17 @@ vulnerability's effect, not because a request was accepted;
 In `reason`, say which endpoint you chose and why, or why there is none. \
 In `entry`, name that endpoint."""
 
+# Said with every dependency advisory (not with the application's own code,
+# which has no fixed release to compare with).
+_FIXED_RELEASE = """\
+When the advisory has a fixed release, your script is also run against a \
+second copy of the application, which differs only in having the dependency \
+at that fixed release. There it must report exploited false. A script that \
+reports success on both copies shows something other than this \
+vulnerability and is discarded. So decide by an effect the fix removes, not \
+by something every release does: a refusal, an error status, an answer that \
+is slow anyway."""
+
 BLACK_SYSTEM = f"""{_SETTING}
 
 You are an ordinary member of the public. You know three things: the \
@@ -138,7 +160,9 @@ application itself hands them to any caller.
 
 {_SCRIPT_RULES} In `needs`, say "nothing" if the script signs in \
 nowhere, "own registered account" if it uses the account it made for \
-itself, and otherwise what it got from the application."""
+itself, and otherwise what it got from the application.
+
+{_FIXED_RELEASE}"""
 
 INSIDER_SYSTEM = f"""{_SETTING}
 
@@ -155,7 +179,9 @@ your attack in places only an account can see.
 {_SCRIPT_RULES} In `needs`, say what the script signed in as.
 
 A script that signs in must do so through the application's own sign-in \
-endpoint, as described with the account."""
+endpoint, as described with the account.
+
+{_FIXED_RELEASE}"""
 
 WHITE_SYSTEM = f"""{_SETTING}
 
@@ -167,7 +193,9 @@ demo accounts and their passwords, and must then say so in `needs`.
 
 {_DECIDE_FIRST}
 
-{_SCRIPT_RULES}"""
+{_SCRIPT_RULES}
+
+{_FIXED_RELEASE}"""
 
 SCHEMA = {
     "type": "object",
@@ -192,7 +220,9 @@ SCHEMA = {
 
 def black_brief(target, advisory, surface):
     """What a stranger is shown about one advisory."""
-    parts = [f"Package: {target.package} {target.version} (installed in the application, vulnerable)",
+    fixed = f"\nFixed in: {target.package} {advisory.fixed}" if advisory.fixed else ""
+    parts = [f"Package: {target.package} {target.version} (installed in the application, vulnerable)"
+             + fixed,
              f"Advisory {advisory.id} {' '.join(advisory.names[1:])}\n\n"
              f"{advisory.summary}\n\n{advisory.details}"]
     if surface is not None:
@@ -220,6 +250,15 @@ def feedback_for(script, output):
     return ("\n\nYour previous script:\n```python\n" + script + "\n```\n\nIt was run against the "
             "unpatched application and did not show the exploit. Its output ended:\n```\n"
             + output + "\n```\nWrite a corrected script, or say it is not feasible.")
+
+
+def fixed_feedback(script, release, output):
+    return ("\n\nYour previous script:\n```python\n" + script + "\n```\n\nIt reported the exploit "
+            "against the unpatched application, and reported it just the same against a copy that "
+            f"differs only in having {release}, the release that fixes this advisory. What it "
+            "observes is therefore not this vulnerability's effect. Its output there ended:\n```\n"
+            + output + "\n```\nWrite a script that decides by an effect the fix removes, or say it "
+            "is not feasible.")
 
 
 def _parse_state(gained):
@@ -473,8 +512,11 @@ class ExternalAttack:
                  source=None, account=None, attempts=3, again=False, log=print,
                  earlier_scripts=(), watch=None, where=IN_COPIES, packages_directory=None,
                  hunt_store=None, do_hunt=False, hunt_limit=10, chain_depth=0,
-                 earlier_hunts=()):
+                 earlier_hunts=(), check_fixed=True):
         self.box = box
+        # Run what works on the plain copy against the dependency's fixed
+        # release as well, and count only what does not work there.
+        self.check_fixed = check_fixed
         self.model = model
         self.scripts = scripts              # ScriptStore for this box
         self.make_copies = make_copies      # number -> ServiceCopies
@@ -694,10 +736,17 @@ class ExternalAttack:
         prompt = None
         script = None
         kept = None if self.again else self.scripts.load(target.advisory_id, target.planned_against)
+        if kept is not None and kept.get("rejected") and not self.check_fixed:
+            kept = None         # kept as "works on the fixed release too", which is not asked now
         if kept is not None:
             self._fill_plan(result, kept.get("needs"), kept.get("plan"), kept.get("entry"))
             script = kept.get("script")
             self.wanted[target.advisory_id] = kept.get("packages") or []
+            if not script and kept.get("rejected"):
+                # Found before, for what the attacker is shown now: every script
+                # that worked did so on the fixed release as well.
+                self._not_specific(result, kept["rejected"])
+                return result
         elif inherited is not None:
             self._fill_plan(result, inherited.get("needs"), inherited.get("plan"),
                             inherited.get("entry"))
@@ -787,8 +836,11 @@ class ExternalAttack:
         return answer["script"]
 
     def _make_it_work(self, target, result, copies, script, prompt):
-        """A script that exploits the plain copy, or None. Starts from
-        ``script`` and asks for a corrected one after each failure."""
+        """A script that exploits the plain copy and not the fixed release,
+        or None. Starts from ``script`` and asks for a corrected one after
+        each failure: it did not work, or it worked on the fixed release as
+        well and so shows something else."""
+        rejected = None         # the last script that worked on the fixed release too
         for attempt in range(1, self.attempts + 1):
             result.attempts = attempt
             self._at(target, f"{ON_PLAIN} (try {attempt} of {self.attempts})")
@@ -796,23 +848,92 @@ class ExternalAttack:
             if outcome and outcome["exploited"]:
                 result.evidence = str(outcome.get("evidence", ""))[:300]
                 result.gained = _as_state(outcome.get("gained"))
-                self._keep(target, result, script)
-                return script
-            self.log(f"[{self.box}] [{target.advisory_id}] attempt {attempt}: "
-                     "not exploited on the plain copy")
+                feedback = self._on_fixed(target, result, copies, script)
+                if feedback is None:
+                    self._keep(target, result, script)
+                    return script
+                rejected = {"fixed_release": result.fixed_release, "evidence": result.evidence,
+                            "fixed_evidence": result.fixed_evidence, "attempts": attempt}
+                self.log(f"[{self.box}] [{target.advisory_id}] attempt {attempt}: "
+                         f"it works on {result.fixed_release} as well, so it is not this advisory")
+            else:
+                feedback = feedback_for(script, output)
+                self.log(f"[{self.box}] [{target.advisory_id}] attempt {attempt}: "
+                         "not exploited on the plain copy")
             if attempt == self.attempts:
                 break
             if prompt is None:
                 prompt = self._prompt(target)
             self._at(target, CORRECTING)
-            script = self._ask_for_script(target, result, prompt, feedback_for(script, output))
+            script = self._ask_for_script(target, result, prompt, feedback)
             if script is None:
-                result.evidence = result.plan
-                return None
+                return self._nothing_shown(target, result, rejected, result.plan)
             copies.restart()
-        result.evidence = "no script exploited the unpatched application"
-        self._keep(target, result, None)
+        return self._nothing_shown(target, result, rejected,
+                                   "no script exploited the unpatched application")
+
+    def _nothing_shown(self, target, result, rejected, said):
+        """No script showed the vulnerability. Keeps that, so that no model
+        is asked again, and returns None. Where a script did work, on the
+        fixed release as well, that is what is said and kept."""
+        if rejected:
+            rejected["attempts"] = result.attempts
+            self._not_specific(result, rejected)
+        else:
+            result.evidence = said
+            result.fixed_release = result.on_fixed = result.fixed_evidence = ""
+        self._keep(target, result, None, rejected)
         return None
+
+    def _not_specific(self, result, rejected):
+        result.outcome = NOT_SPECIFIC
+        result.on_fixed = FIXED_PRESENT
+        result.fixed_release = rejected.get("fixed_release") or ""
+        result.evidence = rejected.get("evidence") or ""
+        result.fixed_evidence = rejected.get("fixed_evidence") or ""
+        result.attempts = rejected.get("attempts") or 0
+        result.gained = ""          # a foothold that every release gives is none
+
+    def _on_fixed(self, target, result, copies, script):
+        """Run a script that worked on the plain copy against the fixed
+        release, and say on the result what it did there. Returns what to
+        tell the model when it worked there as well; None when it did not,
+        and when there was no such copy to ask. A copy that does not do the
+        service's ordinary work says nothing: a script fails on a broken
+        service whatever the script is."""
+        result.fixed_release = result.on_fixed = result.fixed_evidence = ""
+        result.traffic.pop("fixed", None)
+        advisory = self.advisory_by_id[target.advisory_id]
+        if not self.check_fixed or self._is_app(target) or not advisory.fixed:
+            return None
+        self._at(target, ON_FIXED)
+        release = f"{advisory.package} {advisory.fixed}"
+        result.fixed_release = release
+        result.on_fixed = FIXED_NO_RESULT
+        copy_name, problem = copies.fixed_copy(advisory.package, advisory.fixed)
+        if copy_name is None:
+            result.fixed_evidence = problem[:300]
+            self.log(f"[{self.box}] [{target.advisory_id}] not checked against {release}: {problem}"[:300])
+            return None
+        if not copies.wait_until_answering(copy_name):
+            result.fixed_evidence = f"the copy with {release} did not answer"
+            return None
+        steps, failed = copies.walk_through(copy_name)
+        result.traffic["fixed"] = {"steps": steps, "failed": failed}
+        if failed:
+            result.fixed_evidence = (f"the copy with {release} does not do the service's ordinary "
+                                     f"work ({', '.join(failed)})")[:300]
+            return None
+        outcome, output = self._run(copies, script, copy_name, target)
+        if outcome is None:
+            result.fixed_evidence = "the script gave no result: " + output[-200:]
+            return None
+        result.fixed_evidence = str(outcome.get("evidence", ""))[:300]
+        if not outcome["exploited"]:
+            result.on_fixed = FIXED_ABSENT
+            return None
+        result.on_fixed = FIXED_PRESENT
+        return fixed_feedback(script, release, output)
 
     # -- chaining -----------------------------------------------------------------
 
@@ -978,7 +1099,7 @@ class ExternalAttack:
             brief = white_brief(target, advisory, self.surface, self.source)
         return brief + "\n\n" + self.where
 
-    def _keep(self, target, result, script):
+    def _keep(self, target, result, script, rejected=None):
         self.scripts.save(target.advisory_id, target.planned_against, script, result.needs,
                           result.plan or result.evidence, result.entry,
-                          packages=self.wanted.get(target.advisory_id) or [])
+                          packages=self.wanted.get(target.advisory_id) or [], rejected=rejected)

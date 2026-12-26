@@ -14,7 +14,7 @@ import tempfile
 import uuid
 
 from pyshirudo_op.domain.case import ForgeError
-from pyshirudo_op.infrastructure.harness import MARKER
+from pyshirudo_op.infrastructure.harness import CALL_TIMEOUT, MARKER
 
 
 
@@ -50,6 +50,14 @@ def _parse(stdout, stderr, what):
     raise ForgeError(f"{what} produced no result: {' | '.join(tail)}", "sandbox_failed")
 
 
+def _time_for(payloads, at_least):
+    """Seconds a run may take: every payload is run twice, and each call may
+    use all of its own time. An exploit that hangs the target is a payload
+    like any other, so a run full of them must not be cut short."""
+    calls = 2 * sum(len(group) for group in payloads.values())
+    return max(at_least, 30 + calls * (CALL_TIMEOUT + 0.5))
+
+
 def _job(case, patch, payloads, root, oracle, patch_target=None):
     return {"id": case.id, "target": case.target, "patch": patch, "payloads": payloads,
             "root": root, "pythonpath": case.pythonpath, "oracle": oracle,
@@ -68,6 +76,7 @@ class DockerSandbox:
     def run(self, case, patch, payloads, patch_target=None):
         oracle = os.path.join("/work", case.rel_dir, "oracle.py")
         name = "pyshirudo-forge-" + uuid.uuid4().hex[:12]
+        limit = _time_for(payloads, self.timeout)
         with tempfile.TemporaryDirectory(prefix="pyshirudo-job-") as jobdir:
             os.chmod(jobdir, 0o755)
             path = os.path.join(jobdir, "job.json")
@@ -85,10 +94,10 @@ class DockerSandbox:
                 self.image, "python", "-m", "pyshirudo_op.infrastructure.harness", "/job/job.json",
             ]
             try:
-                done = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout)
+                done = subprocess.run(cmd, capture_output=True, text=True, timeout=limit)
             except subprocess.TimeoutExpired:
                 subprocess.run(["docker", "kill", name], capture_output=True)
-                raise ForgeError(f"the sandbox ran longer than {self.timeout}s", "sandbox_timeout") from None
+                raise ForgeError(f"the sandbox ran longer than {limit:.0f}s", "sandbox_timeout") from None
             except FileNotFoundError:
                 raise ForgeError("docker was not found", "sandbox_failed") from None
         return _parse(done.stdout, done.stderr, "the sandbox")
@@ -134,7 +143,8 @@ class LocalRunner:
                 json.dump(job, file)
             env = dict(os.environ, PYTHONPATH=_ON_THE_HOST, PYTHONDONTWRITEBYTECODE="1")
             done = subprocess.run([sys.executable, "-m", "pyshirudo_op.infrastructure.harness", path],
-                               capture_output=True, text=True, timeout=120, env=env)
+                               capture_output=True, text=True, timeout=_time_for(payloads, 120),
+                               env=env)
         return _parse(done.stdout, done.stderr, "the harness")
 
 

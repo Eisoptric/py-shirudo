@@ -9,11 +9,13 @@ and the human review before signing are what stand against that, not
 this harness.
 """
 
+import faulthandler
 import hashlib
 import importlib
 import importlib.util
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -21,23 +23,27 @@ import time
 CALL_TIMEOUT = 2          # seconds per call; catches a patch that hangs on an input
 WORKDIR = "/tmp/pyshirudo-case"
 MARKER = "PYSHIRUDO_RESULT "
+ENTERED = b"\n"            # what a child writes first, when the target function is entered
+LOOKS = 8                 # how often a call that takes long is looked at: where is it now?
 
 
 def _digest(value):
     return hashlib.sha256(repr(value).encode("utf-8", "replace")).hexdigest()[:16]
 
 
-def _outcome(oracle, func, ctx, payload, blocked_type):
+def _outcome(oracle, func, ctx, payload, blocked_type, on_entry):
     # Was the target function entered at all? An exploit that never passes
-    # through it cannot be stopped by a upatch on it.
+    # through it cannot be stopped by a upatch on it. ``on_entry`` is told at
+    # once, because a call that hangs or crashes gets no second chance to say.
     reached = []
     if func is not None:
         code = func.__code__
 
         def watch(frame, event, arg):
             if event == "call" and frame.f_code is code:
-                reached.append(True)
                 sys.setprofile(None)
+                reached.append(True)
+                on_entry()
 
         sys.setprofile(watch)
     try:
@@ -88,6 +94,26 @@ def _call(oracle, func, ctx, payload, blocked_type):
     return outcome
 
 
+def _hung_elsewhere(looks, code):
+    """Was a call that ran out of time held up outside the target?
+
+    ``looks`` is what faulthandler wrote about the call at regular times.
+    Only the second half counts: a fixed release that "comes back in good
+    time" has finished by then, so this is the time it did not need. A look
+    whose stack was cut short may have the target further down, and no look
+    at all says nothing: neither is held against the input."""
+    late = [look for number, look in enumerate(looks.split("Timeout (")[1:], 1)
+            if number >= LOOKS / 2]
+    names = {code.co_name, getattr(code, "co_qualname", code.co_name)}
+
+    def in_the_target(look):
+        frames = re.findall(r'^  File "(.*)", line \S+ in (.+)$', look, re.MULTILINE)
+        return "\n  ..." in look or any(
+            file == code.co_filename and name.strip() in names for file, name in frames)
+
+    return bool(late) and sum(map(in_the_target, late)) < len(late) / 2
+
+
 def _try(oracle, func, ctx, payload, blocked_type):
     """One call in a forked child, reduced to a comparable outcome.
 
@@ -96,14 +122,22 @@ def _try(oracle, func, ctx, payload, blocked_type):
     and one payload cannot disturb the next or the harness.
     """
     read_end, write_end = os.pipe()
+    looks_read, looks_write = os.pipe()
     pid = os.fork()
     if pid == 0:
         code = 0
         try:
             os.close(read_end)
+            os.close(looks_read)
+            # Written by a thread of its own, so it also works while C code holds the call.
+            faulthandler.dump_traceback_later(CALL_TIMEOUT / LOOKS, repeat=True, file=looks_write)
             signal.signal(signal.SIGALRM, signal.SIG_DFL)  # the alarm kills a child that hangs
             signal.alarm(CALL_TIMEOUT)
-            outcome = _outcome(oracle, func, ctx, payload, blocked_type)
+            started = time.monotonic()
+            outcome = _outcome(oracle, func, ctx, payload, blocked_type,
+                               lambda: os.write(write_end, ENTERED))
+            if time.monotonic() - started > CALL_TIMEOUT / 2:
+                outcome["slow"] = True
             signal.alarm(0)
             os.write(write_end, json.dumps(outcome).encode())
         except BaseException:
@@ -111,23 +145,35 @@ def _try(oracle, func, ctx, payload, blocked_type):
         finally:
             os._exit(code)
     os.close(write_end)
+    os.close(looks_write)
+    said = _read_all(read_end)
+    looks = _read_all(looks_read).decode("utf-8", "replace")
+    _, status = os.waitpid(pid, 0)
+    hung = os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGALRM
+    if not hung:
+        try:
+            outcome = json.loads(said)      # the mark of entry is white space to JSON
+            if isinstance(outcome, dict) and isinstance(outcome.get("kind"), str):
+                return outcome
+        except ValueError:
+            pass
+    outcome = {"kind": "timeout"} if hung else {"kind": "crashed", "detail": f"wait status {status}"}
+    if func is not None:
+        outcome["reached"] = said.startswith(ENTERED)
+        if hung and outcome["reached"] and _hung_elsewhere(looks, func.__code__):
+            outcome["elsewhere"] = True
+    return outcome
+
+
+def _read_all(descriptor):
     chunks = []
     while True:
-        chunk = os.read(read_end, 65536)
+        chunk = os.read(descriptor, 65536)
         if not chunk:
             break
         chunks.append(chunk)
-    os.close(read_end)
-    _, status = os.waitpid(pid, 0)
-    if os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGALRM:
-        return {"kind": "timeout"}
-    try:
-        outcome = json.loads(b"".join(chunks))
-        if isinstance(outcome, dict) and isinstance(outcome.get("kind"), str):
-            return outcome
-    except ValueError:
-        pass
-    return {"kind": "crashed", "detail": f"wait status {status}"}
+    os.close(descriptor)
+    return b"".join(chunks)
 
 
 def _bench(oracle, func, ctx, payloads, budget=0.25):

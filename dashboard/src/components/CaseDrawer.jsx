@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "../i18n.jsx";
 import { apiFetch, short } from "../api.js";
 import Badge from "./Badge.jsx";
+import { Gaps, PartialBadge } from "./Coverage.jsx";
 
 export default function CaseDrawer({ id, onClose }) {
   const { t } = useLang();
@@ -30,15 +31,17 @@ export default function CaseDrawer({ id, onClose }) {
               <Badge tone={data.accepted ? "good" : "warn"}>
                 {data.accepted ? t("passed") : (data.reason ? t(`o_${data.reason}`).replace(/^o_/, "") : t("not_passed"))}
               </Badge>
+              <PartialBadge partial={data.partial} />
             </div>
+            {data.partial && <div className="triage"><b>{t("cov_title")}</b><Gaps coverage={data.coverage} /></div>}
             {data.triage && (
               <p className="triage">
                 <b>{t("case_triage")}：{t(`v_${data.triage.verdict}`)}</b>
                 {data.triage.fixed_version ? ` · ${t("case_fixed", { v: data.triage.fixed_version })}` : ""}
-                {" · "}
-                <a href={`https://github.com/advisories/${(data.fixes || [])[0]}`} target="_blank" rel="noreferrer">
-                  {t("open_advisory")}
-                </a>
+                {data.fixes?.length > 0 && <>{" · "}
+                  <a href={`https://github.com/advisories/${data.fixes[0]}`} target="_blank" rel="noreferrer">
+                    {t("open_advisory")}
+                  </a></>}
                 <br />{data.triage.reason}
               </p>
             )}

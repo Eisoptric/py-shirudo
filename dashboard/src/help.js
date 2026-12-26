@@ -46,7 +46,7 @@ export const HELP = {
       ["dl", [
         ["上方的數字", "副本在線數、對到的公告數、強制中與觀察中的修補數、各副本回報的攔截次數合計、上一輪用了幾次模型呼叫。"],
         ["管線總覽", "公告 → 待建置 → 觀察中 → 強制中，以及沒有產出修補的原因分類。"],
-        ["副本的依賴鏈", "選一個副本。最上層是服務直接依賴的套件，展開後是它們各自拉進來的套件。每個套件標出幾則已防護、幾則未防護、下層還有幾則。點開套件可以看到每則漏洞在這個副本上的狀態。"],
+        ["副本的依賴鏈", "選一個副本。最上層是服務直接依賴的套件，展開後是它們各自拉進來的套件。每個套件標出幾則已防護、部分防護、觀察中、未防護，以及下層還有幾則。只有修補已經在阻擋、而且沒有漏測的部分，才算已防護。點開套件可以看到每則漏洞在這個副本上的狀態。"],
         ["依賴清單（所有副本合併）", "所有副本的套件合併成一張表：版本、是否被載入、對到幾則公告、上游修補版本。"],
         ["已發佈的修補", "tree 裡目前的每個修補：目標函式、模式、有幾個副本載入、攔截次數、還有多久轉強制。點名稱可以看修補內容和產生過程。"],
         ["公告", "每則公告的分流結果、目標函式和最後結果。可以依結果篩選、搜尋。"],
@@ -187,7 +187,7 @@ export const HELP = {
       ["dl", [
         ["The numbers at the top", "Copies online, matching advisories, upatches enforcing and observing, calls refused as reported by all copies, and the model calls of the last pass."],
         ["The pipeline strip", "Advisories → to build → observing → enforcing, and why the rest produced no upatch."],
-        ["A replica's dependency chain", "Pick a replica. The top level is what the service depends on directly; opening one shows what it pulls in. Each package shows how many advisories are guarded, how many are not, and how many lie below. Open a package to see each advisory's status on this replica."],
+        ["A replica's dependency chain", "Pick a replica. The top level is what the service depends on directly; opening one shows what it pulls in. Each package shows how many advisories are protected, protected in part, only observed or not protected, and how many lie below. Protected means that the upatch refuses and nothing is on record as untested. Open a package to see each advisory's status on this replica."],
         ["Dependencies, all replicas merged", "Every package of every replica in one table: version, whether it is imported, matching advisories, the release that fixes them."],
         ["Published upatches", "Every upatch in the tree: target function, mode, how many copies run it, calls refused, time until it enforces. Click a name for its source and how it was made."],
         ["Advisories", "Each advisory's triage verdict, target function and outcome. Filter by outcome, or search."],

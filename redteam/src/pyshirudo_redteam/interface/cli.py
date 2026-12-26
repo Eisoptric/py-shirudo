@@ -84,7 +84,9 @@ def _copies(arguments, surface, number):
         return containers.GivenServices(
             number, arguments.runner_image, plain_url=arguments.plain_url,
             guarded_url=arguments.guarded_url, guarded_log=arguments.guarded_log,
-            traffic_script=traffic_script_path(arguments), surface=surface)
+            traffic_script=traffic_script_path(arguments), surface=surface,
+            service_image=arguments.image, plain_env=arguments.plain_env or None,
+            port=arguments.port)
     return containers.ServiceCopies(
         number, arguments.image, plain_env=arguments.plain_env or None,
         guarded_env=arguments.guarded_env or None,
@@ -183,7 +185,8 @@ def _boxes(arguments, model, board, advisories, boxes, source, account, given):
             where=GIVEN if given else IN_COPIES,
             packages_directory=os.path.join(arguments.out, "packages"),
             hunt_store=hunt_of(box), do_hunt=arguments.hunt, hunt_limit=arguments.hunt_limit,
-            chain_depth=arguments.chain, earlier_hunts=earlier_hunts)
+            chain_depth=arguments.chain, earlier_hunts=earlier_hunts,
+            check_fixed=arguments.fixed)
         in_this_box = attack.run(None, arguments.jobs)
         board.end_box(box, in_this_box, stopped=board.stopping())
         results += in_this_box

@@ -8,6 +8,7 @@ import pytest
 from pyshirudo_spec import tree as tree_mod
 from pyshirudo_op.application import builder, promote, publish, scan, triage, watch
 from pyshirudo_op.domain import advisory as advisories
+from pyshirudo_op.domain import coverage
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.excerpt import excerpt
 from pyshirudo_op.errors import ForgeError
@@ -113,6 +114,111 @@ def test_build_validates_the_oracle_against_both_releases(tmp_path):
     assert (case.package, case.version, case.target) == ("vulnlib", "1.4.1",
                                                         "vulnlib.files:read_user_file")
     assert builder.validate(case, sandbox.LocalRunner()) == []
+
+
+REACH = [{"verdict": "reachable", "service": "shop", "entry": "GET /files/{name}",
+          "route": "app.py download(name)\nvulnlib.files.read_user_file",
+          "reason": "the attacker controls the name", "source_sha256": "ab" * 32}]
+ROUTE = "shop: GET /files/{name}"
+OTHER = dict(FINDING, advisory=dict(FINDING["advisory"], id="GHSA-other-0002",
+                                    aliases=["CVE-0000-0002"], summary="another flaw"))
+
+
+def _built(tmp_path, finding, oracles, reach=None):
+    model = Model(GUARD, oracles)
+    record = {"advisory": finding["advisory"]["id"], "package": "vulnlib", "version": "1.4.1",
+              "case": None, "outcome": "to_build", "triage": GUARD, "fixed_version": "1.4.2",
+              "reason": "one function"}
+    if reach:
+        record["reach"] = reach
+    built = builder.build(finding, str(tmp_path / "case"), model, sandbox.LocalRunner(),
+                          example="# example", install=install, assessed=(record, PATCH))
+    return built, model, Case(str(tmp_path / "case"))
+
+
+def test_the_route_source_triage_found_reaches_everyone_who_tests_the_upatch(tmp_path):
+    from pyshirudo_op.infrastructure.models import base
+
+    oracle = ORACLE + f'\nCOVERS = {{"{ROUTE}": [0]}}\n'
+    built, model, case = _built(tmp_path, FINDING, [oracle], REACH)
+    assert built["outcome"] == "case_ready" and len(model.asked) == 1
+    for text in (model.asked[0], base._red_brief(case), base._blue_brief(case)):
+        assert "GET /files/{name}" in text and "app.py download(name)" in text
+    assert f"Names COVERS has to account for:\n- {ROUTE}" in model.asked[0]
+    assert built["coverage"] == {"covered": ["GHSA-test-0001"], "gaps": []}
+    assert not coverage.is_partial(case.coverage)
+
+    # Nothing to account for: the author is not asked to, and the brief says nothing of routes.
+    plain, model, case = _built(tmp_path / "plain", FINDING, [ORACLE])
+    assert "Names COVERS" not in model.asked[0] and "reaches the target" not in base._red_brief(case)
+    assert plain["coverage"]["gaps"] == []
+
+
+def test_a_route_nobody_tested_is_asked_for_once_and_then_written_down(tmp_path):
+    built, model, case = _built(tmp_path, FINDING, [ORACLE, ORACLE], REACH)
+    assert len(model.asked) == 2 and "COVERS gives no exploit for the route" in model.asked[1]
+    assert built["outcome"] == "case_ready"         # a guard in part is better than none
+    assert [(gap["kind"], gap["name"]) for gap in case.coverage["gaps"]] == [("route", ROUTE)]
+    assert coverage.is_partial(case.coverage) and ROUTE in built["reason"]
+    assert case.fixes == ["GHSA-test-0001", "CVE-0000-0001"]
+
+
+def test_a_correction_that_breaks_the_oracle_does_not_replace_it(tmp_path):
+    broken = ORACLE.replace('EXPLOITS = ["../secret.env"]', 'EXPLOITS = ["hello.txt"]')
+    built, model, case = _built(tmp_path, FINDING, [ORACLE, broken], REACH)
+    assert built["outcome"] == "case_ready" and len(model.asked) == 2
+    assert case.lists()["exploits"] == ["../secret.env"]
+
+
+def test_a_merged_advisory_without_an_exploit_is_not_claimed(tmp_path):
+    merged = advisories.merge([FINDING, OTHER])
+    oracle = ORACLE + '\nCOVERS = {"GHSA-test-0001": [0], "GHSA-other-0002": [7]}\n'
+    built, model, case = _built(tmp_path, merged, [oracle, oracle])
+    assert "COVERS gives no exploit for GHSA-other-0002" in model.asked[1]
+    assert built["coverage"]["covered"] == ["GHSA-test-0001"]
+    assert case.fixes == ["GHSA-test-0001", "CVE-0000-0001"]      # what the tree will say it fixes
+
+    # An oracle that does not say what its exploits are for closes neither on record.
+    built, _, case = _built(tmp_path / "silent", merged, [ORACLE, ORACLE])
+    assert built["outcome"] == "case_ready" and case.fixes == []
+    assert built["coverage"]["covered"] == [] and len(built["coverage"]["gaps"]) == 2
+
+
+def test_each_merged_advisory_is_recorded_with_its_own_standing(tmp_path):
+    """One upatch, two advisories, one of them tested: only that one is
+    published. The other is on record as not covered, with its own route."""
+    a_pass = scan.Pass(scan_options(work=str(tmp_path / "work")), lambda line: None)
+    merged = advisories.merge([FINDING, OTHER])
+    gap = {"kind": "advisory", "name": "GHSA-other-0002", "detail": "not tested"}
+    routes = [dict(REACH[0], advisory="GHSA-test-0001"),
+              dict(REACH[0], advisory="GHSA-other-0002", entry="POST /upload")]
+    a_pass.settle(merged, {"advisory": "GHSA-test-0001", "outcome": "staged_observe",
+                           "reason": "in tree", "case": "cases/vulnlib-ghsa-test-0001",
+                           "reach": routes,
+                           "coverage": {"covered": ["GHSA-test-0001"], "gaps": [gap]}})
+    tested = a_pass.work.results["GHSA-test-0001|vulnlib==1.4.1"]
+    untested = a_pass.work.results["GHSA-other-0002|vulnlib==1.4.1"]
+    assert (tested["outcome"], tested["coverage"]["gaps"]) == ("staged_observe", [])
+    assert (untested["outcome"], untested["coverage"]["gaps"]) == ("not_covered", [gap])
+    assert "counts as not protected" in untested["reason"]
+    assert [v["entry"] for v in untested["reach"]] == ["POST /upload"]
+    state = a_pass.work.state
+    assert state["GHSA-test-0001|vulnlib==1.4.1"] == "staged_observe"
+    assert state["CVE-0000-0002|vulnlib==1.4.1"] == "not_covered"
+
+
+def test_merging_keeps_the_route_of_every_advisory(tmp_path):
+    a_pass = scan.Pass(scan_options(work=str(tmp_path / "work")), lambda line: None)
+    record = {"triage": GUARD, "outcome": "to_build"}
+    second = [dict(REACH[0], entry="POST /upload")]
+    ((_, one),) = a_pass.merged_by_function([(FINDING, dict(record, reach=REACH)),
+                                             (OTHER, dict(record, reach=second))])
+    assert [(v["advisory"], v["entry"]) for v in one["reach"]] == [
+        ("GHSA-test-0001", "GET /files/{name}"), ("GHSA-other-0002", "POST /upload")]
+    told = coverage.in_words(coverage.routes_of(one["reach"]))
+    assert "shop: POST /upload (for GHSA-other-0002)" in told
+    # A sure no, or a verdict with no entry point, is not a route to test.
+    assert coverage.routes_of([dict(REACH[0], verdict="unreachable"), dict(REACH[0], entry="")]) == []
 
 
 def test_build_stops_at_triage_or_without_a_fix(tmp_path):
@@ -226,7 +332,9 @@ def test_scan_pass_triages_and_builds_in_parallel(tmp_path, monkeypatch, capsys)
                 if "GHSA-test-0003" in user:
                     return dict(GUARD, verdict="upgrade_only", reason="data, not a call")
                 return GUARD
-            return {"notes": "", "oracle": ORACLE}
+            # Both advisories describe the one flaw, and the oracle says so.
+            return {"notes": "", "oracle": ORACLE + (
+                '\nCOVERS = {"GHSA-test-0001": [0], "GHSA-test-0002": [0]}\n')}
 
         def scout(self, case):
             return {"exploits": ["docs/../../secret.env"], "benign": ["./hello.txt"]}

@@ -47,6 +47,7 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
                                  findings, the neighbouring functions
     feedback.py                  what the blue side is told when its candidate fails
     oracle_check.py              whether an oracle a model wrote agrees with the upstream fix
+    coverage.py                  what a upatch was tested against, and what it was not
     excerpt.py                   a long source file cut down to what matters about one function
     imports.py                   whether a module nobody imported yet can still be imported later
   application/

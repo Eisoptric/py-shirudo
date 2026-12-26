@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 from ..domain.external import (
-    APPLICATION, BOXES, ERROR, GOT_THROUGH, GUARDED_UNKNOWN, STOPPED, guarded_outcome,
+    APPLICATION, BOXES, ERROR, FIXED_ABSENT, GOT_THROUGH, GUARDED_UNKNOWN, NOT_SPECIFIC, STOPPED,
+    guarded_outcome,
 )
 
 
@@ -23,6 +24,31 @@ def box_summary(rows):
         f"{enforcing.count(STOPPED)}/{len(enforcing)}",
         sum(outcome == GUARDED_UNKNOWN for outcome, _ in baseline),
         sum(outcome == ERROR for outcome, _ in outcomes),
+    )
+
+
+def fixed_summary(rows):
+    """Against the fixed release of each dependency: of the cases reproduced
+    on the baseline, those that were not reproduced there (confirmed) and
+    how many of them the guarded copy did not reproduce; then the cases
+    reproduced there as well, which are in no other count. None for a
+    report made before cases were run against a fixed release."""
+    rows = [row for row in rows if row["package"] != APPLICATION]
+    if not any(row.get("on_fixed") for row in rows):
+        return None
+    confirmed = [
+        (guarded_outcome(row["outcome"], row.get("guarded_evidence")), row.get("upatch_mode"))
+        for row in rows
+        if row.get("on_fixed") == FIXED_ABSENT and row["outcome"] in (STOPPED, GOT_THROUGH, GUARDED_UNKNOWN)
+    ]
+    enforcing = [outcome for outcome, mode in confirmed if mode == "enforce"]
+    working = sum(guarded_outcome(row["outcome"], row.get("guarded_evidence"))
+                  in (STOPPED, GOT_THROUGH, GUARDED_UNKNOWN) for row in rows)
+    return (
+        f"{sum(outcome == STOPPED for outcome, _ in confirmed)}/{len(confirmed)}",
+        f"{enforcing.count(STOPPED)}/{len(enforcing)}",
+        working - len(confirmed),
+        sum(row["outcome"] == NOT_SPECIFIC for row in rows),
     )
 
 
@@ -67,6 +93,11 @@ def summary(report, language):
             all_cases, enforced, unknown, errors = box_summary(results)
             lines.append(f"{names[box]}  {all_cases}（有強制 upatch：{enforced}）"
                          f" · 防護版結果缺失 {unknown} · 評估錯誤 {errors}")
+            against_fixed = fixed_summary(results)
+            if against_fixed:
+                confirmed, confirmed_enforced, unchecked, not_specific = against_fixed
+                lines.append(f"  經修正版確認的案例 {confirmed}（有強制 upatch：{confirmed_enforced}）"
+                             f" · 未經確認 {unchecked} · 修正版也重現、不計入 {not_specific}")
             shorter, whole, chain_unknown = chain_summary(results)
             if shorter + whole + chain_unknown:
                 lines.append(f"  串連對照 · 防護版到達較少步 {shorter} · 同樣深度 {whole} · 無法判定 {chain_unknown}")
@@ -83,6 +114,12 @@ def summary(report, language):
             all_cases, enforced, unknown, errors = box_summary(results)
             lines.append(f"{box}  {all_cases} (enforcing upatch: {enforced})"
                          f" · missing guarded results {unknown} · evaluation errors {errors}")
+            against_fixed = fixed_summary(results)
+            if against_fixed:
+                confirmed, confirmed_enforced, unchecked, not_specific = against_fixed
+                lines.append(f"  Confirmed against the fixed release {confirmed} (enforcing upatch: "
+                             f"{confirmed_enforced}) · unchecked {unchecked}"
+                             f" · reproduced on the fixed release too, not counted {not_specific}")
             shorter, whole, chain_unknown = chain_summary(results)
             if shorter + whole + chain_unknown:
                 lines.append(f"  Chain comparison · shorter {shorter} · same depth {whole} · undetermined {chain_unknown}")

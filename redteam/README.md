@@ -57,8 +57,12 @@ Settings tab:
 | `guarded_log` | Optional: the guarded service's log file, readable from here, or `docker:<container>` for a container on this machine. Without it the red team cannot say which upatches that service loaded or saw refusing. |
 | `runner_image` | The image attack scripts run in; any image with Python. |
 
-With either address set, nothing of the service is started, stopped or
-restarted, and `image`, the two env files and `port` are not used.
+With either address set, nothing of the running service is started,
+stopped or restarted, and `guarded_env` is not used. `image`, `plain_env`
+and `port` are used for one thing: the copy with a dependency's fixed
+release (below), which is started here when the service's image is on this
+machine and comes up by itself. Where it does not, the attacks are
+reported as unchecked.
 
 - **Both addresses**: as with copies. An attack must work on the plain
   one first; whether it still works on the guarded one is the result.
@@ -72,6 +76,18 @@ a small relay container stands on that network and passes connections on
 to that one host and port, so the script reaches the service and nothing
 else. A host name is kept as it is (TLS and virtual hosts work); an IP
 address or `localhost` is reached under the relay's name.
+
+When the address is a port that a container on this machine publishes, the
+relay joins that container's network and connects to the container itself.
+Docker Desktop's way through a published port stops answering under a flood
+of connections, and a script that waits for `/health` then reports a
+service that hangs when it does not. On any other way (a service outside
+Docker, or on another machine) the relay counts the connections it could
+not make within two seconds. A run with such losses has no result: not
+"got through", and not "stopped" either, because the attack may never have
+arrived. A service that is so stuck that it accepts no connection looks the
+same from here, so such an attack stays without a result in this mode; run
+it against copies to settle it.
 
 Know what this does before pointing it at something people use. Most
 working attacks on a dependency make the service slow, hang it or make it
@@ -140,9 +156,12 @@ which upatches were seen refusing, and what ordinary use did afterwards.
    usually get past the first one by registering. Its script makes a fresh
    account for itself and uses what any registered user can. What only
    staff can reach is left to the insider box.
-5. After each attack, walks the service's ordinary traffic through both
+5. Runs every attack that works on the plain copy once more, against the
+   dependency's **fixed release**, and keeps only what does not work
+   there (below).
+6. After each attack, walks the service's ordinary traffic through both
    copies, and counts what failed on each.
-6. Writes `report.json`.
+7. Writes `report.json`.
 
 Before its advisory attacks, each box also looks at the application's **own
 code** (the setting `hunt`, on by default), and after a first step works it
@@ -211,6 +230,41 @@ gets that folder read-only and still has no route out. Anything that is
 not a plain package name is dropped: a model cannot pass pip an option or
 an address.
 
+## The fixed release: is it this vulnerability?
+
+A script decides for itself whether it succeeded, and it can be wrong in a
+way that looks like success: it takes a refusal for a crash, or times an
+answer that is slow on every release. Such a script "works" on the plain
+copy and says nothing about the advisory. Counted, it makes the guarded
+copy look worse or better than it is.
+
+So an attack that works on the plain copy is run against a third copy
+before the guarded one is tried. That copy is the service's image with one
+thing changed: the advisory's dependency is at the lowest release that
+fixes it, as the advisory database gives it. The red team builds that image
+itself (`pip install package==version` on top of the service's image, from
+built wheels, kept as `pyshirudo-redteam-fixed:…` so that each is built
+once) and starts it like the plain copy, without pyshirudo.
+
+| On the fixed release, the script | Then |
+| --- | --- |
+| does not work | **Confirmed.** The fix is what makes the difference, so what the script shows is the advisory's vulnerability. The guarded copy is attacked next. |
+| works just the same | It shows something else. The model is told so and asked for a script that decides by an effect the fix removes; a try is used up. If none is found, the advisory is **fixed too** (`also works on the fixed release`) and is counted neither as stopped nor as got through. |
+| gives nothing to go by | **Unchecked.** No fixed release is known, it could not be installed, the copy did not answer, or it does not do the service's ordinary work. The attack counts as it did before, and the report says how many such there are. |
+
+A fixed copy must walk the service's ordinary traffic through without a
+failing step before a script is run against it: on a service the upgrade
+broke, every script fails, and that would confirm anything.
+
+What this does not settle: a release that fixes the advisory may differ in
+more than the fix, so a script can stop working there for another reason;
+and the verdict on each copy is still the script's own. It removes the
+scripts that plainly do not tell the two releases apart. It also sets aside
+an attack on a real weakness when the advisory's own fix was incomplete and
+a later advisory finished it: the effect is still there on the first fixed
+release, so it is counted under the later advisory, not this one. The
+setting `fixed` turns the check off.
+
 ## The two numbers
 
 - **Stopped**: of the attacks that work on the plain copy, how many no
@@ -221,7 +275,9 @@ an address.
   in a way the service does not handle (an error nobody catches is still an
   HTTP 500). The remedy there is another refusal, not another check. An
   advisory nobody found a working attack for is not
-  counted either way.
+  counted either way, and neither is one whose only working attack works
+  on the fixed release as well. The report gives the rate twice: of every
+  working attack, and of those confirmed against the fixed release.
 - **Ordinary use that failed**: steps of the traffic script that fail on
   the guarded copy. The same steps on the plain copy are counted beside
   them, since an attack can break a service by itself.
@@ -300,6 +356,7 @@ and takes effect for the next job.
 | `source`, `account` | empty | Another source folder or account file than the ones in the red team's folder. |
 | `backend`, `model`, `effort`, `endpoint` | Claude Code, medium | The model service: `claude-code`, or `openai` with an endpoint. |
 | `attempts` | 3 | Tries at an HTTP attack that works on the unpatched service. |
+| `fixed` | yes | Run what works against the dependency's fixed release too, and count only what does not work there. |
 | `jobs` | 4 | Advisories attacked at once; each has two copies of the service running. |
 | `again` | no | Have the models write anew instead of reusing what is kept. |
 | `report` | no | Let the guarded copy report where its env file says, so that an operator shows what it refused while it is attacked. It then appears there as the service `redteam`. |
@@ -357,11 +414,14 @@ image; use the red team outside a container for that backend.
 
 Every script a model wrote runs in a container: no route outside, a
 read-only file system, an unprivileged user, no capabilities. It shares a
-Docker network marked internal with the two copies it attacks and with
+Docker network marked internal with the copies it attacks and with
 nothing else. Only the guarded copy has a second network, to fetch its
-tree. When the service runs somewhere else, the relays are the only
+tree. The copy with a fixed release is built before it is started: pip
+then reaches the package index, with one package name pinned to one version
+and nothing a model wrote. When the service runs somewhere else, the relays are the only
 containers on both networks, and each passes connections to one host and
-port.
+port. For a service in a container on this machine, the relay's second
+network is that container's own.
 
 ## Layout
 

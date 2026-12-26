@@ -23,6 +23,7 @@ Nothing here signs or publishes. The result is a candidate for a person,
 or the scan, to act on.
 """
 
+import ast
 import json
 import os
 from dataclasses import dataclass
@@ -32,9 +33,9 @@ from pyshirudo_spec.errors import GateError
 from pyshirudo_op.domain import judging
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.feedback import for_blue, safe_hint
-from pyshirudo_op.domain.outcome import entered_the_target, is_exploited, is_ordinary
-from pyshirudo_op.domain.outcome import not_yet_known, payload_key, same_behaviour
-from pyshirudo_op.domain.outcome import same_on_both_releases
+from pyshirudo_op.domain.outcome import died, entered_the_target, held_up_elsewhere
+from pyshirudo_op.domain.outcome import is_exploited, is_ordinary, not_yet_known, payload_key
+from pyshirudo_op.domain.outcome import same_behaviour, same_on_both_releases, survives, works
 from pyshirudo_op.errors import ForgeError
 
 # A white-box round in which the red side tried fewer new payloads than this
@@ -78,7 +79,9 @@ def scout(case, lists, model, sandbox, log=quiet):
         out_of_reach    exploits that work without ever entering the target
 
     With a fixed release to compare against, only what that release settles
-    is kept. The corpus depends on no candidate, so it can be reused.
+    is kept: an input that hangs or crashes the vulnerable release and not
+    the fixed one is an exploit like any other. The corpus depends on no
+    candidate, so it can be reused.
     """
     answer = model.scout(case)
     tries = {"exploits": not_yet_known(answer.get("exploits", []), lists["exploits"]),
@@ -89,16 +92,23 @@ def scout(case, lists, model, sandbox, log=quiet):
     fixed_groups = sandbox.run(fixed_release, None, tries)["groups"] if fixed_release else {}
 
     for row in groups.get("known", []):
-        if is_exploited(row["original"]) and not entered_the_target(row["original"]):
+        shows_it = is_exploited(row["original"]) or died(row["original"])
+        if shows_it and not entered_the_target(row["original"]):
             raise ForgeError(f"the case's own exploit {row['payload']!r} never enters "
                              f"{case.target}: the target is not on its path", TARGET_INSUFFICIENT)
 
     corpus = {"bypass": [], "false_positive": [], "hints": {}, "out_of_reach": []}
+    unsettled = 0
     for index, row in enumerate(groups.get("exploits", [])):
-        works_twice = is_exploited(row["original"]) and is_exploited(row["patched"])
+        fixed = fixed_groups["exploits"][index]["original"] if fixed_groups.get("exploits") else None
+        if died(row["original"]) and died(row["patched"]) and (
+                fixed is None or held_up_elsewhere(row["original"]) and survives(fixed)):
+            unsettled += 1      # nothing says whether it is this fix that comes back from it
+            continue
+        works_twice = works(row["original"], fixed) and works(row["patched"], fixed)
         if not works_twice:
             continue
-        if fixed_groups.get("exploits") and is_exploited(fixed_groups["exploits"][index]["original"]):
+        if fixed is not None and is_exploited(fixed):
             continue      # it works after the fix as well: a different flaw
         if entered_the_target(row["original"]):
             corpus["bypass"].append(row["payload"])
@@ -120,6 +130,9 @@ def scout(case, lists, model, sandbox, log=quiet):
     beyond = ""
     if corpus["out_of_reach"]:
         beyond = f", {len(corpus['out_of_reach'])} never enter the target"
+    if unsettled:
+        beyond += (f", {unsettled} hang or crash it with nothing to say whether that is "
+                   "this vulnerability")
     log(f"scout: {len(corpus['bypass'])} of {len(tries['exploits'])} exploit variant(s) kept"
         f"{beyond}; {len(corpus['false_positive'])} of {len(tries['benign'])} "
         "ordinary input(s) kept")
@@ -287,6 +300,59 @@ NEXT_ROUND = "next round"     # the candidate failed, or the round is over
 STOP = "stop"                 # the run is over
 
 
+# What a function's own package commonly catches and turns into something else.
+COMMONLY_CONVERTED = ("ValueError", "SyntaxError", "OSError", "KeyError", "IndexError",
+                      "TypeError", "EOFError", "RuntimeError", "AttributeError",
+                      "NotImplementedError")
+
+
+def refusal_that_arrives_as(wanted, case, patch, payloads, sandbox):
+    """``(name, tried)``: the exception that, raised by the target in place of
+    a refusal, reaches the application as ``wanted`` for all of ``payloads``;
+    or None and the names that were tried. ``wanted`` itself comes first.
+
+    Tried with a stand-in for ``patch`` that refuses every call at once. No
+    model is asked; each name costs one short run in the sandbox."""
+    tried = []
+    for name in [wanted] + [name for name in COMMONLY_CONVERTED if name != wanted]:
+        try:
+            result = sandbox.run(case, _refuse_everything(patch, name), {"probe": payloads})
+        except (ForgeError, SyntaxError, ValueError):
+            return None, ()             # the candidate itself is judged without this
+        if result["install_error"]:
+            return None, ()             # a target no such stand-in fits, a generator for one
+        tried.append(name)
+        rows = [row["patched"] for row in result["groups"]["probe"]]
+        if all(_the_caller_sees(row) == wanted and not is_exploited(row) for row in rows):
+            return name, ()
+    return None, tuple(tried)
+
+
+def _the_caller_sees(outcome):
+    """The exception a call ended in. Code around the target that swallows a
+    refusal and raises its own leaves no trace of the refusal in it."""
+    return outcome.get("as") if outcome["kind"] == "blocked" else (
+        outcome.get("detail") if outcome["kind"] == "raised" else None)
+
+
+def with_one_refusal(patch, name):
+    """``patch`` with every ``Blocked(..., instead=...)`` naming ``name``."""
+    tree = ast.parse(patch)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Blocked":
+            for keyword in node.keywords:
+                if keyword.arg == "instead":
+                    keyword.value = ast.parse(f'{name}("refused")', mode="eval").body
+    return ast.unparse(tree)
+
+
+def _refuse_everything(patch, name):
+    """``patch`` with its body replaced by one refusal shown as ``name``."""
+    tree = ast.parse(patch)
+    tree.body[0].body = ast.parse(f'raise Blocked("probe", instead={name}("probe"))').body
+    return ast.unparse(tree)
+
+
 class Forge:
     """One run of the loop for one case. ``run`` is the order; each step is
     a method."""
@@ -316,6 +382,8 @@ class Forge:
         self.performance = None
         self.exam = None                    # the score of the one exam, once it was sat
         self.ending = None                  # (accepted, reason) once the run is over
+        self.refusals = {}                  # what was found out about refusing, see below
+        self.after_round = quiet            # told the record so far after every round
 
     # -- the order ----------------------------------------------------------
 
@@ -329,6 +397,7 @@ class Forge:
                 decision = step(number, entry)
                 if decision != PASSED:
                     break
+            self.after_round(self.record)
             if decision == STOP:
                 return self.ending
         return (False, None)
@@ -355,10 +424,7 @@ class Forge:
         return PASSED
 
     def _known_payloads(self, number, entry):
-        result = self.sandbox.run(self.case, self.patch, {
-            "benign": self.lists["benign"], "benign_held": self.lists.get("benign_held", []),
-            "exploits": self.lists["exploits"],
-            "bypass": self.corpus["bypass"], "false_positive": self.corpus["false_positive"]})
+        result = self._run_known(self.patch)
         if result["install_error"]:
             error = result["install_error"]
             self.feedback = [{"kind": "install", "payload": None,
@@ -367,7 +433,9 @@ class Forge:
             self.log(f"round {number}: does not install: {error['detail']}")
             return NEXT_ROUND
 
-        failures = judging.judge_known(result, self._exploits_on_the_fixed_release())
+        fixed = self._exploits_on_the_fixed_release()
+        failures = judging.judge_known(result, fixed)
+        self._find_the_right_refusal(failures, fixed)
         if not failures:
             self.performance = result["perf"]
             return PASSED
@@ -379,6 +447,56 @@ class Forge:
         self._fail(entry, failures, "failed_known")
         self.log(f"round {number}: fails {len(failures)} known check(s)")
         return NEXT_ROUND
+
+    def _run_known(self, patch):
+        """``patch`` on everything the forge holds."""
+        return self.sandbox.run(self.case, patch, {
+            "benign": self.lists["benign"], "benign_held": self.lists.get("benign_held", []),
+            "exploits": self.lists["exploits"],
+            "bypass": self.corpus["bypass"], "false_positive": self.corpus["false_positive"]})
+
+    def _find_the_right_refusal(self, failures, fixed):
+        """For exploits refused in the wrong way: find out by trying which
+        exception, raised by the target, reaches the application as the one it
+        sees with the fixed release. The author cannot see that from the
+        target's source when other code of the package stands in between.
+
+        Nor can it see which of the inputs withheld from it asks for that
+        exception. Often it need not know: the others ask for none, and one
+        refusal does for all. That is tried too, on the candidate itself."""
+        by_wanted = {}
+        for failure in failures:
+            if failure["kind"] == judging.UNLIKE_THE_FIX:
+                by_wanted.setdefault(failure["wanted"], []).append(failure)
+        for wanted, group in by_wanted.items():
+            payloads = [failure["payload"] for failure in group]
+            key = (wanted, tuple(sorted(payload_key(payload) for payload in payloads)))
+            if key not in self.refusals:
+                self.refusals[key] = refusal_that_arrives_as(wanted, self.case, self.patch,
+                                                             payloads, self.sandbox)
+                self.log(f"the application is to see {wanted}: "
+                         + (f"the target has to raise {self.refusals[key][0]} for that"
+                            if self.refusals[key][0] else "found no exception that arrives as it"))
+            found, tried = self.refusals[key]
+            others = [failure for failure in failures if failure not in group]
+            one_for_all = (found and len(by_wanted) == 1
+                           and self._holds_with_one_refusal(found, fixed, others))
+            for failure in group:
+                failure["advice"] = failure["detail"] = judging.how_to_refuse(
+                    wanted, failure["seen"], found, tried, one_for_all, bool(others))
+
+    def _holds_with_one_refusal(self, name, fixed, others):
+        """If each refusal that names an exception named ``name``, would the
+        candidate fail nothing but ``others``, which it fails anyway?"""
+        def which(failures):
+            return {(failure["kind"], payload_key(failure["payload"])) for failure in failures}
+
+        try:
+            result = self._run_known(with_one_refusal(self.patch, name))
+            return (not result["install_error"]
+                    and which(judging.judge_known(result, fixed)) <= which(others))
+        except ForgeError:
+            return False                # a hint is not worth the run
 
     def _exploits_on_the_fixed_release(self):
         """What the fixed release does with every exploit held so far, or
@@ -479,7 +597,7 @@ class Forge:
     def _beyond_the_target(attempts):
         """True if a confirmed exploit never entered the target function:
         no upatch on it can stop that one."""
-        return any(attempt["claim"] == "bypass" and attempt["verdict"] == "confirmed"
+        return any(attempt["claim"] == "bypass" and attempt["verdict"] == judging.CONFIRMED
                    and not attempt["reached"] for attempt in attempts)
 
     def _broken(self, bypasses, false_positives):
@@ -513,6 +631,13 @@ class Forge:
         of the hidden corpus that it stops, and the red attempts against it."""
         return len(self.corpus["bypass"]) + self.attempts_on_candidate()
 
+    def unsettled(self):
+        """Red attempts on the current candidate that nobody could judge."""
+        return sum(1 for entry in self.record if entry.get("patch") == self.patch
+                   for attempt in ((entry.get("red_attempts") or [])
+                                   + (entry.get("exam_attempts") or []))
+                   if attempt["verdict"] in (judging.UNSETTLED, judging.ELSEWHERE))
+
     def held_at_least_once(self):
         for entry in self.record:
             if entry.get("patch") == self.patch and entry.get("outcome") in ("held", "red_idle"):
@@ -521,7 +646,7 @@ class Forge:
 
 
 def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=1,
-        min_evidence=8, samples=None, neighbours=(), log=quiet):
+        min_evidence=8, samples=None, neighbours=(), log=quiet, after_round=quiet):
     """Run the forge for one case and return its report.
 
     ``lists`` is ``case.lists()``. ``samples`` is a corpus from an earlier
@@ -531,7 +656,8 @@ def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=
     In the report, ``reason`` says why a run that was not accepted ended
     (``OUT_OF_ROUNDS``, ``UNTESTED`` or ``TARGET_INSUFFICIENT``), and
     ``conflicts`` lists neighbours whose accepted upatch changes this case's
-    ordinary inputs.
+    ordinary inputs. ``after_round`` is given the rounds so far after each one:
+    a run that a model's quota cuts short leaves no report.
     """
     if samples is None:
         samples = scout(case, lists, model, sandbox, log)
@@ -539,6 +665,7 @@ def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=
     corpus = {"bypass": list(samples["bypass"]), "false_positive": list(samples["false_positive"])}
     forge = Forge(case, lists, model, sandbox, corpus, dict(samples.get("hints") or {}),
                   list(neighbours), rounds, clean_rounds, blind_rounds, min_evidence, log)
+    forge.after_round = after_round
 
     def report(accepted, reason, conflicts=()):
         if not accepted and reason is None:
@@ -547,6 +674,7 @@ def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=
                 "corpus": corpus, "perf": forge.performance,
                 "attempts_on_final": forge.attempts_on_candidate(), "samples": scouted,
                 "evidence": forge.evidence(), "exam": forge.exam,
+                "unsettled": forge.unsettled(),
                 "reason": None if accepted else reason,
                 "conflicts": list(conflicts)}
 

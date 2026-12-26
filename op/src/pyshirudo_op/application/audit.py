@@ -20,7 +20,8 @@ from pyshirudo_op.errors import ForgeError
 from pyshirudo_op.infrastructure import osv
 
 # Outcomes of a finding for which a case was built.
-BUILT = ("staged_observe", "accepted", "not_accepted", "target_insufficient", "build_failed")
+BUILT = ("staged_observe", "accepted", "not_covered", "not_accepted", "target_insufficient",
+         "build_failed")
 
 
 def source_triage_report(options, model):

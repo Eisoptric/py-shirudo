@@ -24,10 +24,8 @@ EFFECT = {
     STILL_EXPLOITABLE: "still exploit the target with the upatch loaded",
     REGRESSION: "behave differently with the upatch loaded (refused, or a changed result)",
     HANG: "do not finish, or crash, with the upatch loaded",
-    UNLIKE_THE_FIX: "are refused, but not the way the fixed release refuses them: that release "
-                    "raises an exception its callers handle (the upstream fix shows which), and "
-                    "the upatch must raise the same type with "
-                    "Blocked(reason, instead=ThatError(...))",
+    UNLIKE_THE_FIX: "are refused, but the application does not see the exception it sees with "
+                    "the fixed release, which is the one it handles",
 }
 # How a withheld failure is named to the blue side.
 FINDING_NAME = {(STILL_EXPLOITABLE, "bypass"): "bypass",
@@ -44,6 +42,7 @@ def for_blue(failures, hints=None, failed_before=()):
     hints = hints or {}
     feedback = []
     withheld = {}
+    advice = {}
     for failure in failures:
         group = failure.get("group")
         if group is None:
@@ -54,9 +53,13 @@ def for_blue(failures, hints=None, failed_before=()):
         else:
             keys = withheld.setdefault((failure["kind"], group), [])
             keys.append(payload_key(failure["payload"]))
+            if failure.get("advice"):       # names of exceptions, nothing of the input
+                advice.setdefault((failure["kind"], group), set()).add(failure["advice"])
 
     for (kind, group), keys in withheld.items():
         detail = f"{len(keys)} {WITHHELD.get(group, 'withheld input(s)')} {EFFECT[kind]}."
+        for words in sorted(advice.get((kind, group), ())):
+            detail += f" {words[0].upper()}{words[1:]}."
         repeated = sum(1 for key in keys if key in failed_before)
         if repeated:
             detail += (f" {repeated} of them failed your previous candidate in the same way: "

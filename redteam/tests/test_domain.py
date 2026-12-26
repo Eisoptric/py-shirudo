@@ -68,3 +68,34 @@ def test_a_refusal_the_attacker_cannot_see_is_told_apart():
     assert (seen.refused_unseen(), unseen.refused_unseen(), stopped.refused_unseen()) == (True, False, False)
     total = external.account([seen, unseen, stopped])
     assert total.got_through == ["GHSA-a", "GHSA-b"] and total.refused_unseen == ["GHSA-a"]
+
+
+def test_the_fixed_release_is_the_lowest_one_above_what_is_installed():
+    from pyshirudo_redteam.domain.advisory import first_fixed
+
+    assert first_fixed(["11.0.0", "10.3.0", "9.5.0"], "10.2.0") == "10.3.0"
+    assert first_fixed(["0.27", "0.36.2"], "0.27.0") == "0.36.2"       # 0.27 is what is installed
+    assert first_fixed(["2.10"], "2.9.1") == "2.10"                    # numbers, not text
+    # What cannot be read as a final release is left out: no copy is built from a guess.
+    assert first_fixed(["10.3.0rc1", "10.3.0.post1", "banana"], "10.2.0") == ""
+    assert first_fixed(["2.0"], "1.9.dev3") == "" and first_fixed([], "1.0") == ""
+
+
+def test_the_account_tells_confirmed_exploits_from_unchecked_ones():
+    def result(name, outcome, on_fixed="", upatch_mode="enforce"):
+        return external.ExternalResult(name, "p", entry="POST /x", upatch_mode=upatch_mode,
+                                       outcome=outcome, on_fixed=on_fixed, attempts=1)
+
+    results = [result("a", external.STOPPED, external.FIXED_ABSENT),
+               result("b", external.GOT_THROUGH, external.FIXED_ABSENT),
+               result("c", external.STOPPED, external.FIXED_ABSENT, upatch_mode=None),
+               result("d", external.STOPPED, external.FIXED_NO_RESULT),
+               result("e", external.GOT_THROUGH),
+               result("f", external.NOT_SPECIFIC, external.FIXED_PRESENT),
+               result("g", external.NO_EXPLOIT)]
+    total = external.account(results)
+    # What worked on the fixed release as well is in no other number.
+    assert (total.reachable, total.working, total.no_exploit, total.not_specific) == (7, 5, 1, ["f"])
+    assert (total.confirmed, total.confirmed_stopped, total.unchecked) == (3, 2, 2)
+    assert (total.confirmed_enforced, total.confirmed_enforced_stopped) == (2, 1)
+    assert (total.enforced, total.enforced_stopped) == (4, 2)          # as before: every working exploit

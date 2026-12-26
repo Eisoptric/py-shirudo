@@ -3,14 +3,21 @@ containers it attacks from.
 
 A model-written script never runs on the host. It runs in a container with
 a read-only file system, an unprivileged user, no capabilities, on a
-network that leads only to the two copies of the service.
+network that leads only to the copies of the service.
 
 The red team does not build the guarded copy. It starts the service's image
 twice, with the two environments the user names: one that leaves pyshirudo
 asleep, one that tells it where its signed tree is. What the guarded copy
 then loads is the target's own business, and is read from its own log.
+
+The one thing it does build is the copy an attack is checked against once it
+works: the service's image with a single dependency raised to the release
+that fixes the advisory (``fixed_image``). Nothing else in it differs from
+the plain copy, so an attack that works there as well is not about that
+advisory.
 """
 
+import collections
 import hashlib
 import ipaddress
 import json
@@ -43,6 +50,7 @@ def _helper(name):
 PROBE = _helper("probe.py")
 RELAY = _helper("relay.py")
 SURFACE = "REDTEAM_SURFACE "
+LOST = "relay: lost"                 # as relay.py says it; that file stands alone
 NETWORK = "pyshirudo-redteam"        # for attacks over HTTP: internal, no route out
 
 LOCKED_DOWN = ["--cap-drop=ALL", "--security-opt", "no-new-privileges"]
@@ -62,6 +70,14 @@ ON_THIS_MACHINE = ("localhost", "127.0.0.1", "::1", "0.0.0.0")
 
 MOST_PACKAGES = 8
 _REQUIREMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(==[A-Za-z0-9][A-Za-z0-9._+!-]{0,31})?$")
+
+# What a copy of the service is allowed, plain, guarded or fixed alike.
+COPY_LIMITS = ["--memory", "768m", "--cpus", "1", "--pids-limit", "256"]
+# The images built for the fixed release of a dependency: kept, so that each
+# is built once. ``docker image rm $(docker images -q pyshirudo-redteam-fixed)``
+# removes them.
+FIXED_REPOSITORY = "pyshirudo-redteam-fixed"
+_IMAGE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}$")
 
 
 class ContainerError(Exception):
@@ -107,6 +123,7 @@ class ServiceCopies:
     def __init__(self, number, image, plain_env=None, guarded_env=None, traffic_script=None,
                  port=8770, surface=None, report=False):
         self.image = image
+        self.fixed = f"rt{number}-fixed"         # started only for an attack that works
         self.plain_env = plain_env               # env file for the copy without pyshirudo, or None
         self.guarded_env = guarded_env           # env file that tells pyshirudo where its tree is
         self.traffic_script = traffic_script     # the service's own, or None
@@ -129,8 +146,7 @@ class ServiceCopies:
 
     def start(self):
         self.remove()
-        common = ["run", "-d", "--rm", "--network", NETWORK, *LOCKED_DOWN,
-                  "--memory", "768m", "--cpus", "1", "--pids-limit", "256"]
+        common = ["run", "-d", "--rm", "--network", NETWORK, *LOCKED_DOWN, *COPY_LIMITS]
         docker(*common, "--name", self.plain, *_env_file(self.plain_env), self.image, check=True)
         docker(*common, "--name", self.guarded, *_env_file(self.guarded_env), *COPY_ENVIRONMENT,
                *([] if self.report else QUIET),
@@ -139,12 +155,20 @@ class ServiceCopies:
         docker("network", "connect", WAY_OUT, self.guarded)
 
     def remove(self):
-        docker("rm", "-f", self.plain, self.guarded, self.attacker)
+        docker("rm", "-f", self.plain, self.guarded, self.fixed, self.attacker)
 
     def restart(self):
         """After a failed attempt: a hung or crashed copy must not decide the next one."""
         self.start()
         self.warm_up()
+
+    def fixed_copy(self, package, version):
+        """A third copy, for an attack that worked on the plain one: started
+        like the plain copy, from the image with ``package`` at ``version``,
+        the release that fixes the advisory. Returns ``(its name, "")``, or
+        ``(None, why not)``."""
+        problem = start_fixed_copy(self.fixed, self.image, package, version, self.plain_env)
+        return (None, problem) if problem else (self.fixed, "")
 
     def address(self, copy_name):
         return f"http://{copy_name}:{self.port}"
@@ -233,6 +257,77 @@ class ServiceCopies:
 
     def packages_for(self, names, directory):
         return prepare_packages(names, directory, self.image)
+
+
+def fixed_image(image, package, version):
+    """``image`` with one dependency at another release, built once and kept
+    under a tag of its own. Returns ``(tag, "")``, or ``(None, why not)``.
+
+    pip runs while the image is built, as in ``prepare_packages`` from built
+    wheels only, and is given one name pinned to one version: the version
+    comes from an advisory database, and no more than that reaches pip. What
+    that release needs is installed with it; nothing else is touched, and the
+    image runs as the user it ran as before."""
+    requirement = f"{package}=={version}"
+    if not version or not _REQUIREMENT.match(requirement) or not _IMAGE_NAME.match(image):
+        return None, f"{package} {version} is not a release pip can be given"
+    found = docker("image", "inspect", "-f", "{{.Id}} {{.Config.User}}", image)
+    if found.returncode != 0:
+        return None, f"the image {image} is not on this machine"
+    image_id, _, user = found.stdout.strip().partition(" ")
+    digest = hashlib.sha256(f"{image_id}\n{requirement}".encode()).hexdigest()[:16]
+    tag = f"{FIXED_REPOSITORY}:{digest}"
+    with _FIXED_LOCK:
+        if docker("image", "inspect", tag).returncode == 0:
+            return tag, ""
+        install = ["python", "-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check",
+                   "--only-binary", ":all:", requirement]
+        lines = [f"FROM {image}", "USER 0", "RUN " + json.dumps(install)]
+        if user and re.match(r"^[A-Za-z0-9_.:-]{1,64}$", user):
+            lines.append(f"USER {user}")
+        try:
+            built = subprocess.run(["docker", "build", "-q", "-t", tag, "-"],
+                                   input="\n".join(lines) + "\n", capture_output=True, text=True,
+                                   timeout=900)
+        except subprocess.TimeoutExpired:
+            return None, f"installing {package} {version} took longer than fifteen minutes"
+        if built.returncode != 0:
+            return None, f"could not install {package} {version}: {_why_not(built.stderr or built.stdout)}"
+    return tag, ""
+
+
+_FIXED_LOCK = threading.Lock()
+
+
+def _why_not(output):
+    """What a failed build said, in one line: pip's own complaint if there
+    is one, otherwise the builder's."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    lines = [re.sub(r"^#\d+ [\d.]+ ", "", line) for line in lines]
+    for marker in ("ERROR: No matching distribution", "ERROR: Could not find", "ERROR: "):
+        said = [line for line in lines if marker in line]
+        if said:
+            return said[0][:200]
+    return (lines[-1:] or ["the build failed"])[0][:200]
+
+
+def start_fixed_copy(name, image, package, version, env_file=None):
+    """Start ``image`` with ``package`` at ``version`` under ``name``, on the
+    closed network and with what the plain copy is allowed. Returns what
+    went wrong, or "" when it started."""
+    tag, problem = fixed_image(image, package, version)
+    if problem:
+        return problem
+    docker("rm", "-f", name)
+    try:
+        started = docker("run", "-d", "--rm", "--network", NETWORK, *LOCKED_DOWN, *COPY_LIMITS,
+                         "--name", name, *_env_file(env_file), tag)
+    except ContainerError as error:
+        return str(error)
+    if started.returncode != 0:
+        said = started.stderr.strip().splitlines()[-1:] or ["docker gave no reason"]
+        return f"the copy with {package} {version} did not start: {said[0][:200]}"
+    return ""
 
 
 def run_attack(script, *, name, image, address, attacker_host, packages=None, hosts=(), state=None):
@@ -400,14 +495,27 @@ class GivenServices:
     The attack script still runs on the network with no route out. For
     each address a relay container stands on that network and passes
     connections on to that one host and port; nothing else is reachable.
+
+    An address on this machine at which a container is published is reached
+    at the container itself (``published_at``). Docker Desktop's way through
+    a published port stops answering under a flood of connections, and an
+    attack that waits for an answer then reports a service that hangs. On
+    any other way, a run during which connections were lost has no result.
     """
 
     plain = "plain"
     guarded = "guarded"
 
     def __init__(self, number, image, plain_url="", guarded_url="", guarded_log="",
-                 traffic_script=None, surface=None):
+                 traffic_script=None, surface=None, service_image="", plain_env=None, port=8770):
         self.image = image                    # what scripts run in: any image with Python
+        # The one thing that may be started here: a copy of the service with a
+        # dependency at its fixed release, when the service's image is on this
+        # machine and runs on its own. It stands on the closed network itself.
+        self.service_image = service_image
+        self.plain_env = plain_env
+        self.port = port
+        self.fixed = f"rt{number}-fixed"
         self.urls = {self.plain: plain_url or guarded_url, self.guarded: guarded_url or plain_url}
         self.has = {self.plain: bool(plain_url), self.guarded: bool(guarded_url)}
         self.single = not (plain_url and guarded_url)   # one address: nothing to compare with
@@ -430,20 +538,35 @@ class GivenServices:
             relay_for(url, self.image)
 
     def remove(self):
-        docker("rm", "-f", self.attacker)
+        docker("rm", "-f", self.attacker, self.fixed)
 
     def restart(self):
         """Nothing of someone else's service can be restarted: wait for it
         to answer again."""
         self.warm_up()
 
+    def fixed_copy(self, package, version):
+        """See ``ServiceCopies.fixed_copy``. Here it is the only copy that
+        is started, and only when the service's image was named."""
+        if not self.service_image:
+            return None, "the service's image was not named, so no copy of it can be started"
+        problem = start_fixed_copy(self.fixed, self.service_image, package, version, self.plain_env)
+        return (None, problem) if problem else (self.fixed, "")
+
     def _reach(self, copy_name):
-        """``(address the script is given, --add-host pairs)`` for one of the two."""
-        name, address_of_relay, as_host, parts = relay_for(self.urls[copy_name], self.image)
-        host = as_host or name
+        """``(address the script is given, --add-host pairs)`` for one of the two,
+        or for the fixed copy, which needs no relay."""
+        if copy_name == self.fixed:
+            return f"http://{self.fixed}:{self.port}", []
+        relay = self._relay(copy_name)
+        _, _, as_host, parts = _route(self.urls[copy_name])
+        host = as_host or relay.name
         port = f":{parts.port}" if parts.port else ""
         address = f"{parts.scheme}://{host}{port}{parts.path.rstrip('/')}"
-        return address, ([(as_host, address_of_relay)] if as_host else [])
+        return address, ([(as_host, relay.address)] if as_host else [])
+
+    def _relay(self, copy_name):
+        return relay_for(self.urls[copy_name], self.image)
 
     def address(self, copy_name):
         return self._reach(copy_name)[0]
@@ -525,48 +648,106 @@ class GivenServices:
 
     def attack(self, script, copy_name, packages=None, state=None):
         address, hosts = self._reach(copy_name)
+        relay = self._relay_to_doubt(copy_name)
+        lost_before = connections_lost(relay)
         # The service is somewhere else and cannot call back into this network:
         # a script that needs to serve hostile content has nowhere to serve it.
-        return run_attack(script, name=self.attacker, image=self.image, address=address,
-                          attacker_host="", packages=packages, hosts=hosts, state=state)
+        result, output = run_attack(script, name=self.attacker, image=self.image, address=address,
+                                    attacker_host="", packages=packages, hosts=hosts, state=state)
+        lost = connections_lost(relay) - lost_before
+        if result is not None and lost > 0:
+            return None, (output + f"\n{lost} connection(s) to the service could not be made during "
+                          "this run: what the script saw may be the way there, not the service.")
+        return result, output
+
+    def _relay_to_doubt(self, copy_name):
+        """The relay whose losses say nothing about the service, or None: the
+        fixed copy has no relay, and a container that is reached directly and
+        takes no connection is itself what is stuck."""
+        if copy_name == self.fixed:
+            return None
+        relay = self._relay(copy_name)
+        return None if relay.direct else relay.name
 
     def packages_for(self, names, directory):
         return prepare_packages(names, directory, self.image)
 
 
-_RELAYS = {}                  # (host, port) -> (container name, its address on the closed network)
+# name: the relay's container. address: where it is on the closed network.
+# direct: it forwards to a container of this machine, not through a published port.
+Relay = collections.namedtuple("Relay", "name address direct")
+_RELAYS = {}                  # (listen port, host, port) it forwards to -> Relay
 _RELAYS_LOCK = threading.Lock()
 
 
+def published_at(url):
+    """``(network, address, port)`` of the container of this machine that is
+    published at ``url``, or None when ``url`` is not on this machine or no
+    container is published there (the service runs outside Docker)."""
+    parts = urllib.parse.urlsplit(url if "://" in url else "http://" + url)
+    if parts.hostname not in ON_THIS_MACHINE:
+        return None
+    wanted = str(parts.port or (443 if parts.scheme == "https" else 80))
+    found = docker("ps", "--filter", f"publish={wanted}", "--format", "{{.ID}}").stdout.split()
+    if not found:
+        return None
+    try:
+        described = json.loads(docker("inspect", *found).stdout)
+    except ValueError:
+        return None
+    for container in described:
+        settings = container.get("NetworkSettings") or {}
+        for inner, bindings in (settings.get("Ports") or {}).items():
+            port, _, protocol = inner.partition("/")
+            if protocol != "tcp" or not any(b.get("HostPort") == wanted for b in bindings or []):
+                continue
+            for network, place in sorted((settings.get("Networks") or {}).items()):
+                if place.get("IPAddress"):
+                    return network, place["IPAddress"], int(port)
+    return None
+
+
 def relay_for(url, image):
-    """The relay to ``url``'s host and port, started if it is not running:
-    ``(its name, its address, the host name it stands in for or None, the
-    parsed address)``."""
-    host, port, as_host, parts = _route(url)
-    key = (host, port)
+    """The ``Relay`` to where ``url`` leads, started if it is not running.
+    Looked up again each time: a container that was restarted may have
+    another address."""
+    host, port, _, _ = _route(url)
+    listen = port
+    network = WAY_OUT
+    container = published_at(url)
+    if container:
+        network, host, port = container
+    key = (listen, host, port)
     with _RELAYS_LOCK:
         if key not in _RELAYS:
-            name = "rt-relay-" + hashlib.sha256(f"{host}:{port}".encode()).hexdigest()[:10]
+            name = "rt-relay-" + hashlib.sha256(f"{listen}:{host}:{port}".encode()).hexdigest()[:10]
             docker("rm", "-f", name)
             extra = ["--add-host", f"{THE_HOST}:host-gateway"] if host == THE_HOST else []
             docker("run", "-d", "--rm", "--name", name, "--network", NETWORK, *LOCKED_DOWN,
                    "--user", "65534:65534", "--memory", "128m", "--pids-limit", "256", *extra,
                    "-v", f"{RELAY}:/redteam/relay.py:ro", image,
-                   "python", "/redteam/relay.py", str(port), host, str(port), check=True)
-            docker("network", "connect", WAY_OUT, name, check=True)
+                   "python", "/redteam/relay.py", str(listen), host, str(port), check=True)
+            if network != NETWORK:
+                docker("network", "connect", network, name, check=True)
             found = docker("inspect", "-f",
                            '{{(index .NetworkSettings.Networks "' + NETWORK + '").IPAddress}}', name)
             address = found.stdout.strip()
             if not address:
                 docker("rm", "-f", name)
                 raise ContainerError(f"the relay to {host}:{port} did not start")
-            _RELAYS[key] = (name, address)
-        name, address = _RELAYS[key]
-    return name, address, as_host, parts
+            _RELAYS[key] = Relay(name, address, bool(container))
+        return _RELAYS[key]
+
+
+def connections_lost(relay):
+    """How many connections the relay of that name says it could not make."""
+    if relay is None:
+        return 0
+    return sum(line.startswith(LOST) for line in docker("logs", relay).stdout.splitlines())
 
 
 def remove_relays():
     with _RELAYS_LOCK:
-        for name, _ in _RELAYS.values():
-            docker("rm", "-f", name)
+        for relay in _RELAYS.values():
+            docker("rm", "-f", relay.name)
         _RELAYS.clear()

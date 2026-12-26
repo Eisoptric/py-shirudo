@@ -36,6 +36,8 @@ SETTINGS = [
     ("hunt", "also look at the application's own code, not only its dependencies", True),
     ("hunt_limit", "endpoints of the application's own code a box may flag", 10),
     ("chain", "steps to take after a first one works, to show what it leads to (0: none)", 2),
+    ("fixed", "run what works against the dependency's fixed release too, and count only "
+              "what does not work there", True),
     ("jobs", "advisories attacked at once", 4),
     ("again", "have the models write anew instead of reusing", False),
     ("report", "let the guarded copy report where its env file says", False),

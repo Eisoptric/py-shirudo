@@ -19,6 +19,7 @@ import time
 import pyshirudo_spec
 from pyshirudo_spec import tree as tree_mod, versions
 
+from pyshirudo_op.domain import coverage
 from pyshirudo_op.infrastructure import reports
 from pyshirudo_op.interface.service.util import ID, load_json, read
 
@@ -28,9 +29,16 @@ HOST_PID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 # Outcomes that are still open, and outcomes that ended without a upatch.
 STILL_OPEN = ("queued", "to_build", "new", "error", "target_not_loaded", "not_reachable")
 NO_UPATCH = ("upgrade_only", "no_fix_released", "target_insufficient", "not_accepted",
-             "build_failed")
+             "build_failed", "not_covered")
 SHOWN_OF_AN_ADVISORY = ("id", "aliases", "summary", "outcome", "reason", "verdict", "target",
-                        "fixed_version", "url", "case", "reach")
+                        "fixed_version", "url", "case", "reach", "coverage")
+
+# What stands between one advisory and one reporting process. Only the first
+# is protection: the function refuses, and nothing known was left untested.
+PROTECTED = "protected"
+PARTIAL = "partial"          # it refuses, but not everything was tested, or nobody wrote down what was
+OBSERVED = "observed"        # the upatch is loaded and only records: every call goes through
+EXPOSED = "exposed"          # no upatch is loaded here
 
 
 def _release_order(version):
@@ -38,6 +46,16 @@ def _release_order(version):
         return versions.release(version)
     except ValueError:
         return ()
+
+
+def standing(upatch, tested):
+    """Where a process stands with one advisory. ``upatch`` is what it runs
+    against it (None for nothing), ``tested`` that upatch's coverage."""
+    if not upatch or not upatch["loaded"]:
+        return EXPOSED
+    if upatch["mode"] != "enforce":
+        return OBSERVED
+    return PARTIAL if coverage.is_partial(tested) else PROTECTED
 
 
 def _advisory_url(advisory_id):
@@ -118,6 +136,10 @@ class Views:
         tree["signed"] = os.path.exists(os.path.join(self.tree_dir, "tree.json.sig"))
         tree["sha256"] = hashlib.sha256(document).hexdigest()
         staged_at = self._work_file("staged.json")
+        tested = {}      # upatch id -> its coverage; none for one written by hand
+        for result in self._work_file("results.json").values():
+            if result.get("case_id"):
+                tested[result["case_id"]] = self._coverage_of(result["case_id"])
         online = [target for target in targets if target["online"]]
 
         for upatch in parsed.desired().values():
@@ -138,11 +160,18 @@ class Views:
                 "fixes": upatch.fixes, "selector": upatch.selector,
                 "payload_sha256": upatch.payload_sha256,
                 "staged_at": since, "enforce_at": enforce_at,
+                "coverage": tested.get(upatch.id),
+                "partial": coverage.is_partial(tested.get(upatch.id)),
                 "loaded_on": len(loaded),
                 "hits": sum(entry.get("hits", 0) for entry in loaded),
                 "not_loaded": sorted({entry["category"] for entry in refused}),
             })
         return tree
+
+    def _coverage_of(self, case_id):
+        """What the case's upatch was tested against, over all its advisories."""
+        report = load_json(os.path.join(self.work, "cases", case_id, "out", "report.json"), {})
+        return report.get("coverage")
 
     def _advisories(self):
         """One row per advisory ever seen, with where it stands."""
@@ -177,7 +206,7 @@ class Views:
                 "verdict": verdict.get("verdict"), "target": verdict.get("target"),
                 "triage_reason": verdict.get("reason"),
                 "outcome": outcome, "reason": result.get("reason"),
-                "reach": reach or None,
+                "reach": reach or None, "coverage": result.get("coverage"),
                 "case": result.get("case_id"), "rounds": result.get("rounds"),
                 "attempts": result.get("attempts_on_final"), "at": result.get("at"),
                 "fixed_version": result.get("fixed_version") or triaged.get("fixed_version"),
@@ -293,6 +322,7 @@ class Views:
                         "id": upatch["id"], "mode": upatch["mode"], "target": upatch["target"],
                         "loaded": bool(entry), "hits": (entry or {}).get("hits", 0),
                         "why_not": refused_here.get(upatch["id"])}
+                row["standing"] = standing(row["upatch"], advisory.get("coverage"))
                 rows.append(row)
             requires = [name for name in package.get("requires") or [] if name in installed]
             packages.append({
@@ -357,6 +387,8 @@ class Views:
             "reason": report.get("reason"), "perf": report.get("perf"),
             "attempts_on_final": report.get("attempts_on_final"), "rounds": rounds,
             "conflicts": report.get("conflicts") or [], "exam": report.get("exam"),
+            "coverage": report.get("coverage"),
+            "partial": bool(report.get("accepted")) and coverage.is_partial(report.get("coverage")),
             "scouted": {"exploits": len(scouted.get("bypass") or []),
                         "ordinary": len(scouted.get("false_positive") or [])},
         }

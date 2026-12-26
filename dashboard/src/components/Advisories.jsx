@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { useLang } from "../i18n.jsx";
 import { OUTCOME_TONE } from "../tones.js";
 import Badge from "./Badge.jsx";
+import { PartialBadge } from "./Coverage.jsx";
+
+const PUBLISHED = new Set(["staged_observe", "accepted"]);
 
 export default function Advisories({ rows, onOpen }) {
   const { t } = useLang();
@@ -40,10 +43,11 @@ export default function Advisories({ rows, onOpen }) {
                   <td>{r.package} <span className="sub">{r.version}</span></td>
                   <td>{r.verdict ? <span title={r.triage_reason}>{t(`v_${r.verdict}`)}</span> : "—"}</td>
                   <td>{r.target ? <code>{r.target}</code> : "—"}</td>
-                  <td><Badge tone={outcome.tone}>{outcome.label}</Badge>
+                  <td><Badge tone={outcome.tone}>{outcome.label}</Badge>{" "}
+                    <PartialBadge partial={PUBLISHED.has(r.outcome) && !(r.coverage && !r.coverage.gaps.length)} />
                     {r.reason && <div className="sub" title={r.reason}>{r.reason}</div>}
-                    {(r.reach || []).filter((v) => v.entry).map((v) => (
-                      <div className="sub" key={v.source_sha256} title={v.route}>{t("reached_via")} <code>{v.entry}</code></div>))}</td>
+                    {(r.reach || []).filter((v) => v.entry).map((v, i) => (
+                      <div className="sub" key={i} title={v.route}>{t("reached_via")} <code>{v.entry}</code></div>))}</td>
                 </tr>
               );
             })}

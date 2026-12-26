@@ -38,6 +38,9 @@ whenever "Scan now" is pressed. One pass does this:
    exploit must work on the vulnerable release and not on the fixed one,
    and every ordinary input must behave the same on both. An oracle that
    disagrees with the fix goes back with what was observed, four tries.
+   The model is also told how the application reaches the function, when
+   source triage found a route, and has to say which exploit tests what:
+   see [Protection in part](#protection-in-part).
 5. **Forge**, as above.
 6. **Stage.** An accepted candidate is added to the tree in **observe
    mode**, selected for exactly that package version and pinned to the
@@ -81,7 +84,8 @@ Running unattended:
   change in the dashboard.
 
 Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
-`not_accepted`, `target_insufficient`, `upgrade_only`, `no_fix_released`,
+`not_covered` (a upatch guards the same function, but no exploit was tested
+for this advisory), `not_accepted`, `target_insufficient`, `upgrade_only`, `no_fix_released`,
 `build_failed` (recorded), or `error`, `target_not_loaded` and
 `not_reachable` (not recorded: looked at again).
 A pass always runs in the sandbox: its oracles are written by a model.
@@ -177,6 +181,37 @@ promise: `guard` verdicts before `unsure` ones, and functions that close
 several advisories first, because a pass may use up its budget before the
 end of the list.
 
+## Protection in part
+
+A upatch can hold against everything it was tested with and still leave
+open a way in that nobody tried. What was not tested is written down as the
+upatch's `coverage`, and a upatch with a gap is shown as protection in
+part. Three things count as a gap:
+
+- **An advisory.** Advisories that name one function share one upatch. When
+  the oracle has no exploit for one of them, that advisory ends as
+  `not_covered`, and the tree does not list it among what the upatch fixes.
+- **A route.** Source triage names the ways an application reaches the
+  function. A route that no exploit follows is a gap.
+- **An attempt.** An attack that hangs or crashes the call with and without
+  the upatch, when nothing says whether that is this vulnerability: there is
+  no fixed release to compare with, or the call had left the function and
+  was held up elsewhere.
+
+The oracle's author says in `COVERS` which exploit is for which advisory and
+route. A missing one is asked for once more; after that the upatch is built
+with the gap on record, because a guard in part is better than none. That
+each exploit works was measured. That it is for the name it is given to is
+the model's word. An application that sent no source has no known routes,
+so no route can be reported missing for it.
+
+The dashboard counts an advisory as protected on a replica only if that
+replica runs the upatch, the upatch enforces, and nothing is on record as
+untested. One that only observes is counted apart. A upatch with no
+`coverage` (made before this was recorded, or written by hand) is shown as
+in part. None of this holds a upatch back: it is staged and starts to
+enforce like any other.
+
 ## The forge: one case, one upatch
 
 The forge is what a pass runs for each case it built. Its report is on the
@@ -220,7 +255,15 @@ release. Where that release answers it with an exception, callers were
 written to handle that exception, so a candidate must raise the same type
 (`Blocked(reason, instead=ThatError(...))`, see [formats](formats.md)); a
 bare refusal there counts as a failure (`unlike_the_fix`) and goes back to
-the blue side. A fix that does not raise asks for nothing more. Without
+the blue side. What counts is the exception the application sees, and other
+code of the package may stand in between: Pillow's `Image.open` catches a
+`SyntaxError` from a file plugin and raises `UnidentifiedImageError`. So on
+such a failure the forge finds out by trying, in the sandbox and without a
+model, which exception raised by the target arrives as the wanted one, and
+tells the blue side its name, for a withheld input as well: it says nothing
+about the input. Which input asks for it stays unknown to the blue side, and
+mostly does not matter: the forge also tries the candidate with that one
+exception in all its refusals, and says so when that passes everything. A fix that does not raise asks for nothing more. Without
 this a upatch for "an uncaught exception takes the request down" only
 swaps one uncaught exception for another.
 
@@ -239,7 +282,7 @@ The blue model gets the bug, not the scoring:
 
 | Blue sees | Blue does not see |
 | --- | --- |
-| advisory, target name, the vulnerable source file | `setup` (the fixtures) |
+| advisory, target name, the vulnerable source file, the route the application has into it | `setup` (the fixtures) |
 | `EXPLOITS`, `PAYLOAD_DESCRIPTION`, `invoke` | `exploited`, `side_effect` (the judging) |
 | about 70% of `BENIGN` | the other 30%, used only to judge |
 | the upatch rules and limits | the hidden corpus, and anything the red side tried |
@@ -256,7 +299,23 @@ When the case has a fixed release (every case the scan builds does), that
 release is the reference for both sides. Blue and red read the upstream
 fix. A red "exploit" that also works on the fixed release is not this
 vulnerability and is discarded; a red "ordinary input" the fixed release
-itself changes is not ordinary. The harness also records whether a call
+itself changes is not ordinary.
+
+A call that hangs (more than two seconds) or takes the process with it never
+gets as far as the oracle. It counts as an exploit when the fixed release
+comes back from the same input unharmed and within half that time. That
+holds for the oracle's own exploits, the scout's, the red side's and the
+examiner's. Until December 2026 such attempts were discarded as "not an
+exploit", so a upatch that left a hang open could be accepted.
+
+One kind of hang does not count. The fixed release is often several versions
+on, and may be quick for a reason that has nothing to do with the fix. So
+the harness looks at where a call is while it runs. If it entered the target,
+left it, and spent the second half of its time elsewhere, the attempt is
+`unsettled`: blue is not asked to stop it, nobody calls it stopped, and it
+goes on record as a gap in the coverage.
+
+The harness also records whether a call
 entered the target function: a confirmed exploit that never does ends the
 run as `target_insufficient`, because no upatch on that function can stop
 it. Gate and install errors are passed on as they are.

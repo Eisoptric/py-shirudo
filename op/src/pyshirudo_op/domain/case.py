@@ -30,6 +30,14 @@ oracle.py defines:
                                       served directory, say). Refusing
                                       such an input is never counted as a
                                       false positive.
+    COVERS               optional dict: which EXPLOITS (by position) are for
+                         which merged advisory or application route; see
+                         ``domain/coverage.py``
+
+Written by the builder, and optional in a case made by hand:
+    advisories           {id: [aliases]} of the advisories merged into the case
+    reached_by           how applications reach the target, from source triage
+    coverage             what the oracle tests of the two, once it is validated
 """
 
 import ast
@@ -64,6 +72,8 @@ class Case:
         self.fix_file = doc.get("fix_file")
         self.package = doc.get("package")   # the distribution
         self.version = doc.get("version")   # and the vulnerable release
+        self.reached_by = doc.get("reached_by") or []
+        self.coverage = doc.get("coverage")
         self.root = os.path.abspath(os.path.join(self.directory, doc.get("root", ".")))
         self.pythonpath = doc.get("pythonpath", ["."])
         self.source_file = doc.get("source_file")
@@ -131,7 +141,8 @@ class Case:
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1 \
                     and isinstance(node.targets[0], ast.Name) \
-                    and node.targets[0].id in ("BENIGN", "EXPLOITS", "PAYLOAD_DESCRIPTION"):
+                    and node.targets[0].id in ("BENIGN", "EXPLOITS", "PAYLOAD_DESCRIPTION",
+                                               "COVERS"):
                 try:
                     found[node.targets[0].id] = ast.literal_eval(node.value)
                 except ValueError:
@@ -157,6 +168,10 @@ class Case:
         return {"benign": [payload for index, payload in enumerate(benign) if index not in held],
                 "benign_held": [payload for index, payload in enumerate(benign) if index in held],
                 "exploits": list(found["EXPLOITS"])}
+
+    def covers(self):
+        """What the oracle's author says each exploit is for, or None."""
+        return self._literals()[1].get("COVERS")
 
     def blue_view(self):
         """What the blue side may see of the oracle: what a payload is, how

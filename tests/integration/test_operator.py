@@ -504,8 +504,39 @@ def test_one_replica_shows_its_dependency_chain_and_each_advisory(op, engine):
     assert first["upatch"] == {"id": "lib-ghsa-aaaa", "mode": "observe", "target": "targets:plain",
                                "loaded": True, "hits": 1, "why_not": None}
     assert (second["id"], second["outcome"], second["upatch"]) == ("GHSA-bbbb", "upgrade_only", None)
+    # A upatch that only observes lets every call through: that is not protection.
+    assert (first["standing"], second["standing"]) == ("observed", "exposed")
     assert call(op, "GET", "/api/replica/nope-1")[0] == 404
     assert call(op, "GET", "/api/replica/..%2Fsettings")[0] == 404
+
+
+def test_only_an_enforcing_upatch_with_nothing_left_untested_counts_as_protection():
+    from pyshirudo_op.interface.service.views import standing
+
+    whole = {"covered": ["GHSA-aaaa"], "gaps": []}
+    gap = {"kind": "route", "name": "shop: POST /upload", "detail": "not tested"}
+    enforcing = {"loaded": True, "mode": "enforce"}
+    assert standing(enforcing, whole) == "protected"
+    assert standing(enforcing, dict(whole, gaps=[gap])) == "partial"
+    assert standing(enforcing, None) == "partial"       # nobody wrote down what was tested
+    assert standing(dict(enforcing, mode="observe"), whole) == "observed"
+    assert standing(dict(enforcing, loaded=False), whole) == standing(None, whole) == "exposed"
+
+
+def test_the_dashboard_is_told_what_a_published_upatch_was_not_tested_against(op):
+    publish(op, upatch_id="lib-ghsa-aaaa", mode="observe")
+    out = os.path.join(op.work, "cases", "lib-ghsa-aaaa", "out")
+    os.makedirs(out)
+    tested = {"covered": ["GHSA-aaaa"], "gaps": [
+        {"kind": "advisory", "name": "GHSA-bbbb", "detail": "no exploit"}]}
+    json_files.save(os.path.join(out, "report.json"), {"accepted": True, "coverage": tested})
+    json_files.save(os.path.join(op.work, "cases", "lib-ghsa-aaaa", "case.json"), {"target": "t"})
+    json_files.save(os.path.join(op.work, "results.json"), {
+        "GHSA-aaaa|lib==2.0": {"outcome": "staged_observe", "case_id": "lib-ghsa-aaaa"}})
+    (upatch,) = call(op, "GET", "/api/state")[1]["tree"]["upatches"]
+    assert upatch["partial"] and upatch["coverage"] == tested
+    shown = call(op, "GET", "/api/case/lib-ghsa-aaaa")[1]
+    assert shown["partial"] and shown["coverage"] == tested
 
 
 def test_how_much_runs_at_once_is_a_setting_and_defaults_to_everything(op):

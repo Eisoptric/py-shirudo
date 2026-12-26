@@ -8,7 +8,19 @@
                   because the remedy is another refusal, not another check.
     no exploit    nothing worked on the plain copy: there is nothing to stop,
                   so it is not counted either way
+    also works on the fixed release
+                  it works on the plain copy, and just the same on a copy
+                  whose dependency is at the release that fixes the
+                  advisory. What the script observes is then not this
+                  vulnerability, so it is not counted either way
     error         the attempt itself failed
+
+An attack that works on the plain copy is run against that third copy
+before the guarded one is tried. Where it does not work there, the exploit
+is confirmed: the fix is what makes the difference. Where there is no such
+copy to ask (no fixed release is known, it could not be built, it does not
+do the service's ordinary work), the exploit counts as before and is said to
+be unchecked.
 """
 
 from dataclasses import asdict, dataclass, field
@@ -21,7 +33,13 @@ STOPPED = "stopped"
 GOT_THROUGH = "got through"
 GUARDED_UNKNOWN = "guarded result missing"
 NO_EXPLOIT = "no exploit"
+NOT_SPECIFIC = "also works on the fixed release"
 ERROR = "error"
+
+# What a script that worked on the plain copy did on the fixed release.
+FIXED_ABSENT = "not reproduced"     # the fix makes the difference: confirmed
+FIXED_PRESENT = "reproduced"        # it shows something other than this vulnerability
+FIXED_NO_RESULT = "no result"       # there was a fixed release, and nothing could be learned from it
 
 
 def guarded_outcome(outcome, evidence):
@@ -56,6 +74,7 @@ QUEUED = "queued"
 WRITING = "a model writes the attack"
 STARTING = "starting two copies of the service"
 ON_PLAIN = "attacking the unpatched copy"
+ON_FIXED = "checking against the fixed release"
 CORRECTING = "a model corrects the attack"
 ON_GUARDED = "attacking the guarded copy"
 ORDINARY_USE = "ordinary use, after the attack"
@@ -102,6 +121,12 @@ class ExternalResult:
     # guarded copy, and what the attacker saw there. None: result unavailable.
     chain_guarded: int = None
     chain_guarded_evidence: str = ""
+    # The copy with the dependency at its fixed release: what it ran
+    # ("pillow 10.3.0"), what the script did there (FIXED_*; empty when it
+    # was not run there), and what it said.
+    fixed_release: str = ""
+    on_fixed: str = ""
+    fixed_evidence: str = ""
 
     def __post_init__(self):
         self.outcome = guarded_outcome(self.outcome, self.guarded_evidence)
@@ -123,6 +148,10 @@ class ExternalResult:
 
     def worked(self):
         return self.outcome in (STOPPED, GOT_THROUGH, GUARDED_UNKNOWN)
+
+    def confirmed(self):
+        """It worked, and not on the fixed release: it is this vulnerability."""
+        return self.worked() and self.on_fixed == FIXED_ABSENT
 
     def refused_unseen(self):
         """It got through although a upatch refused: from outside the
@@ -148,6 +177,15 @@ class ExternalAccount:
     unguarded: list = field(default_factory=list)        # worked, and no upatch enforces
     without_account: int = 0
     with_own_account: int = 0     # exploited with an account anyone could register
+    # Against the fixed release. ``confirmed`` are the working exploits that
+    # did not work there; ``unchecked`` the working ones with no verdict from
+    # it; ``not_specific`` worked there as well and are in no other number.
+    confirmed: int = 0
+    confirmed_stopped: int = 0
+    confirmed_enforced: int = 0
+    confirmed_enforced_stopped: int = 0
+    unchecked: int = 0
+    not_specific: list = field(default_factory=list)
     # Weaknesses in the application's own code (none of the above counts them).
     application_tried: int = 0
     application_working: int = 0
@@ -181,9 +219,19 @@ def account(results):
             total.no_exploit += 1
         if result.outcome == ERROR:
             total.errors += 1
+        if result.outcome == NOT_SPECIFIC:
+            total.not_specific.append(result.advisory_id)
         if not result.worked():
             continue
         total.working += 1
+        if result.confirmed():
+            total.confirmed += 1
+            total.confirmed_stopped += result.outcome == STOPPED
+            if result.upatch_mode == "enforce":
+                total.confirmed_enforced += 1
+                total.confirmed_enforced_stopped += result.outcome == STOPPED
+        else:
+            total.unchecked += 1
         if result.needs == NEEDS_NOTHING:
             total.without_account += 1
         if result.needs == NEEDS_OWN_ACCOUNT:

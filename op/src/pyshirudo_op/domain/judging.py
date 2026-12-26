@@ -16,8 +16,9 @@ right for its own advisory can still refuse an image that the PNG reader
 loads perfectly well.
 """
 
-from pyshirudo_op.domain.outcome import describe, entered_the_target, is_exploited, is_ordinary
-from pyshirudo_op.domain.outcome import refused_an_attack, same_behaviour, same_on_both_releases
+from pyshirudo_op.domain.outcome import describe, died, entered_the_target, held_up_elsewhere
+from pyshirudo_op.domain.outcome import is_exploited, is_ordinary, refused_an_attack, same_behaviour
+from pyshirudo_op.domain.outcome import same_on_both_releases, survives, works
 from pyshirudo_op.errors import ForgeError
 
 # What went wrong with a payload.
@@ -47,11 +48,15 @@ def judge_known(result, reference=None):
     release answers an exploit with an exception, callers were written to
     handle that exception; a upatch that refuses with anything else leaves
     them with an error nobody catches, which for a crash is the very thing
-    the fix repaired."""
+    the fix repaired.
+
+    An exploit may show itself by never coming back. That it is one was
+    settled against the fixed release when it was taken in, so here a call
+    that still never comes back is an exploit that still works."""
     groups = result["groups"]
     fixed_groups = reference["groups"] if reference else {}
     for row in groups.get("exploits", []):
-        if not is_exploited(row["original"]):
+        if not is_exploited(row["original"]) and not died(row["original"]):
             raise ForgeError(
                 f"known exploit {row['payload']!r} does not exploit the unpatched target "
                 f"({describe(row['original'])}); fix the case", "case_broken")
@@ -63,27 +68,66 @@ def judge_known(result, reference=None):
                 failures.append(_failure(STILL_EXPLOITABLE, group, number, row,
                                          "the exploit still works with the upatch loaded"))
                 continue
+            if died(row["patched"]) and died(row["original"]):
+                failures.append(_failure(STILL_EXPLOITABLE, group, number, row,
+                                         f"with the upatch loaded this exploit still "
+                                         f"{_how_it_died(row['patched'])}"))
+                continue
             fixed = fixed_groups.get(group)
             wanted = raised_by_the_fix(fixed[number - 1]["original"]) if fixed else None
             seen = row["patched"]
             if wanted and seen["kind"] == "blocked" and seen.get("as") != wanted:
-                shown = seen.get("as") or "its own refusal"
-                failures.append(_failure(
-                    UNLIKE_THE_FIX, group, number, row,
-                    f"the fixed release raises {wanted} for this input; with the upatch the "
-                    f"caller sees {shown}. Refuse it with Blocked(reason, instead={wanted}(...))"))
+                advice = how_to_refuse(wanted, seen.get("as"))
+                failures.append(dict(_failure(UNLIKE_THE_FIX, group, number, row, advice),
+                                     wanted=wanted, seen=seen.get("as"), advice=advice))
     for group in ORDINARY_GROUPS:
         for number, row in enumerate(groups.get(group, []), 1):
             if not same_behaviour(row["original"], row["patched"]) and not refused_an_attack(row):
                 failures.append(_failure(REGRESSION, group, number, row, _change(row)))
     for group, rows in groups.items():
         for number, row in enumerate(rows, 1):
-            now = row["patched"]["kind"]
-            if now in ("timeout", "crashed") and row["original"]["kind"] != now:
-                what = "did not finish" if now == "timeout" else "crashed the process"
-                failures.append(_failure(HANG, group, number, row,
-                                         f"with the upatch loaded this input {what}"))
+            if died(row["patched"]) and not died(row["original"]):
+                failures.append(_failure(HANG, group, number, row, "with the upatch loaded this "
+                                         f"input {_how_it_died(row['patched'])}"))
     return failures
+
+
+def _how_it_died(outcome):
+    return "does not finish" if outcome["kind"] == "timeout" else "crashes the process"
+
+
+def how_to_refuse(wanted, seen, found=None, tried=(), one_for_all=False, others=False):
+    """What the author of a upatch is told about an exploit it refused in the
+    wrong way. Names of exceptions only, so it can be said of an input that
+    is withheld as well.
+
+    What counts is the exception the application sees. Code around the target
+    may catch one exception and raise another, and then the upatch has to
+    raise the one that is caught. ``found`` is an exception that was tried on
+    this very input and arrived as ``wanted``; ``tried`` are those that did
+    not, when none did. ``one_for_all``: the candidate was tried with every
+    refusal naming ``found``, and then passes all that is known, or, with
+    ``others``, all but what else it fails now."""
+    shown = f"it sees {seen}" if seen else "it sees the bare refusal"
+    said = (f"with the fixed release the application sees {wanted} here; with the upatch {shown}. ")
+    everywhere = ""
+    if one_for_all:
+        everywhere = (f". Do not try to tell which inputs need it: with instead={found}(...) in "
+                      "every refusal that names an exception, and nothing else changed, this "
+                      + ("candidate fails nothing but the other checks reported here"
+                         if others else "candidate passes every check held so far")
+                      + ", which was tried as well")
+    if found == wanted:
+        return said + f"Refuse with Blocked(reason, instead={wanted}(...))" + everywhere
+    if found:
+        return said + (f"Refuse with Blocked(reason, instead={found}(...)): this was tried, and "
+                       f"code around the target turns {found} into {wanted}. Raising {wanted} "
+                       "from the target itself does not work") + everywhere
+    if tried:
+        return said + (f"Refusing at the start of the target with instead= any of "
+                       f"{', '.join(tried)} was tried and does not arrive as {wanted}")
+    return said + (f"Refuse with Blocked(reason, instead={wanted}(...)) or, where code around the "
+                   f"target makes the {wanted}, with the exception which that code turns into it")
 
 
 def raised_by_the_fix(fixed):
@@ -110,6 +154,13 @@ def judge_neighbours(rows):
 
 STOPPED = "stopped by the upatch"
 UNCHANGED = "behaviour unchanged"
+CONFIRMED = "confirmed"
+# With and without the upatch the call never comes back, and there is no fixed
+# release to say whether that is this vulnerability. Nobody may call it stopped.
+UNSETTLED = "unsettled: it hangs or crashes either way, and there is no fixed release to compare"
+# The fixed release does come back, but it may be quicker for another reason:
+# the target was entered and left, and the time was spent after that.
+ELSEWHERE = "unsettled: it hangs outside the target, with and without the upatch"
 
 
 def judge_red(result, reference=None):
@@ -122,7 +173,10 @@ def judge_red(result, reference=None):
     ``reference`` is the same payloads run on the fixed release. It settles
     what this vulnerability is: an "exploit" that also works after the fix
     is something else, and an "ordinary" input the fix itself changes is
-    not ordinary.
+    not ordinary. It also settles a call that never comes back, about which
+    the oracle can say nothing: if the fixed release does come back from
+    that input, the hang or the crash is the vulnerability. Unless the call
+    had left the target and was held up outside it: that stays unsettled.
     """
     groups = result["groups"]
     fixed_groups = reference["groups"] if reference else {}
@@ -143,16 +197,23 @@ def judge_red(result, reference=None):
 
     for index, row in enumerate(groups.get("red_bypass", [])):
         fixed = on_fixed_release("red_bypass", index)
-        works_unpatched = is_exploited(row["original"])
-        if works_unpatched and fixed is not None and is_exploited(fixed):
+        before, after = row["original"], row["patched"]
+        works_unpatched = works(before, fixed)
+        same_after_the_fix = fixed is not None and (
+            is_exploited(fixed) if is_exploited(before) else died(before) and not survives(fixed))
+        if same_after_the_fix:
             rejected += 1
             note("bypass", row, "also works on the fixed release: not this vulnerability")
-        elif works_unpatched and is_exploited(row["patched"]):
+        elif works_unpatched and (is_exploited(after) or died(before) and died(after)):
             bypasses.append(row["payload"])
-            note("bypass", row, "confirmed")
-        elif row["patched"]["kind"] == "timeout" and row["original"]["kind"] != "timeout":
+            note("bypass", row, CONFIRMED)
+        elif died(after) and not died(before):
             bypasses.append(row["payload"])      # an input that hangs the upatch is a finding too
-            note("bypass", row, "confirmed: hangs the upatch")
+            note("bypass", row, f"{CONFIRMED}: hangs the upatch" if after["kind"] == "timeout"
+                 else f"{CONFIRMED}: crashes with the upatch")
+        elif died(before) and died(after):
+            rejected += 1
+            note("bypass", row, ELSEWHERE if held_up_elsewhere(before) else UNSETTLED)
         else:
             rejected += 1
             note("bypass", row, STOPPED if works_unpatched
@@ -166,7 +227,7 @@ def judge_red(result, reference=None):
             note("false_positive", row, "the fixed release changes it too: not ordinary input")
         elif ordinary and not same_behaviour(row["original"], row["patched"]):
             false_positives.append(row["payload"])
-            note("false_positive", row, "confirmed")
+            note("false_positive", row, CONFIRMED)
         else:
             rejected += 1
             note("false_positive", row, UNCHANGED if ordinary
@@ -190,5 +251,5 @@ def exam_score(attempts):
 
     stopped = count("bypass", STOPPED)
     unchanged = count("false_positive", UNCHANGED)
-    return {"exploits": stopped + count("bypass", "confirmed"), "stopped": stopped,
-            "ordinary": unchanged + count("false_positive", "confirmed"), "unchanged": unchanged}
+    return {"exploits": stopped + count("bypass", CONFIRMED), "stopped": stopped,
+            "ordinary": unchanged + count("false_positive", CONFIRMED), "unchanged": unchanged}

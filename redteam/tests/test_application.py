@@ -537,3 +537,168 @@ def test_with_one_address_an_attack_that_works_there_got_through(tmp_path):
     worked = [result for result in attack.run(jobs=1) if result.worked()]
     assert worked and all(result.outcome == external.GOT_THROUGH for result in worked)
     assert set(worked[0].traffic) == {"guarded"}       # one service was walked through, once
+
+
+# -- the fixed release -----------------------------------------------------------------------
+
+class WithAFixedRelease(FakeCopies):
+    """Three copies. ``works_on_fixed`` says, script by script, whether a
+    script that works on the plain copy does so on the fixed release too."""
+
+    fixed = "fixed"
+    works_on_fixed = {}
+    fixed_asked = []            # (package, version) each time the third copy was started
+    attacked = []               # the copy of each attack, in order
+    ordinary_on_fixed = (3, [])
+
+    def fixed_copy(self, package, version):
+        self.fixed_asked.append((package, version))
+        return self.fixed, ""
+
+    def wait_until_answering(self, copy_name):
+        return True
+
+    def walk_through(self, copy_name):
+        return self.ordinary_on_fixed if copy_name == self.fixed else (3, [])
+
+    def attack(self, script, copy_name, packages=None, state=None):
+        self.attacked.append(copy_name)
+        if copy_name == self.fixed:
+            works = self.works_on_fixed.get(script, False)
+            return {"exploited": works, "evidence": "seen on the fixed release" if works
+                    else "the fixed release refused it"}, "its output"
+        return {"exploited": copy_name == "plain", "evidence": "seen"}, ""
+
+
+class Rewriting(PlanningModel):
+    """Writes ``first`` and then, each time it is asked to correct, the next of ``later``."""
+
+    def __init__(self, feasible, first, later=()):
+        super().__init__(feasible)
+        self.scripts = [first, *later]
+        self.corrections = []          # what it was told with each request for a correction
+
+    def ask(self, system, user, schema, effort=None):
+        answer = super().ask(system, user, schema, effort)
+        if "script" in answer:
+            if "Your previous script" in user:
+                self.corrections.append(user)
+            answer["script"] = self.scripts.pop(0) if self.scripts else ""
+            answer["feasible"] = bool(answer["script"])
+        return answer
+
+
+def with_a_fixed_release(tmp_path, model, copies=WithAFixedRelease, fixed="1.1", **settings):
+    copies.fixed_asked, copies.attacked = [], []
+    advisories = [Advisory("GHSA-3", "lib", "1.0", summary="s", details="d", names=["GHSA-3"],
+                           fixed=fixed)]
+    store = ScriptStore(str(tmp_path / "black"))
+    stages = []
+
+    class Watching(external_attacks.NobodyWatching):
+        def at(self, box, advisory_id, package, stage):
+            stages.append(stage)
+
+    attack = ExternalAttack(external.BLACK_BOX, model, store, lambda number: copies(), advisories,
+                            surface=A_SURFACE, log=lambda line: None, watch=Watching(), **settings)
+    return attack, store, stages
+
+
+def test_an_attack_that_does_not_work_on_the_fixed_release_is_confirmed(tmp_path):
+    WithAFixedRelease.works_on_fixed = {}
+    attack, _, stages = with_a_fixed_release(tmp_path, PlanningModel({"GHSA-3"}))
+    (result,) = attack.run(jobs=1)
+    # The third copy has that one dependency at the release that fixes the advisory.
+    assert WithAFixedRelease.fixed_asked == [("lib", "1.1")]
+    assert WithAFixedRelease.attacked == ["plain", "fixed", "guarded"]
+    assert (result.outcome, result.on_fixed) == (external.STOPPED, external.FIXED_ABSENT)
+    assert result.fixed_release == "lib 1.1" and result.confirmed()
+    assert result.fixed_evidence == "the fixed release refused it"
+    assert result.traffic["fixed"] == {"steps": 3, "failed": []}
+    assert stages.index(external.ON_FIXED) < stages.index(external.ON_GUARDED)
+    total = external.account([result])
+    assert (total.working, total.confirmed, total.confirmed_stopped, total.unchecked) == (1, 1, 1, 0)
+    assert (total.confirmed_enforced, total.confirmed_enforced_stopped) == (1, 1)
+    # The attacker is told of the fixed release and of this check before it writes.
+    assert "Fixed in: lib 1.1" in black_brief(attack.targets()[0], attack.advisories[0], A_SURFACE)
+    assert "at that fixed release" in BLACK_SYSTEM
+
+
+def test_a_script_that_works_on_the_fixed_release_too_is_not_this_advisory(tmp_path):
+    WithAFixedRelease.works_on_fixed = {"first": True, "second": True}
+    model = Rewriting({"GHSA-3"}, "first", ["second"])
+    attack, store, _ = with_a_fixed_release(tmp_path, model, attempts=2)
+    (result,) = attack.run(jobs=1)
+    # The model was told why, and its second script was no better: nothing is
+    # counted for this advisory, and the guarded copy was never attacked.
+    assert len(model.corrections) == 1 and "lib 1.1, the release that fixes" in model.corrections[0]
+    assert "guarded" not in WithAFixedRelease.attacked
+    assert (result.outcome, result.on_fixed) == (external.NOT_SPECIFIC, external.FIXED_PRESENT)
+    assert not result.worked() and result.attempts == 2
+    assert result.evidence == "seen" and result.fixed_evidence == "seen on the fixed release"
+    total = external.account([result])
+    assert (total.working, total.no_exploit, total.not_specific) == (0, 0, ["GHSA-3"])
+    text = "\n".join(report.box_lines([result], total, external.BLACK_BOX))
+    assert "worked on the fixed release as well (not counted):" in text and "GHSA-3" in text
+
+    # It is kept: a second run asks no model, starts nothing, and says the same.
+    assert store.working_script("GHSA-3") is None
+    model.asked.clear()
+    started = FakeCopies.started
+    (again,) = attack.run(jobs=1)
+    assert model.asked == [] and FakeCopies.started == started
+    assert (again.outcome, again.fixed_release, again.attempts) == (external.NOT_SPECIFIC, "lib 1.1", 2)
+    # On the board, in both languages.
+    board = Board()
+    board.replace_boxes([again])
+    assert "fixed too" in "\n".join(tui.frame(board, 140, 40))
+    assert "修正版也成立" in "\n".join(tui.frame(board, 140, 40, values={"language": "zh"}))
+    view = tui.View(detail=True)
+    detail = "\n".join(tui.frame(board, 140, 40, view))
+    assert "on the fixed release (lib 1.1)" in detail and "works there just the same" in detail
+
+
+def test_a_corrected_script_that_the_fix_stops_is_confirmed(tmp_path):
+    WithAFixedRelease.works_on_fixed = {"first": True}
+    model = Rewriting({"GHSA-3"}, "first", ["second"])
+    attack, store, _ = with_a_fixed_release(tmp_path, model)
+    (result,) = attack.run(jobs=1)
+    assert WithAFixedRelease.attacked == ["plain", "fixed", "plain", "fixed", "guarded"]
+    assert (result.outcome, result.on_fixed, result.attempts) == (
+        external.STOPPED, external.FIXED_ABSENT, 2)
+    assert store.working_script("GHSA-3")["script"] == "second"
+
+
+def test_a_fixed_copy_that_does_not_do_ordinary_work_says_nothing(tmp_path):
+    class Broken(WithAFixedRelease):
+        ordinary_on_fixed = (3, ["pay by card"])
+
+    attack, _, _ = with_a_fixed_release(tmp_path, PlanningModel({"GHSA-3"}), copies=Broken)
+    (result,) = attack.run(jobs=1)
+    # The script was not run there: it would fail on a broken service whatever it is.
+    assert Broken.attacked == ["plain", "guarded"]
+    assert (result.outcome, result.on_fixed) == (external.STOPPED, external.FIXED_NO_RESULT)
+    assert "does not do the service's ordinary work (pay by card)" in result.fixed_evidence
+    total = external.account([result])
+    assert (total.working, total.confirmed, total.unchecked) == (1, 0, 1)
+
+    class NotBuilt(WithAFixedRelease):
+        def fixed_copy(self, package, version):
+            return None, "could not install lib 1.1: no matching distribution"
+
+    attack, _, _ = with_a_fixed_release(tmp_path / "other", PlanningModel({"GHSA-3"}), copies=NotBuilt)
+    (result,) = attack.run(jobs=1)
+    assert (result.outcome, result.on_fixed) == (external.STOPPED, external.FIXED_NO_RESULT)
+    assert result.fixed_evidence.startswith("could not install lib 1.1")
+
+
+def test_without_a_fixed_release_or_with_the_check_off_no_third_copy_is_started(tmp_path):
+    attack, _, stages = with_a_fixed_release(tmp_path / "a", PlanningModel({"GHSA-3"}), fixed="")
+    (result,) = attack.run(jobs=1)
+    assert WithAFixedRelease.fixed_asked == [] and external.ON_FIXED not in stages
+    assert (result.outcome, result.fixed_release, result.on_fixed) == (external.STOPPED, "", "")
+
+    attack, _, _ = with_a_fixed_release(tmp_path / "b", PlanningModel({"GHSA-3"}), check_fixed=False)
+    (result,) = attack.run(jobs=1)
+    assert WithAFixedRelease.fixed_asked == [] and result.outcome == external.STOPPED
+    assert external.account([result]).unchecked == 1

@@ -17,7 +17,7 @@ import re
 
 from pyshirudo_op.application import triage
 from pyshirudo_op.domain import advisory as advisories
-from pyshirudo_op.domain import oracle_check
+from pyshirudo_op.domain import coverage, oracle_check
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.excerpt import excerpt
 from pyshirudo_op.errors import ForgeError
@@ -44,8 +44,9 @@ Write one Python file, oracle.py, that defines:
 - PAYLOAD_DESCRIPTION: a string saying what one payload is. A payload is \
 any JSON value (string, list, object).
 - EXPLOITS: a literal list of 1 to 3 payloads that exploit the bug on the \
-vulnerable release. Keep the proof harmless: a marker file inside the work \
-directory, a fixture secret that gets read, a changed result.
+vulnerable release, or more where COVERS needs them. Keep the proof \
+harmless: a marker file inside the work directory, a fixture secret that \
+gets read, a changed result.
 - BENIGN: a literal list of 8 to 12 payloads that are ordinary, legitimate \
 use of the same function, including some that look a little unusual.
 - setup(workdir): builds fixtures under workdir, returns a context object.
@@ -59,6 +60,15 @@ an exploit (and removes it). Checked after every call, also one that raised.
 - hostile(ctx, payload) (optional): True for an input that is an attack \
 attempt whether or not it succeeds, such as a path that leaves the served \
 directory. Refusing such an input is not held against a guard.
+- COVERS (only when the request lists names to cover): a literal dict from \
+each of those names to the positions in EXPLOITS, counted from 0, of the \
+payloads that test it. For an advisory: a payload that exploits that very \
+flaw, not another one in the same function. For a route: a payload that \
+invoke turns into the call the application makes there, through the same \
+public function with the same options, with the attacker controlling what \
+they control there. Leave out a name that no payload tests. It is then \
+reported as not covered, which is a fair result; an entry that is not true \
+would show a service as protected when it is not.
 
 Rules:
 - BENIGN and EXPLOITS must be plain literals: they are read without \
@@ -68,6 +78,11 @@ upstream fix. Every exploit must be exploited on the vulnerable release \
 and not on the fixed one. Every benign payload must do exactly the same \
 on both, and the same when run twice: leave out the current time, random \
 values and object addresses from what invoke returns.
+- A call may take two seconds. An exploit that takes longer, or that \
+crashes the process, on the vulnerable release counts as exploited without \
+exploited being asked, as long as the fixed release finishes it well \
+within that time. For a denial of service, prefer an effect that shows in \
+less time where one exists.
 - Judge the effect (what was read, written, emitted, where a redirect \
 points), not the look of the input, so that variants of the exploit are \
 judged correctly too.
@@ -88,13 +103,21 @@ def quiet(line):
     pass
 
 
-def ask_for_oracle(model, finding, diff, target, source, example, previous=None, problems=None):
+def ask_for_oracle(model, finding, diff, target, source, example, previous=None, problems=None,
+                   routes=(), to_cover=()):
     """One oracle from the model. With ``previous`` and ``problems`` it is
-    asked to correct its last attempt."""
+    asked to correct its last attempt. ``routes`` is how applications reach
+    the function, and ``to_cover`` the names ``COVERS`` has to account for."""
     user = (f"{advisories.describe(finding)}\n\nTarget function: `{target}`\n\n"
             f"Source that defines it:\n```python\n{source}\n```\n\n")
     if diff:
         user += f"Upstream fix:\n```diff\n{diff}\n```\n\n"
+    if routes:
+        user += ("How the running application reaches this function, found by reading its source. "
+                 f"The guard has to hold there:\n{coverage.in_words(routes)}\n\n")
+    if to_cover:
+        listed = "\n".join(f"- {name}" for name in to_cover)
+        user += f"Names COVERS has to account for:\n{listed}\n\n"
     user += ("An oracle for a different vulnerability, as an example of the form:\n"
              f"```python\n{example}\n```")
     if previous is None:
@@ -126,6 +149,22 @@ def validate(case, sandbox, fixed_pythonpath=(FIXED_DIR,)):
     return oracle_check.problems_with(on_vulnerable, on_fixed)
 
 
+def _members(finding):
+    """{advisory id: aliases} of the advisories this finding stands for."""
+    return {member["advisory"]["id"]: list(member["advisory"].get("aliases", []))
+            for member in finding.get("members") or [finding]}
+
+
+def _names_closed(names, advisories_here, covered):
+    """``names`` without those that belong only to advisories no exploit was
+    tested for: a upatch must not say that it fixes them."""
+    closed = {name for advisory_id in covered
+              for name in [advisory_id] + advisories_here[advisory_id]}
+    untested = {name for advisory_id, aliases in advisories_here.items()
+                if advisory_id not in covered for name in [advisory_id] + aliases}
+    return [name for name in names if name in closed or name not in untested]
+
+
 def case_id(package, advisory_id):
     name = f"{package}-{advisory_id}".lower()
     return re.sub(r"[^a-z0-9._-]", "-", name)[:64]
@@ -150,7 +189,13 @@ def build(finding, directory, model, sandbox, *, example, install=None, fetch=No
     Returns a record whose ``outcome`` is CASE_READY, BUILD_FAILED, or what
     triage decided (``triage.UPGRADE_ONLY``, ``triage.NO_FIX_RELEASED``),
     with the reason. ``assessed`` is an earlier ``triage.assess`` of this
-    finding; without it triage runs first.
+    finding; without it triage runs first. Its record may hold source
+    triage's verdicts (``reach``): the oracle is asked to test the routes
+    they name.
+
+    A case that is ready has a ``coverage``: what its oracle tests of the
+    advisories merged into it and of those routes. A gap is sent back once.
+    What is still missing then is written down, not hidden.
     """
     advisory = finding["advisory"]
     install = install or upstream.docker_install
@@ -191,6 +236,9 @@ def build(finding, directory, model, sandbox, *, example, install=None, fetch=No
         source = file.read()
     shown_source = excerpt(source, target.partition(":")[2], MAX_SOURCE)
 
+    advisories_here = _members(finding)
+    routes = coverage.routes_of(record.get("reach"))
+    to_cover = coverage.names_to_cover(list(advisories_here), routes)
     document = {
         "id": case_id(finding["package"], advisory["id"]), "target": target,
         "fixes": [advisory["id"]] + list(advisory.get("aliases", [])),
@@ -199,6 +247,7 @@ def build(finding, directory, model, sandbox, *, example, install=None, fetch=No
         "source_file": f"{VULNERABLE_DIR}/{source_file}",
         "package": finding["package"], "version": finding["version"],
         "fixed_pythonpath": [FIXED_DIR], "fix_file": "fix.diff",
+        "advisories": advisories_here, "reached_by": routes,
     }
     _write(os.path.join(directory, "fix.diff"), diff or "")
     if shown_source:
@@ -209,10 +258,12 @@ def build(finding, directory, model, sandbox, *, example, install=None, fetch=No
     # The oracle: written by the model, believed only once both releases agree with it.
     oracle = None
     problems = None
+    held = None         # (oracle, coverage) of the best oracle both releases agree with
     for attempt in range(1, attempts + 1):
         log(f"  oracle attempt {attempt}: a model writes the oracle")
         oracle = ask_for_oracle(model, finding, diff, target, shown_source or source, example,
-                                previous=oracle, problems=problems)
+                                previous=oracle, problems=problems, routes=routes,
+                                to_cover=to_cover)
         _write(os.path.join(directory, "oracle.py"), oracle)
         try:
             ast.parse(oracle)
@@ -222,10 +273,32 @@ def build(finding, directory, model, sandbox, *, example, install=None, fetch=No
             problems = validate(Case(directory), sandbox)
         if problems:
             log(f"  oracle attempt {attempt}: {len(problems)} problem(s)")
+            if held:
+                break           # the correction made it worse: the earlier one stands
             continue
         log(f"  oracle attempt {attempt}: validated on both releases")
-        return dict(record, outcome=CASE_READY, case=directory, oracle_attempts=attempt,
-                    reason="exploit works on the vulnerable release and not on the fix; "
-                           "ordinary inputs agree on both")
-    return failed("no oracle agreed with the upstream fix: " + "; ".join(problems[:3]),
-                  oracle_attempts=attempts)
+        case = Case(directory)
+        measured = coverage.measure(list(advisories_here), routes, case.covers(),
+                                    len(case.lists()["exploits"]))
+        asked_again = held is not None
+        if held is None or len(measured["gaps"]) < len(held[1]["gaps"]):
+            held = (oracle, measured)
+        if asked_again or not measured["gaps"]:
+            break
+        problems = coverage.problems_with(measured)
+        log(f"  oracle attempt {attempt}: not tested: {coverage.gaps_in_words(measured)}")
+    if held is None:
+        return failed("no oracle agreed with the upstream fix: " + "; ".join(problems[:3]),
+                      oracle_attempts=attempts)
+
+    oracle, measured = held
+    _write(os.path.join(directory, "oracle.py"), oracle)
+    document["coverage"] = measured
+    document["fixes"] = _names_closed(document["fixes"], advisories_here, measured["covered"])
+    _write(os.path.join(directory, "case.json"), json.dumps(document, indent=1))
+    reason = ("exploit works on the vulnerable release and not on the fix; ordinary inputs agree "
+              "on both")
+    if measured["gaps"]:
+        reason += f"; not tested: {coverage.gaps_in_words(measured)}"
+    return dict(record, outcome=CASE_READY, case=directory, oracle_attempts=attempt,
+                coverage=measured, reason=reason)

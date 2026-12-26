@@ -1,5 +1,10 @@
 """What the red team reads and keeps: the lock file, what a user gave it, its own scripts."""
 
+import json
+import socket
+import threading
+import time
+import types
 
 from pyshirudo_redteam.infrastructure import lockfile
 from pyshirudo_redteam.infrastructure.storage import ScriptStore
@@ -128,3 +133,142 @@ def test_an_address_the_user_gave_is_reached_through_a_relay_by_the_right_name()
     import pytest
     with pytest.raises(containers.ContainerError):
         containers._route("ftp://x")
+
+
+def test_a_service_in_a_container_here_is_reached_without_its_published_port(monkeypatch):
+    from pyshirudo_redteam.infrastructure import containers
+
+    shop = {"NetworkSettings": {
+        "Ports": {"9000/tcp": None, "8770/udp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}],
+                  "8770/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]},
+        "Networks": {"none": {"IPAddress": ""}, "shop_default": {"IPAddress": "172.20.0.2"}}}}
+    asked = []
+
+    def docker(*arguments, **named):
+        asked.append(arguments)
+        answer = {"ps": "abc\n" if "publish=8080" in arguments else "",
+                  "inspect": json.dumps([shop])}
+        return types.SimpleNamespace(stdout=answer.get(arguments[0], ""), returncode=0)
+
+    monkeypatch.setattr(containers, "docker", docker)
+    assert containers.published_at("http://127.0.0.1:8080/api") == ("shop_default", "172.20.0.2", 8770)
+    assert containers.published_at("localhost:8081") is None        # not a container
+    asked.clear()
+    assert containers.published_at("https://shop.example.com:8080") is None
+    assert asked == []                                              # not here: Docker is not asked
+
+
+def _given(monkeypatch, direct, lost, result):
+    """What ``GivenServices.attack`` makes of a run in which ``lost`` connections were lost."""
+    from pyshirudo_redteam.infrastructure import containers
+
+    logs = iter([3, 3 + lost])
+    monkeypatch.setattr(containers, "relay_for",
+                        lambda url, image: containers.Relay("rt-relay-x", "10.1.0.2", direct))
+    monkeypatch.setattr(containers, "connections_lost",
+                        lambda relay: next(logs) if relay else 0)
+    monkeypatch.setattr(containers, "run_attack", lambda script, **named: (result, "output"))
+    given = containers.GivenServices(1, "python", plain_url="http://127.0.0.1:1",
+                                     guarded_url="http://127.0.0.1:2")
+    return given.attack("script", given.guarded)
+
+
+def test_a_run_during_which_the_way_to_the_service_failed_has_no_result(monkeypatch):
+    seen = {"exploited": True, "evidence": "/health did not answer"}
+    assert _given(monkeypatch, direct=False, lost=0, result=seen) == (seen, "output")
+    result, output = _given(monkeypatch, direct=False, lost=2, result=seen)
+    assert result is None and "2 connection(s)" in output[-200:]       # what a report shows of it
+    # "Stopped" is worth as little then: the attack may never have arrived.
+    assert _given(monkeypatch, direct=False, lost=1, result=dict(seen, exploited=False))[0] is None
+    # A container reached directly that takes no connection is itself what is stuck.
+    assert _given(monkeypatch, direct=True, lost=2, result=seen) == (seen, "output")
+
+
+def test_the_relay_says_what_it_lost_and_does_not_hold_up_the_others(monkeypatch, capsys):
+    from pyshirudo_redteam.infrastructure import containers, relay
+
+    assert relay.LOST == containers.LOST
+    service = socket.create_server(("127.0.0.1", 0))
+    threading.Thread(target=_echo, args=(service,), daemon=True).start()
+    really, tries, let_go = socket.create_connection, [], threading.Event()
+
+    def slow_once(address, timeout=None):
+        if address == ("the-service", 1):
+            tries.append(timeout)
+            if len(tries) == 1:
+                let_go.wait(5)
+                raise TimeoutError("timed out")
+            address = service.getsockname()
+        return really(address, timeout)
+
+    monkeypatch.setattr(relay.socket, "create_connection", slow_once)
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    threading.Thread(target=relay.serve, args=(port, "the-service", 1), daemon=True).start()
+    for _ in range(50):
+        try:
+            first = really(("127.0.0.1", port), 5)
+            break
+        except ConnectionRefusedError:
+            time.sleep(0.05)
+    first.sendall(b"one")
+    while not tries:
+        time.sleep(0.01)
+    with really(("127.0.0.1", port), 5) as second:      # the first is still waiting
+        second.sendall(b"two")
+        assert second.recv(10) == b"two"
+    let_go.set()
+    assert first.recv(10) == b"one"                     # it was tried once more
+    first.close()
+    assert tries[0] == relay.PATIENCE
+    assert capsys.readouterr().out.count(relay.LOST) == 1
+
+    def refuse(address, timeout=None):
+        raise ConnectionRefusedError("refused")
+
+    monkeypatch.setattr(relay.socket, "create_connection", refuse)
+    assert relay.connect("gone", 1) is None             # an answer, not a loss
+    assert relay.LOST not in capsys.readouterr().out
+
+
+def _echo(service):
+    while True:
+        client, _ = service.accept()
+        with client:
+            client.sendall(client.recv(100))
+
+
+def test_the_fixed_release_is_read_from_the_advisory_for_this_package_only():
+    from pyshirudo_redteam.infrastructure import osv
+
+    record = {"id": "GHSA-a", "affected": [
+        {"package": {"ecosystem": "PyPI", "name": "Mail_Parser"},
+         "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "4.1.4"}]},
+                    {"type": "GIT", "events": [{"fixed": "0123abc"}]}]},
+        {"package": {"ecosystem": "PyPI", "name": "another"},
+         "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "9.9"}]}]},
+        {"package": {"ecosystem": "npm", "name": "mail-parser"},
+         "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "7.0.0"}]}]}]}
+    assert osv.fixed_releases(record, "mail-parser") == ["4.1.4"]
+    assert osv.fixed_releases({"id": "GHSA-b"}, "mail-parser") == []
+
+
+def test_only_a_pinned_release_reaches_the_build_of_a_fixed_copy():
+    from pyshirudo_redteam.infrastructure import containers
+
+    # Refused before Docker is asked anything: the version comes from a database.
+    for package, version in (("lib", ""), ("lib", "1.0 --index-url=http://evil"),
+                             ("lib\nRUN id", "1.0"), ("lib", '1.0"]\nRUN ["id')):
+        tag, problem = containers.fixed_image("an-image", package, version)
+        assert tag is None and "not a release pip can be given" in problem
+    assert containers.fixed_image("an image\nUSER 0", "lib", "1.0")[0] is None
+
+
+def test_what_worked_on_the_fixed_release_too_is_kept_without_its_script(tmp_path):
+    scripts = ScriptStore(str(tmp_path / "external"))
+    scripts.save("GHSA-a", "sha-1", None, "nothing", "the plan",
+                 rejected={"fixed_release": "lib 1.1", "evidence": "seen", "attempts": 2})
+    assert scripts.load("GHSA-a", "sha-1")["rejected"]["fixed_release"] == "lib 1.1"
+    assert scripts.working_script("GHSA-a") is None     # nothing for a box that knows more to reuse
+    scripts.save("GHSA-a", "sha-1", "print('attack')", "nothing", "the plan", rejected={"x": 1})
+    assert "rejected" not in scripts.load("GHSA-a", "sha-1")

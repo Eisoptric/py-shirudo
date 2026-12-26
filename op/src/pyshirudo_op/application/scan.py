@@ -19,7 +19,7 @@ from pyshirudo_op.application import builder, forge, promote, publish, reach, tr
 from pyshirudo_op.application.progress import Progress
 from pyshirudo_op.application import progress as stages
 from pyshirudo_op.domain import advisory as advisories
-from pyshirudo_op.domain import imports
+from pyshirudo_op.domain import coverage, imports
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.errors import ForgeError
 from pyshirudo_op.infrastructure import installed, json_files, models, reports, sandbox, upstream
@@ -34,6 +34,8 @@ TRANSIENT = {"model_quota", "model_error", "model_unreachable", "model_rate_limi
 STAGED = "staged_observe"                # a upatch was published, in observe mode
 ACCEPTED = "accepted"                    # a candidate was written; no tree to publish to
 NOT_ACCEPTED = "not_accepted"            # no candidate held
+NOT_COVERED = "not_covered"              # a upatch on its function was accepted, but no exploit
+                                         # was tested for this advisory: it is not protected
 TARGET_INSUFFICIENT = "target_insufficient"   # no upatch on that function can stop it
 TARGET_NOT_LOADED = "target_not_loaded"  # no process imported the function's module, and none will
 NOT_REACHABLE = "not_reachable"          # source triage: no application reaches the function
@@ -44,7 +46,7 @@ NOT_SETTLED = (ERROR, TARGET_NOT_LOADED, NOT_REACHABLE)
 
 # What the dashboard is told about each finding.
 SHOWN_TO_PEOPLE = ("outcome", "reason", "rounds", "attempts_on_final", "evidence",
-                   "fixed_version", "perf", "reach", "conflicts")
+                   "fixed_version", "perf", "reach", "conflicts", "coverage")
 
 MOST_AT_ONCE = 64   # threads, containers and model calls one machine is asked to carry
 
@@ -236,17 +238,45 @@ class Pass:
         with work.lock:
             self.log(f"[{label(finding)}] => {record['outcome']}: {record['reason'][:300]}")
             self.records.append(record)
+            members = finding.get("members") or [finding]
+            untested = self.untested(record, members)
             if record["outcome"] not in NOT_SETTLED:
                 advisories.mark_handled(work.state, finding, record["outcome"])
+                for member in untested:
+                    advisories.mark_handled(work.state, member, NOT_COVERED)
                 work.save("state.json", work.state)
 
             # What the dashboard shows, under every id the finding goes by.
             shown = {name: record.get(name) for name in SHOWN_TO_PEOPLE}
             shown["at"] = time.time()
             shown["case_id"] = os.path.basename(record["case"]) if record.get("case") else None
-            for member in finding.get("members") or [finding]:
-                work.results[advisories.key_of(member)] = shown
+            for member in members:
+                work.results[advisories.key_of(member)] = self.shown_for(
+                    member, shown, member in untested)
             work.save("results.json", work.results)
+
+    @staticmethod
+    def untested(record, members):
+        """The advisories a upatch was accepted for in name only: they were
+        merged with others on one function, and no exploit is for them."""
+        if record["outcome"] not in (STAGED, ACCEPTED) or not record.get("coverage"):
+            return []
+        covered = record["coverage"]["covered"]
+        return [member for member in members if member["advisory"]["id"] not in covered]
+
+    @staticmethod
+    def shown_for(member, shown, untested):
+        """One advisory's own share of what a merged finding ended as."""
+        advisory_id = member["advisory"]["id"]
+        mine = dict(shown, coverage=coverage.for_advisory(shown.get("coverage"), advisory_id))
+        if shown.get("reach"):
+            mine["reach"] = [verdict for verdict in shown["reach"]
+                             if verdict.get("advisory") in (None, advisory_id)]
+        if untested:
+            mine.update(outcome=NOT_COVERED, reason=(
+                f"{shown['case_id']} guards the same function, but no exploit was tested for this "
+                "advisory: it counts as not protected"))
+        return mine
 
     # -- 2. triage: one model call each, none depends on another ---------------------
 
@@ -447,6 +477,11 @@ class Pass:
             record = dict(first_record, advisory=merged["advisory"]["id"],
                           also=[finding["advisory"]["id"] for finding, _ in members[1:]])
             if len(members) > 1:
+                # Each advisory may be reached its own way: keep every route.
+                routes = [dict(verdict, advisory=finding["advisory"]["id"])
+                          for finding, one in members for verdict in one.get("reach") or []]
+                if routes:
+                    record["reach"] = routes
                 record["fixed_version"] = advisories.fixed_version(merged["advisory"],
                                                                    merged["version"])
                 if record["fixed_version"] is None:
@@ -502,13 +537,18 @@ class Pass:
         result = forge.run(case, lists, self.model, self.runner, rounds=args.rounds,
                            clean_rounds=args.clean_rounds, blind_rounds=args.blind_rounds,
                            min_evidence=args.min_evidence, samples=samples,
-                           neighbours=neighbours, log=say)
+                           neighbours=neighbours, log=say,
+                           after_round=lambda rounds: json_files.save(
+                               os.path.join(out, "rounds.json"), rounds))
 
         candidate = os.path.join(out, f"{case.id}.upatch.py")
         with open(candidate, "w", encoding="utf-8") as file:
             file.write(result["patch"] or "")
+        tested = coverage.with_unsettled(record.get("coverage"), result.get("unsettled"))
+        record["coverage"] = tested
         with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as file:
-            json.dump(dict(result, case=case.id, target=case.target), file, indent=1)
+            json.dump(dict(result, case=case.id, target=case.target, coverage=tested), file,
+                      indent=1)
         record.update(candidate=candidate, rounds=len(result["rounds"]),
                       evidence=result.get("evidence"), conflicts=result.get("conflicts") or [],
                       attempts_on_final=result["attempts_on_final"], perf=result["perf"])
@@ -532,6 +572,8 @@ class Pass:
                 f"in {args.tree}, observe mode, {publish.signed_note(args.key)}"))
         else:
             record.update(outcome=ACCEPTED, reason="candidate written; no --tree given")
+        if result["accepted"] and tested and tested["gaps"]:
+            record["reason"] += f"; protection in part: {coverage.gaps_in_words(tested)}"
         return record
 
     # -- 5. the account of the pass -----------------------------------------------------

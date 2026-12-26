@@ -7,7 +7,7 @@ import types
 import pytest
 
 from pyshirudo_op.application import forge
-from pyshirudo_op.domain import feedback, judging
+from pyshirudo_op.domain import feedback, judging, oracle_check
 from pyshirudo_op.domain.case import Case, ForgeError
 from pyshirudo_op.infrastructure import sandbox
 
@@ -166,7 +166,88 @@ def test_an_exploit_must_be_refused_the_way_the_fix_refuses_it(case, local):
     assert judging.judge_known(local.run(case, GOOD, exploit), returns) == []
     # The blue side is told the rule without being shown a withheld input.
     told = feedback.for_blue([dict(failures[0], group="bypass")])
-    assert told[0]["payload"] is None and "instead=ThatError" in told[0]["detail"]
+    assert told[0]["payload"] is None and "instead=ValueError" in told[0]["detail"]
+    assert "secret.env" not in told[0]["detail"]
+
+
+def test_the_refusal_that_reaches_the_application_is_found_by_trying(tmp_path, local):
+    """The case of Pillow's c6hw: the package catches what the target raises
+    and raises something of its own, a name the target's module does not have."""
+    root = tmp_path / "case"
+    (root / "site").mkdir(parents=True)
+    (root / "site" / "lib.py").write_text(
+        "def load(name):\n    return name\n\n"
+        "def open_it(name):\n    try:\n        return load(name)\n"
+        "    except SyntaxError:\n        pass\n"
+        "    raise type('Unreadable', (OSError,), {})('cannot read')\n")
+    (root / "oracle.py").write_text(
+        "PAYLOAD_DESCRIPTION = 'a name'\nEXPLOITS = ['bad']\nBENIGN = ['good']\n"
+        "def setup(workdir):\n    return {}\n"
+        "def invoke(func, ctx, payload):\n    import lib\n    return lib.open_it(payload)\n"
+        "def exploited(ctx, payload, result):\n    return result == 'bad'\n")
+    (root / "case.json").write_text(json.dumps({
+        "id": "lib-x", "target": "lib:load", "fixes": ["GHSA-x"], "advisory": "bad names",
+        "root": ".", "pythonpath": ["site"], "source_file": "site/lib.py",
+        "package": "lib", "version": "1.0"}))
+    here = Case(str(root))
+    patch = ("def load(name):\n    if name == 'bad':\n"
+             "        raise Blocked('bad name', instead=OSError('bad'))\n    return original(name)\n")
+    found, _ = forge.refusal_that_arrives_as("Unreadable", here, patch, ["bad"], local)
+    assert found == "SyntaxError"
+    assert forge.refusal_that_arrives_as("OSError", here, patch, ["bad"], local) == ("OSError", ())
+    found, tried = forge.refusal_that_arrives_as("Elsewhere", here, patch, ["bad"], local)
+    assert found is None and tried[0] == "Elsewhere" and "SyntaxError" in tried
+
+    # And the author is told, although the input stays withheld.
+    fixed = {"groups": {"exploits": [], "bypass": [{"payload": "bad", "original": {
+        "kind": "raised", "detail": "Unreadable"}}]}}
+    lines = []
+    loop = forge.Forge(here, here.lists(), None, local, {"bypass": ["bad"], "false_positive": []},
+                       {}, [], 1, 1, 0, 0, lines.append)
+    loop.patch = patch
+    loop._exploits_on_the_fixed_release = lambda: fixed
+    entry = {}
+    assert loop._known_payloads(1, entry) == forge.NEXT_ROUND
+    told = loop.feedback[0]
+    assert entry["failures"][0]["kind"] == judging.UNLIKE_THE_FIX and told["payload"] is None
+    assert "instead=SyntaxError(...)" in told["detail"] and "Unreadable" in told["detail"]
+    assert "the target has to raise SyntaxError" in lines[0]
+    loop._known_payloads(2, {})
+    assert sum("has to raise" in line for line in lines) == 1      # found out once, then kept
+    # Here one refusal does for every input, and the author is told not to look further.
+    assert "in every refusal that names an exception" in told["detail"]
+    assert "instead=SyntaxError('refused')" in forge.with_one_refusal(patch, "SyntaxError")
+
+    assert "passes every check held so far" in told["detail"]
+
+    # Still said when that candidate has something else wrong with it, and that much is said too.
+    # An author who hears it one round and not the next goes back to telling inputs apart.
+    loop.patch = patch.replace("if name == 'bad'", "if name in ('bad', 'good')")
+    loop._known_payloads(3, {})
+    (told,) = [item for item in loop.feedback if "instead=" in item["detail"]]
+    assert "fails nothing but the other checks reported here" in told["detail"]
+    assert "passes every check" not in told["detail"]
+
+    # Not said when the one refusal would break something that is in order now.
+    loop._holds_with_one_refusal = lambda *_: False
+    loop._known_payloads(4, {})
+    assert not any("in every refusal" in item["detail"] for item in loop.feedback)
+
+
+def test_every_round_is_kept_as_it_ends(case, local):
+    """A model whose quota runs out ends the run with an error and no report."""
+    class Quota:
+        def blue(self, case, previous=None, feedback=None):
+            if previous:
+                raise ForgeError("no calls left", "model_quota")
+            return "import os"
+
+    kept = []
+    with pytest.raises(ForgeError):
+        forge.run(case, case.lists(), Quota(), local, after_round=lambda r: kept.append(list(r)),
+                  samples={"bypass": [], "false_positive": []})
+    assert [entry["outcome"] for entry in kept[-1]] == ["gate_rejected"]
+    assert kept[-1][0]["patch"] == "import os"
 
 
 def test_refusing_a_failed_attack_is_not_a_false_positive(case, local, tmp_path):
@@ -307,6 +388,187 @@ def test_red_claims_are_checked_against_the_fixed_release():
     assert (bypasses, fps, rejected) == (["real"], ["real-fp"], 2)
     assert attempts[0]["verdict"].startswith("also works on the fixed release")
     assert attempts[2]["verdict"].startswith("the fixed release changes it too")
+
+
+HUNG = {"kind": "timeout", "reached": True}
+DIED = {"kind": "crashed", "detail": "wait status 11", "reached": True}
+FINE = {"kind": "returned", "value": "v", "exploited": False, "reached": True}
+SLOW = dict(FINE, slow=True)
+HIT = dict(FINE, exploited=True)
+REFUSED = {"kind": "blocked", "detail": "no", "reached": True}
+
+
+def _red(original, patched, fixed=None):
+    """What the harness's measurements of one claimed bypass are judged to be."""
+    row = {"payload": "p", "original": original, "patched": patched}
+    reference = fixed and {"groups": {"red_bypass": [dict(row, original=fixed, patched=fixed)]}}
+    bypasses, _, _, attempts = judging.judge_red({"groups": {"red_bypass": [row]}}, reference)
+    return bool(bypasses), attempts[0]["verdict"]
+
+
+def test_an_attack_that_ends_in_a_hang_or_a_crash_is_an_attack():
+    for end in (HUNG, DIED):
+        # It takes the target down with and without the upatch, and the fix comes back from it.
+        assert _red(end, end, FINE) == (True, "confirmed")
+        assert _red(end, HIT, FINE) == (True, "confirmed")
+        assert _red(end, REFUSED, FINE) == (False, judging.STOPPED)
+        # The fixed release is no better off, or nearly as slow: a heavy input, not this flaw.
+        for fixed in (end, SLOW, HIT):
+            found, verdict = _red(end, end, fixed)
+            assert not found and verdict.startswith("also works on the fixed release")
+        # With no fixed release nobody can say, and it is not called stopped.
+        assert _red(end, end) == (False, judging.UNSETTLED)
+    # Nor when the time was spent after the target was left: another change may be why it is quicker.
+    outside = dict(HUNG, elsewhere=True)
+    assert _red(outside, outside, FINE) == (False, judging.ELSEWHERE)
+    # One that only the upatch makes hang or crash is a finding, as before.
+    assert _red(FINE, HUNG, FINE) == (True, "confirmed: hangs the upatch")
+    assert _red(HIT, DIED, FINE) == (True, "confirmed: crashes with the upatch")
+
+
+def test_a_known_exploit_that_still_hangs_the_target_is_still_exploitable():
+    def judged(original, patched, group="exploits"):
+        row = {"payload": "p", "original": original, "patched": patched}
+        return [f["kind"] for f in judging.judge_known({"groups": {group: [row]}})]
+
+    assert judged(HUNG, HUNG) == judged(DIED, DIED, "bypass") == [judging.STILL_EXPLOITABLE]
+    assert judged(HUNG, REFUSED) == []
+    assert judged(FINE, HUNG, "bypass") == [judging.HANG]
+
+
+def test_an_oracle_may_prove_a_denial_of_service_by_the_hang_itself():
+    def problems(first, second, fixed):
+        return oracle_check.problems_with(
+            {"exploits": [{"payload": "p", "original": first, "patched": second}], "benign": []},
+            {"exploits": [{"payload": "p", "original": fixed, "patched": fixed}], "benign": []})
+
+    assert problems(HUNG, HUNG, FINE) == problems(DIED, DIED, FINE) == problems(HUNG, HIT, FINE) == []
+    assert "does not finish in good time either" in problems(HUNG, HUNG, HUNG)[0]
+    assert "only sometimes" in problems(HUNG, FINE, FINE)[0]
+    assert "is not exploited on the vulnerable release" in problems(FINE, FINE, FINE)[0]
+
+
+SLOW_LIBRARY = '''import os, signal, time
+
+def parse(text):
+    if text.count("(") > 3:
+        end = time.time() + 0.3
+        while time.time() < end:
+            pass
+    if text.count("[") > 3:
+        ENDS_BADLY
+    return len(text)
+'''
+SLOW_ORACLE = '''import time
+PAYLOAD_DESCRIPTION = "a string"
+EXPLOITS = ["((((("]
+BENIGN = ["a", "bb", "c(d)", "e[f]", "gg gg", "h", "ii"]
+
+def setup(workdir):
+    return {}
+
+def invoke(func, ctx, payload):
+    if payload == "elsewhere":
+        while True:
+            pass
+    start = time.time()
+    length = func(payload)
+    return {"length": length, "slow": time.time() - start > 0.15}
+
+def exploited(ctx, payload, result):
+    return result["slow"]
+'''
+HALF_A_GUARD = '''def parse(text):
+    if text.count("(") > 3:
+        raise Blocked("round brackets")
+    return original(text)
+'''
+WHOLE_GUARD = HALF_A_GUARD.replace('text.count("(") > 3', 'text.count("(") + text.count("[") > 3')
+
+
+@pytest.fixture(params=["while True: pass", "os.kill(os.getpid(), signal.SIGSEGV)"],
+                ids=["hang", "crash"])
+def slow_case(request, tmp_path):
+    """A function with two ways in: one makes it slow, which the oracle sees,
+    and one makes it hang or crash, which the oracle never hears of."""
+    for folder, source in (("site", SLOW_LIBRARY.replace("ENDS_BADLY", request.param)),
+                           ("site-fixed", "def parse(text):\n    return len(text)\n")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "slowlib.py").write_text(source)
+    (tmp_path / "oracle.py").write_text(SLOW_ORACLE)
+    (tmp_path / "case.json").write_text(json.dumps({
+        "id": "slow", "target": "slowlib:parse", "advisory": "slow on brackets", "root": ".",
+        "pythonpath": ["site"], "source_file": "site/slowlib.py",
+        "fixed_pythonpath": ["site-fixed"]}))
+    return Case(str(tmp_path))
+
+
+def test_a_upatch_that_leaves_a_hang_or_a_crash_open_is_not_accepted(slow_case, local):
+    """The false protection this rule is for: the red side found the second
+    way in, and the attempt was thrown away because the oracle never saw it."""
+    model = Scripted(blues=[HALF_A_GUARD, WHOLE_GUARD], reds=[
+        {"bypasses": ["[[[[["], "false_positives": []}])
+    result = forge.run(slow_case, slow_case.lists(), model, local, rounds=3, clean_rounds=1,
+                       blind_rounds=0, min_evidence=0,
+                       samples={"bypass": [], "false_positive": []})
+    assert [r["outcome"] for r in result["rounds"]] == ["broken_by_red", "held"]
+    assert result["corpus"]["bypass"] == ["[[[[["] and result["patch"] == WHOLE_GUARD
+    assert result["accepted"] and result["unsettled"] == 0
+
+
+def test_the_scout_keeps_what_hangs_or_crashes_the_target(slow_case, local):
+    model = Scripted([], [], scouted={"exploits": ["[[[[["], "benign": []})
+    assert forge.scout(slow_case, slow_case.lists(), model, local)["bypass"] == ["[[[[["]
+    # Without a fixed release nothing settles it, and that is said.
+    slow_case.fixed_pythonpath = None
+    lines = []
+    assert forge.scout(slow_case, slow_case.lists(), model, local, lines.append)["bypass"] == []
+    assert "1 hang or crash it with nothing to say" in lines[0]
+
+
+def test_a_hang_after_the_target_was_left_is_not_laid_at_its_door(slow_case, local):
+    """The fixed release may be quicker for a reason of its own. A upatch on
+    this function cannot stop that, so the author must not be asked to; and
+    nobody may call it stopped, so it stays on record."""
+    for folder, body in (("site", "while text == 'later': pass"), ("site-fixed", "pass")):
+        with open(os.path.join(slow_case.root, folder, "slowlib.py"), "a") as file:
+            file.write(f"\ndef afterwards(text):\n    {body}\n")
+    with open(slow_case.oracle_path) as file:
+        oracle = file.read()
+    with open(slow_case.oracle_path, "w") as file:
+        file.write(oracle.replace("    return {", "    import slowlib\n    slowlib.afterwards(payload)\n"
+                                                  "    return {", 2).replace(
+            "    import slowlib\n    slowlib.afterwards(payload)\n    return {}", "    return {}"))
+
+    (row,) = local.run(slow_case, None, {"exploits": ["later"]})["groups"]["exploits"]
+    assert row["original"] == {"kind": "timeout", "reached": True, "elsewhere": True}
+
+    model = Scripted(blues=[WHOLE_GUARD], reds=[{"bypasses": ["later"], "false_positives": []}])
+    result = forge.run(slow_case, slow_case.lists(), model, local, rounds=2, clean_rounds=1,
+                       blind_rounds=0, min_evidence=0,
+                       samples={"bypass": [], "false_positive": []})
+    assert result["accepted"] and result["unsettled"] == 1 and result["corpus"]["bypass"] == []
+
+    model = Scripted([], [], scouted={"exploits": ["later"], "benign": []})
+    lines = []
+    assert forge.scout(slow_case, slow_case.lists(), model, local, lines.append)["bypass"] == []
+    assert "1 hang or crash it with nothing to say" in lines[0]
+
+
+def test_a_hang_inside_the_target_is_seen_as_that_with_a_upatch_loaded_too(slow_case, local):
+    row = local.run(slow_case, HALF_A_GUARD, {"exploits": ["[[[[["]})["groups"]["exploits"][0]
+    assert not row["original"].get("elsewhere") and not row["patched"].get("elsewhere")
+
+
+def test_a_call_that_never_comes_back_still_says_whether_it_entered_the_target(slow_case, local):
+    rows = local.run(slow_case, None, {"exploits": ["[[[[[", "elsewhere"]})["groups"]["exploits"]
+    assert rows[0]["original"]["kind"] in ("timeout", "crashed")
+    assert [row["original"]["reached"] for row in rows] == [True, False]
+
+
+def test_a_run_full_of_hanging_inputs_is_given_the_time_it_needs():
+    assert sandbox._time_for({"benign": ["a"] * 5}, 120) == 120
+    assert sandbox._time_for({"exploits": ["a"] * 40, "bypass": ["b"] * 40}, 120) >= 2 * 80 * 2
 
 
 def test_forge_stops_when_an_exploit_never_enters_the_target(case, local):

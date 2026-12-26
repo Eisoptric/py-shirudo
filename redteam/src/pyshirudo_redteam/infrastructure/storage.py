@@ -48,10 +48,15 @@ class ScriptStore:
             return document
         return None
 
-    def save(self, advisory_id, source_sha256, script, needs, plan, entry="", packages=()):
-        _write_json(self.path(advisory_id), {"id": advisory_id, "source_sha256": source_sha256,
-                                             "script": script, "needs": needs, "plan": plan,
-                                             "entry": entry, "packages": list(packages)})
+    def save(self, advisory_id, source_sha256, script, needs, plan, entry="", packages=(),
+             rejected=None):
+        """``rejected`` goes with a ``script`` of None: what was found when
+        every script that worked did so on the fixed release as well."""
+        document = {"id": advisory_id, "source_sha256": source_sha256, "script": script,
+                    "needs": needs, "plan": plan, "entry": entry, "packages": list(packages)}
+        if rejected and not script:
+            document["rejected"] = dict(rejected)
+        _write_json(self.path(advisory_id), document)
 
     def chain_path(self, advisory_id):
         return os.path.join(self.directory, "chains", advisory_id + ".json")
