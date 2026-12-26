@@ -54,7 +54,7 @@ class LogIngest:
 
 
 _EVENTS = {
-    "report", "heartbeat", "tree_accepted", "tree_refused", "upatch_loaded",
+    "report", "heartbeat", "tree_accepted", "tree_refused", "keys_accepted", "keys_refused", "upatch_loaded",
     "upatch_unloaded", "upatch_pending", "upatch_refused", "upatch_blocked",
     "upatch_would_block", "upatch_fault", "engine_started", "engine_error", "report_failed",
 }

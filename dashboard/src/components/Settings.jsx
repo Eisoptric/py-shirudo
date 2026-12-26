@@ -3,7 +3,7 @@ import { useLang } from "../i18n.jsx";
 import { post } from "../api.js";
 import ClaudeCode from "./ClaudeCode.jsx";
 
-export default function Settings({ current, onClose, onSaved }) {
+export default function Settings({ current, keys, signer, onClose, onSaved }) {
   const { t } = useLang();
   const [form, setForm] = useState({
     backend: current.backend, endpoint: current.endpoint || "https://api.openai.com/v1",
@@ -54,6 +54,14 @@ export default function Settings({ current, onClose, onSaved }) {
   const showTarget = async () => {
     const answer = await post("/api/target-settings").catch(() => ({ ok: false }));
     setTargetText(answer.ok ? answer.text : t("request_failed"));
+  };
+  const replaceKey = async () => {
+    if (!window.confirm(t("keys_confirm"))) return;
+    setBusy(true);
+    const answer = await post("/api/keys/replace").catch(() => ({ ok: false, message: t("request_failed") }));
+    setBusy(false);
+    setStatus({ tone: answer.ok ? "good" : "bad", text: t(answer.ok ? "keys_done" : "keys_failed", { m: answer.message }) });
+    if (answer.ok) { setTargetText(null); onSaved(); }
   };
   const startOver = async () => {
     if (!window.confirm(t("start_over_confirm"))) return;
@@ -165,6 +173,16 @@ export default function Settings({ current, onClose, onSaved }) {
               ? <div className="form-actions"><button type="button" onClick={showTarget}>{t("target_show")}</button></div>
               : <textarea readOnly rows={5} value={targetText} spellCheck="false" onFocus={(e) => e.target.select()} />}
           </fieldset>
+          {keys && signer && (
+            <fieldset className="limits">
+              <legend>{t("keys_title")}</legend>
+              <small>{t("keys_now", { s: signer, e: keys.epoch })}</small>
+              <small>{t(!keys.separate ? "keys_single" : keys.root_here ? "keys_root_here" : "keys_root_away")}</small>
+              <div className="form-actions">
+                <button type="button" disabled={busy || !keys.can_replace} onClick={replaceKey}>{t("keys_replace")}</button>
+              </div>
+            </fieldset>
+          )}
           <fieldset className="limits">
             <legend>{t("start_over_title")}</legend>
             <small>{t("start_over_hint")}</small>

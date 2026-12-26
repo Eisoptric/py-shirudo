@@ -20,6 +20,8 @@ The operator writes a private `target.env` for local clients and enrolled Docker
 | `PYSHIRUDO_OP_URL` | Direct reports and default tree location. Use the generated loopback address only on the same host. |
 | `PYSHIRUDO_DOCKER_OP_URL` and `PYSHIRUDO_DOCKER_CERT` | Generated together for the HTTPS listener on Docker Desktop. The second value contains the public TLS leaf in base64 DER. |
 | `PYSHIRUDO_TREE_DIR` or `PYSHIRUDO_TREE_URL` | Select a local directory or a separate signed-tree service. Use one source. |
+| `PYSHIRUDO_KEYS_EPOCH` | From `target.env`. A new process accepts no key list older than this, so no key that was replaced before. |
+| `PYSHIRUDO_STATE_DIR` | A writable directory that outlives the process, private to the service. Remembers the epoch over restarts. |
 | `PYSHIRUDO_REPORT_TOKEN` | Target bearer credential for direct reports. Never use the admin token here. |
 | `PYSHIRUDO_REPORT` | `off`, `log` or `http`. Defaults to direct reporting if an operator URL is set, otherwise off. |
 | `PYSHIRUDO_ONLY` | Restrict startup to matching service commands. |

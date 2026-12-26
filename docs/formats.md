@@ -76,19 +76,30 @@ back, or that claims a generation it has already seen with other content.
 
 ### Where it is published
 
-Three files and a directory, the same wherever they are kept:
+Files and a directory, the same wherever they are kept:
 
 ```
 tree.json            the document
 tree.json.sig        its signature: raw ML-DSA-87 (FIPS 204), 4627 bytes,
                      context string "pyshirudo-tree-v1"
+keys.json            the key list, if there is one: which keys sign the tree
+keys.json.sig        its signature by a trusted key, context string
+                     "pyshirudo-keys-v1"
 blobs/<sha256>.py    the payloads
 ```
 
 A target reads them from a directory, from `<operator>/tree`, from any web
 server or object store, or from an OCI registry (as an artifact of type
 `application/vnd.pyshirudo.tree.v1+json`). Trusted keys are raw 2592-byte
-public keys: `*.pub` files, or base64 text in `PYSHIRUDO_KEYS`.
+public keys: `*.pub` files, or base64 text in `PYSHIRUDO_KEYS`. Without a key
+list they sign the tree. With one only the keys it names do:
+
+```json
+{"schema": 1, "epoch": 2, "signers": ["<base64 raw public key>"]}
+```
+
+A process takes a list only if a trusted key signed it and its `epoch` is
+higher than that of the list it has. See [Keys](security.md#keys).
 
 ## A report
 
@@ -158,6 +169,7 @@ a producer or inspect arbitrary fragments from an untrusted application.
 | --- | --- |
 | `engine_started` | the engine began, with its source, verifier and report mode |
 | `tree_accepted`, `tree_refused` | a new tree was verified, or was not (`category` says why) |
+| `keys_accepted`, `keys_refused` | a new key list was accepted, or was not |
 | `upatch_loaded`, `upatch_unloaded` | a function's code was swapped, or put back |
 | `upatch_pending` | its module is not imported yet, or its function is taken |
 | `upatch_refused` | it will not be loaded: not selected, source mismatch, gate, signature |
@@ -211,6 +223,7 @@ An exploit that hangs or crashes the vulnerable release needs no help from
 
 | Request | For | |
 | --- | --- | --- |
+| `GET /tree/keys.json`, `/tree/keys.json.sig` | targets | the key list |
 | `GET /tree/tree.json`, `/tree/tree.json.sig`, `/tree/blobs/<sha>.py` | targets | the published tree |
 | `POST /v1/reports` | targets | one report; bearer token |
 | `POST /v1/logs` | log collectors | log lines; bearer token |
@@ -218,6 +231,7 @@ An exploit that hangs or crashes the vulnerable release needs no help from
 | `GET /api/case/<id>` | the dashboard | one case: candidate, rounds, oracle, fix |
 | `GET /api/replica/<instance>` | the dashboard | one process: its dependency chain, each advisory, and whether that process runs the upatch |
 | `POST /api/upatches/<id>/promote`, `/withdraw`, `/resume` | the dashboard | `resume` observes a held upatch again; 409 if it is not held |
+| `POST /api/keys/replace` | the dashboard | a new signing key takes over; 409 without the root key |
 | `POST /api/notices/test` | the dashboard | send one test notice to the webhook |
 | `POST /api/scan/run` | the dashboard | start a pass now |
 | `POST /api/settings`, `/api/settings/test` | the dashboard | model settings; the key is never returned |

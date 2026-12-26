@@ -833,3 +833,44 @@ def test_the_webhook_url_goes_in_and_only_its_host_comes_out(op):
     assert call(op, "POST", "/api/settings", {"notify_url": "http://example.invalid"}, dashboard)[0] == 400
     call(op, "POST", "/api/settings", {"clear_notify": True}, dashboard)
     assert op.args.notify_url is None
+
+
+def test_the_signing_key_is_replaced_from_the_dashboard(tmp_path):
+    from pyshirudo_spec.trust import MLDSAVerifier
+
+    args = Options(data=str(tmp_path / "op"), listen="127.0.0.1:0", no_scan=True, docker_port=-1)
+    op, httpd = server.start(args)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    op.url = f"http://127.0.0.1:{httpd.server_port}"
+    engine = None
+    try:
+        def settings():
+            with open(os.path.join(op.data, "target.env")) as file:
+                return dict(line.rstrip("\n").split("=", 1) for line in file)
+
+        first = settings()
+        assert first["PYSHIRUDO_KEYS_EPOCH"] == "1"
+        add_upatch(op.tree_dir, "neg", "targets:plain", GUARD, key=args.key)
+        engine = Engine(HttpSource(op.url + "/tree"), MLDSAVerifier.from_text(first["PYSHIRUDO_KEYS"]),
+                        emit=lambda *a, **k: None)
+        engine.reconcile()
+        signer = op.signer_id
+        assert call(op, "POST", "/api/keys/replace")[0] == 403              # not from the dashboard
+        status, answer = call(op, "POST", "/api/keys/replace", headers={"X-Pyshirudo": "dashboard"})
+        assert status == 200 and op.signer_id != signer and op.signer_id in answer["message"]
+        engine.reconcile()
+        with pytest.raises(UpatchBlocked):
+            targets.plain(-1)
+        assert engine.verifier.epoch == 2
+        second = settings()
+        assert second["PYSHIRUDO_KEYS_EPOCH"] == "2" and second["PYSHIRUDO_KEYS"] == first["PYSHIRUDO_KEYS"]
+        os.rename(op.keyring.root, tmp_path / "offline.pem")
+        assert call(op, "POST", "/api/keys/replace", headers={"X-Pyshirudo": "dashboard"})[0] == 409
+        keys = call(op, "GET", "/api/state")[1]["operator"]["keys"]
+        assert keys == {"epoch": 2, "root_here": False, "separate": True, "can_replace": False}
+    finally:
+        for installed in list(engine.applied.values()) if engine else ():
+            installed.revert()
+        httpd.shutdown()
+        httpd.server_close()
+        op.lock_file.close()

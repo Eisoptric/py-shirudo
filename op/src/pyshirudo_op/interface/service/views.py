@@ -117,7 +117,7 @@ class Views:
             "data": self.data, "interval": args.every, "budget": args.budget_calls,
             "soak": args.promote_after, "soak_calls": args.promote_calls, "backend": args.backend, "effort": args.effort,
             "jobs": args.jobs, "model": args.model, "signing": bool(args.key),
-            "key": self.key_fingerprint(),
+            "key": self.key_fingerprint(), "keys": self.keyring.state(),
             "publish_cmd": bool(getattr(args, "publish_cmd", None)),
             "version": pyshirudo_spec.__version__, "pid": os.getpid(),
         }

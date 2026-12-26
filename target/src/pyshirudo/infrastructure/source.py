@@ -9,11 +9,13 @@ a mounted volume); the application process then opens no connection.
     <dir>/tree.json            the tree document
     <dir>/tree.json.sig        its detached signature (optional in the PoC)
     <dir>/blobs/<sha256>.py    payloads, named by digest
+    <dir>/keys.json, .sig      which keys sign trees now, if that is said (``trust.py``)
 """
 
 import os
 import re
 
+from pyshirudo_spec.trust import MAX_KEYS_BYTES
 from pyshirudo_spec.tree import MAX_BLOB_BYTES, MAX_TREE_BYTES
 from pyshirudo.errors import TreeError
 
@@ -34,9 +36,15 @@ class LocalDirSource:
 
     def read_tree(self):
         """Return ``(document, signature)``; ``(None, None)`` if no tree exists."""
-        path = os.path.join(self.directory, "tree.json")
+        return self._signed("tree.json", MAX_TREE_BYTES)
+
+    def read_keys(self):
+        return self._signed("keys.json", MAX_KEYS_BYTES)
+
+    def _signed(self, name, cap):
+        path = os.path.join(self.directory, name)
         try:
-            document = _read_capped(path, MAX_TREE_BYTES)
+            document = _read_capped(path, cap)
         except FileNotFoundError:
             return None, None
         try:
@@ -58,6 +66,7 @@ class HttpSource:
         GET <base>/tree.json           the tree document (404: none yet)
         GET <base>/tree.json.sig       its detached signature (404: unsigned)
         GET <base>/blobs/<sha256>.py   one payload
+        GET <base>/keys.json, .sig     the key list (404: there is none)
 
     The transport and the host are not trusted. The engine checks the
     signature on the tree and every payload's digest, so whoever serves the
@@ -105,6 +114,12 @@ class HttpSource:
         if document is None:
             return None, None
         return document, self._get("/tree.json.sig", 64 << 10)
+
+    def read_keys(self):
+        document = self._get("/keys.json", MAX_KEYS_BYTES)
+        if document is None:
+            return None, None
+        return document, self._get("/keys.json.sig", 64 << 10)
 
     def read_blob(self, sha256):
         if not _HEX64.match(sha256):

@@ -5,7 +5,8 @@
 | | Trusted for | Not trusted for |
 | --- | --- | --- |
 | The signing key | Everything. Whoever holds it decides what code runs inside every process that trusts it. | |
-| The operator host | Holding that key; running models' output in its sandbox | |
+| The root key | Everything, one step removed: it says which key signs. Keep it off the operator | |
+| The operator host | Holding the signing key; running models' output in its sandbox | |
 | A model | Proposing triage verdicts, oracles, upatches and attacks | Deciding anything. Each of its outputs is followed by a step that runs code. |
 | The upstream fix | Being the reference for what the vulnerability is | Being a good change for a service that cannot take it yet |
 | Where the tree is published, and the network | Availability | Integrity. A target verifies the signature and every payload's digest. |
@@ -58,15 +59,47 @@ already runs in the process can undo it.
 
 **Trust and delivery**
 
-- Rollback protection lives in memory: a restarted process accepts any
-  validly signed generation, including an older one.
+- Rollback protection of the tree lives in memory: a restarted process
+  accepts any validly signed generation, including an older one.
 - Whoever serves the tree can withhold updates. Nothing expires.
-- No key revocation or rotation. One signer.
+- The signing key can be replaced: see [Keys](#keys). A process that restarts
+  with its old settings has forgotten which key was replaced, unless it has
+  `PYSHIRUDO_STATE_DIR` or the new `PYSHIRUDO_KEYS_EPOCH`. Until it reads the
+  current key list, whoever serves the tree and holds the old key could
+  serve it the old list and a tree of their own.
+- The root key cannot be replaced from the dashboard. If it leaks, make a new
+  installation and give every service its settings.
 - Registry access is anonymous only.
 - `mldsa.py` is checked against signatures made by OpenSSL 3.5 and 4.1, not
   against the NIST ACVP vectors.
 - A upatch describes a vulnerability the service still has. Where the tree
   is published does not have to be trusted, but it should not be public.
+
+### Keys
+
+A new installation has two keys. Targets are given the public half of the
+**root key**. It signs one thing: the key list (`keys.json`), which names the
+key that signs trees and has a number, the epoch. The **signing key** signs
+trees and stays with the operator.
+
+*Replace the signing key* in the settings makes a new one, signs a list with
+the next epoch and signs the tree again. A running process takes the list on
+its next pass, in seconds. It keeps every loaded upatch while it does so. From
+then on it refuses a tree signed by the old key and a list with a lower epoch,
+and the tree's generation starts over, so that a high number the old key may
+have signed blocks nothing.
+
+- Move `keys/root_key.pem` off the operator after the first start. Without it
+  there, somebody who takes over the operator gets a signing key that can be
+  revoked. With it there, they get everything. For a replacement put it back,
+  or point `PYSHIRUDO_OP_ROOT_KEY` at it.
+- After a replacement give services the new `target.env` when they are next
+  deployed: it has the epoch below which they accept nothing.
+- An installation from before this has one key that targets trust directly.
+  The first replacement turns it into the root key. That is for routine
+  replacement: a leaked key of that kind can sign key lists too.
+- Targets of v0.1.0 do not know key lists. They accept no tree of a new
+  installation, and none of an older one after its first replacement.
 
 **The pipeline**
 

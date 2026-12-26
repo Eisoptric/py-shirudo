@@ -275,3 +275,22 @@ def test_trusted_keys_can_come_from_text(tmp_path):
         MLDSAVerifier.from_text("not-a-key")
     with pytest.raises(TrustError):
         MLDSAVerifier.from_text("")
+
+
+def test_a_key_list_travels_with_the_tree_through_a_registry(tmp_path, registry, cleanup):
+    from pyshirudo_op.application.keyring import Keyring
+
+    ring, tree = Keyring(str(tmp_path)), str(tmp_path / "tree")
+    ring.create()
+    add_upatch(tree, "neg", "targets:plain", PAYLOAD.decode(), key=ring.key)
+    ring.settle(tree)
+    registry_tools.push_tree(tree, registry.ref())
+    engine = Engine(oci.RegistrySource(registry.ref()), MLDSAVerifier([ring.pinned()]), emit=Events().emit)
+    cleanup.append(engine)
+    assert [u["id"] for u in engine.reconcile()["loaded"]] == ["neg"] and engine.verifier.epoch == 1
+    ring.replace(tree)
+    registry_tools.push_tree(tree, registry.ref())
+    assert [u["id"] for u in engine.reconcile()["loaded"]] == ["neg"] and engine.verifier.epoch == 2
+    out = str(tmp_path / "out")
+    registry_tools.fetch_tree(registry.ref(), out, keys=ring.trusted)
+    assert sorted(name for name in os.listdir(out) if name.startswith("keys")) == ["keys.json", "keys.json.sig"]

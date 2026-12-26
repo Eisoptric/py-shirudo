@@ -15,6 +15,7 @@ It does three jobs:
                                                          tree directory, as files
     POST /v1/reports                                     targets push these,
     POST /v1/logs                                        or a log collector does
+         /tree/keys.json  /tree/keys.json.sig
     GET  /api/state   GET /api/case/<id>
     GET  /api/replica/<instance>                         the dashboard reads
     POST /api/upatches/<id>/promote | withdraw | resume  the dashboard acts
@@ -35,6 +36,7 @@ from http.server import BaseHTTPRequestHandler
 
 from pyshirudo_spec.errors import TrustError
 from pyshirudo_op.application import publish
+from pyshirudo_op.application.keyring import Keyring
 from pyshirudo_op.interface.service import desktop
 from pyshirudo_op.interface.service.operator import Operator
 from pyshirudo_op.interface.service.util import HEX64, read
@@ -93,6 +95,9 @@ def handler(operator, *, targets_only=False):
                 return self._file(os.path.join(operator.tree_dir, "tree.json"), "application/json")
             if path == "/tree/tree.json.sig":
                 return self._file(os.path.join(operator.tree_dir, "tree.json.sig"),
+                                  "application/octet-stream")
+            if path in ("/tree/keys.json", "/tree/keys.json.sig"):
+                return self._file(os.path.join(operator.tree_dir, path[len("/tree/"):]),
                                   "application/octet-stream")
             if path.startswith("/tree/blobs/"):
                 name = path[len("/tree/blobs/"):]
@@ -190,6 +195,9 @@ def handler(operator, *, targets_only=False):
             if path == "/api/notices/test":
                 worked, message = operator.test_notice()
                 return self._send(200, {"ok": worked, "message": message})
+            if path == "/api/keys/replace":
+                status, message = operator.replace_key(f"127.0.0.1:{self.server.server_port}")
+                return self._send(status, {"ok": status == 200, "message": message})
             match = re.fullmatch(r"/api/claude/(login|enable|disable)", path)
             if match:
                 worked, message = (operator.claude_login() if match.group(1) == "login"
@@ -255,17 +263,17 @@ def start(args):
         raise SystemExit(f"error: another operator is already running on {data}")
 
     try:
-        key = os.path.join(data, "keys", "signing_key.pem")
+        keyring = Keyring(data, args.root_key)
+        key = keyring.key
         trusted = os.path.join(data, "trusted")
         tree_path = os.path.join(args.tree, "tree.json")
         if not os.path.exists(key):
             if os.path.exists(tree_path) or os.path.exists(trusted):
                 raise TrustError("missing signing key in an existing installation")
-            _, pub, _ = signing.genkey(os.path.dirname(key))
-            os.mkdir(trusted, mode=0o700)
-            with open(pub, "rb") as src, open(os.path.join(trusted, os.path.basename(pub)), "xb") as dst:
-                dst.write(src.read())
+            keyring.create()
         args.key = key
+        if os.path.isdir(trusted):
+            keyring.settle(args.tree)       # also finishes a replacement that was cut short
         operator = Operator(data, args)
         operator.lock_file = lock
         if os.path.exists(tree_path):

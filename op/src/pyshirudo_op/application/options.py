@@ -19,6 +19,7 @@ class Options:
     key: str = None                       # signing_key.pem; None publishes unsigned
 
     # The operator service.
+    root_key: str = None                  # where the root key is; None: with the other keys
     listen: str = "127.0.0.1:8780"
     docker_port: int | None = None        # automatic on macOS, -1 disables, 0 requests a free port
     every: int = 1800                     # seconds between passes

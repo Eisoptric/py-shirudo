@@ -21,14 +21,17 @@ def _push_blob(ref, data):
     return digest
 
 
-def push(ref, document, signature, payloads):
-    """Publish a tree. ``payloads`` are the bytes of each current upatch."""
+def push(ref, document, signature, payloads, key_list=(None, None)):
+    """Publish a tree. ``payloads`` are the bytes of each current upatch,
+    ``key_list`` the list and its signature."""
     def layer(media_type, data):
         return {"mediaType": media_type, "digest": _push_blob(ref, data), "size": len(data)}
 
     layers = [layer(oci.TREE_TYPE, document)]
     if signature is not None:
         layers.append(layer(oci.SIG_TYPE, signature))
+    if key_list[0] is not None:
+        layers += [layer(oci.KEYS_TYPE, key_list[0]), layer(oci.KEYS_SIG_TYPE, key_list[1])]
     layers += [layer(oci.UPATCH_TYPE, payload) for payload in payloads]
     manifest = json.dumps({
         "schemaVersion": 2, "mediaType": oci.MANIFEST_TYPE, "artifactType": oci.ARTIFACT_TYPE,
@@ -61,7 +64,8 @@ def push_tree(tree_dir, reference, allow_unsigned=False):
     tree = tree_mod.parse(document)
     payloads = [read(os.path.join("blobs", upatch.payload_sha256 + ".py"))
                 for upatch in tree.desired().values()]
-    digest = push(oci.Ref(reference), document, signature, payloads)
+    digest = push(oci.Ref(reference), document, signature, payloads,
+                  (read("keys.json"), read("keys.json.sig")))
     return digest, tree.generation, len(payloads)
 
 
@@ -84,8 +88,12 @@ def fetch_tree(reference, out, keys=None):
     document, signature = source.read_tree()
     if document is None:
         raise UpatchError("nothing is published at that reference yet", "no_tree")
+    key_list = source.read_keys()
     if keys:
-        MLDSAVerifier.from_dir(keys).verify(document, signature)
+        verifier = MLDSAVerifier.from_dir(keys)
+        if key_list[0] is not None:
+            verifier.take_keys(*key_list)
+        verifier.verify(document, signature)
     tree = tree_mod.parse(document)
     os.makedirs(os.path.join(out, "blobs"), exist_ok=True)
     for upatch in tree.desired().values():
@@ -95,6 +103,9 @@ def fetch_tree(reference, out, keys=None):
             if hashlib.sha256(data).hexdigest() != upatch.payload_sha256:
                 raise UpatchError("a payload does not match its digest", "bad_payload")
             write(blob, data)
+    if key_list[0] is not None:
+        write(os.path.join(out, "keys.json.sig"), key_list[1])
+        write(os.path.join(out, "keys.json"), key_list[0])
     if signature is not None:
         write(os.path.join(out, "tree.json.sig"), signature)
     write(os.path.join(out, "tree.json"), document)

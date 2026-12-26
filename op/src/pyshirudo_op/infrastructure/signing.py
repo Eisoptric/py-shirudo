@@ -43,11 +43,11 @@ def public_key(key_path):
     return der[len(_SPKI_PREFIX):]
 
 
-def genkey(directory):
-    """Write ``signing_key.pem`` (0600) and ``<fingerprint16>.pub``. Returns
+def genkey(directory, name="signing_key.pem"):
+    """Write the private key (0600) and ``<fingerprint16>.pub``. Returns
     ``(key_path, pub_path, fingerprint)``."""
     os.makedirs(directory, exist_ok=True)
-    key_path = os.path.join(directory, "signing_key.pem")
+    key_path = os.path.join(directory, name)
     if os.path.exists(key_path):
         raise TrustError(f"{key_path} already exists; refusing to overwrite a key", "key_exists")
     pem = _run(["genpkey", "-algorithm", "ML-DSA-87"])
@@ -62,7 +62,7 @@ def genkey(directory):
     return key_path, pub_path, key_fingerprint
 
 
-def sign(document, key_path):
+def sign(document, key_path, context=CONTEXT):
     """Sign ``document`` and check the result with the runtime's verifier."""
     pub = public_key(key_path)  # also refuses a key of another algorithm
     import tempfile
@@ -73,8 +73,8 @@ def sign(document, key_path):
         file.flush()
         signature = _run(
             ["pkeyutl", "-sign", "-inkey", key_path, "-in", file.name,
-             "-pkeyopt", "context-string:" + CONTEXT.decode()])
-    if not mldsa.verify(pub, document, signature, CONTEXT):
+             "-pkeyopt", "context-string:" + context.decode()])
+    if not mldsa.verify(pub, document, signature, context):
         raise TrustError("the signature OpenSSL made does not verify", "self_check_failed")
     return signature
 

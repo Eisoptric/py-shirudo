@@ -23,6 +23,10 @@ What to trust:
                             (comma or space separated): a secret, no file
   PYSHIRUDO_KEYS_DIR        or a directory of *.pub files
                             (local experiments only)
+  PYSHIRUDO_KEYS_EPOCH      the least epoch of the key list to accept: with it a
+                            new process refuses keys that were replaced before
+  PYSHIRUDO_STATE_DIR       a directory that outlives the process, to remember
+                            that epoch in
 
 What to tell the operator:
   PYSHIRUDO_REPORT          "http" (to PYSHIRUDO_OP_URL; the default when it
@@ -114,6 +118,14 @@ def autostart():
         verifier = MLDSAVerifier.from_dir(env("PYSHIRUDO_KEYS_DIR"))
     else:
         verifier = RejectAll()
+    epochs = None
+    if isinstance(verifier, MLDSAVerifier):
+        verifier.min_epoch = int(env("PYSHIRUDO_KEYS_EPOCH") or "0")
+        if env("PYSHIRUDO_STATE_DIR"):
+            from pyshirudo.infrastructure.state import EpochFile
+
+            epochs = EpochFile(env("PYSHIRUDO_STATE_DIR"), verifier.keys)
+            verifier.min_epoch = max(verifier.min_epoch, epochs.read())
 
     operator, desktop_tls = _operator(env, os.path.isfile("/.dockerenv"))
     if env("PYSHIRUDO_TREE_DIR"):
@@ -150,7 +162,7 @@ def autostart():
         reporter = LogReporter()
 
     interval = float(env("PYSHIRUDO_INTERVAL") or "5")
-    engine = Engine(source, verifier, emit=emit)
+    engine = Engine(source, verifier, emit=emit, epochs=epochs)
     if reporter is not None:
         reporter.status = engine.status
         engine.reporters.append(reporter)

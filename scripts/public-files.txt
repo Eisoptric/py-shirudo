@@ -21,6 +21,7 @@ dashboard/src/components/Events.jsx
 dashboard/src/components/Help.jsx
 dashboard/src/components/History.jsx
 dashboard/src/components/Log.jsx
+dashboard/src/components/Notices.jsx
 dashboard/src/components/Now.jsx
 dashboard/src/components/Packages.jsx
 dashboard/src/components/Passes.jsx
@@ -56,9 +57,12 @@ op/setup.py
 op/src/pyshirudo_op/__init__.py
 op/src/pyshirudo_op/__main__.py
 op/src/pyshirudo_op/application/__init__.py
+op/src/pyshirudo_op/application/anomalies.py
 op/src/pyshirudo_op/application/audit.py
 op/src/pyshirudo_op/application/builder.py
 op/src/pyshirudo_op/application/forge.py
+op/src/pyshirudo_op/application/keyring.py
+op/src/pyshirudo_op/application/notices.py
 op/src/pyshirudo_op/application/options.py
 op/src/pyshirudo_op/application/progress.py
 op/src/pyshirudo_op/application/promote.py
@@ -93,6 +97,7 @@ op/src/pyshirudo_op/infrastructure/reports.py
 op/src/pyshirudo_op/infrastructure/sandbox.py
 op/src/pyshirudo_op/infrastructure/signing.py
 op/src/pyshirudo_op/infrastructure/upstream.py
+op/src/pyshirudo_op/infrastructure/webhook.py
 op/src/pyshirudo_op/interface/__init__.py
 op/src/pyshirudo_op/interface/cli.py
 op/src/pyshirudo_op/interface/service/__init__.py
@@ -136,6 +141,7 @@ target/src/pyshirudo/infrastructure/inventory.py
 target/src/pyshirudo/infrastructure/report.py
 target/src/pyshirudo/infrastructure/resolve.py
 target/src/pyshirudo/infrastructure/source.py
+target/src/pyshirudo/infrastructure/state.py
 target/src/pyshirudo/infrastructure/swap.py
 target/src/pyshirudo/infrastructure/telemetry.py
 target/src/pyshirudo/interface/__init__.py
@@ -152,11 +158,13 @@ tests/fixtures/vulnlib/files.py
 tests/fixtures/vulnlib/notes.py
 tests/integration/test_desktop.py
 tests/integration/test_engine.py
+tests/integration/test_keys.py
 tests/integration/test_operator.py
 tests/integration/test_trust_oci.py
 tests/op/test_forge.py
 tests/op/test_imports.py
 tests/op/test_installed.py
+tests/op/test_notices.py
 tests/op/test_pipeline.py
 tests/support/fake_registry.py
 tests/support/make_fixture.py

@@ -32,6 +32,7 @@ target/src/pyshirudo/            TARGET SIDE: pyshirudo (stdlib only; what a ser
   infrastructure/
     swap.py  resolve.py                 replace a function's code in the running interpreter
     source.py                           where a tree is read from: directory, HTTP
+    state.py                            the epoch of the key list, over restarts
     report.py  inventory.py  appsource.py  identity.py  telemetry.py
                                         what the process tells the operator
   interface/
@@ -60,6 +61,7 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     publish.py                   a tree directory and everything that rewrites it
     promote.py                   observe -> enforce
     anomalies.py                 what is watched once a upatch enforces
+    keyring.py                   the root key, the signing key, replacing it
     notices.py                   what people are told: written down, then sent
     audit.py                     the neighbour check and the source triage report, on request
     options.py                   everything a pass and the service are told, as one object

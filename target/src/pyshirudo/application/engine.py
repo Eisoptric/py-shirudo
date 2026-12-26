@@ -37,12 +37,15 @@ def _selector_mismatch(selector):
 
 
 class Engine:
-    def __init__(self, source, verifier, *, threshold=3, window=60.0, emit=telemetry.emit):
+    def __init__(self, source, verifier, *, threshold=3, window=60.0, emit=telemetry.emit,
+                 epochs=None):
         self.source = source
         self.verifier = verifier
         self.threshold = threshold
         self.window = window
         self.emit = emit
+        self.epochs = epochs     # an EpochFile: the last key list, over restarts
+        self._new_signers = False
         self.tree = None
         self.applied = {}        # id -> swap.Installed
         self.chain = "0" * 64    # folded record of every load and unload
@@ -93,6 +96,19 @@ class Engine:
 
     # -- tree intake ------------------------------------------------------
 
+    def _take_keys(self):
+        """A newer key list, if there is one. What is loaded stays loaded:
+        the tree is only asked for again, signed by a key that counts now."""
+        document, signature = self.source.read_keys()
+        if document is None or self.verifier.take_keys(document, signature) is None:
+            return
+        self._tree_digest = None
+        self._new_signers = True
+        self.emit("keys_accepted", epoch=self.verifier.epoch,
+                  signers=sorted(fp[:16] for fp in self.verifier.signers))
+        if self.epochs is not None:
+            self.epochs.write(self.verifier.epoch)
+
     def _take_tree(self):
         document, signature = self.source.read_tree()
         if document is None:
@@ -103,7 +119,9 @@ class Engine:
             return
         signer = self.verifier.verify(document, signature)
         new = tree_mod.parse(document)
-        if self.tree is not None:
+        # After a change of keys the numbers start over: a key that is refused now
+        # may have signed any generation.
+        if self.tree is not None and not self._new_signers:
             if new.tree_id != self.tree.tree_id:
                 raise TreeError(f"tree_id changed from '{self.tree.tree_id}' to '{new.tree_id}'")
             if new.generation < self.tree.generation:
@@ -116,6 +134,7 @@ class Engine:
                     f"two different documents claim generation {new.generation}",
                     "tree_equivocation",
                 )
+        self._new_signers = False
         self.tree = new
         self._tree_digest = digest
         self.emit("tree_accepted", tree_id=new.tree_id, generation=new.generation,
@@ -202,6 +221,14 @@ class Engine:
         """One pass: take a newer tree if there is one, then unload and load
         until the process matches it. Never raises."""
         with self._lock:
+            if hasattr(self.verifier, "take_keys"):
+                try:
+                    self._take_keys()
+                except UpatchError as e:
+                    self._note_once("keys_refused", "keys.json", "-", e.category, detail=str(e))
+                except Exception as e:
+                    self._note_once("keys_refused", "keys.json", "-", "source_error",
+                                    detail=f"{type(e).__name__}: {e}")
             try:
                 self._take_tree()
             except UpatchError as e:

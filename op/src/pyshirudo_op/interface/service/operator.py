@@ -9,8 +9,10 @@ import threading
 import time
 
 from pyshirudo_spec import tree as tree_mod
+from pyshirudo_spec.errors import TrustError
 
 from pyshirudo_op.application import anomalies, notices, promote, publish, scan
+from pyshirudo_op.application.keyring import Keyring
 from pyshirudo_op.application.progress import Progress
 from pyshirudo_op.infrastructure import json_files
 from pyshirudo_op.interface.service.ingest import LogIngest
@@ -29,6 +31,7 @@ class Operator(Settings, Views):
         self.sources_dir = os.path.join(self.data, "sources")
         for directory in (self.tree_dir, self.inventory_dir, self.work, self.sources_dir):
             os.makedirs(directory, exist_ok=True)
+        self.keyring = Keyring(self.data, args.root_key)
         self.signer_id = None
         if args.key:
             from pyshirudo_op.infrastructure import signing
@@ -164,9 +167,7 @@ class Operator(Settings, Views):
         of an env file: where it is, what to report with, which key to trust."""
         import base64
 
-        from pyshirudo_spec.errors import TrustError
         from pyshirudo_spec.trust import MLDSAVerifier
-        from pyshirudo_op.infrastructure import signing
 
         if not self.args.key:
             raise TrustError("target settings require a signing key")
@@ -174,14 +175,16 @@ class Operator(Settings, Views):
             trusted = MLDSAVerifier.from_dir(os.path.join(self.data, "trusted"))
         except OSError as error:
             raise TrustError("cannot read the trusted public keys") from error
-        active = signing.public_key(self.args.key)
-        if active not in trusted.keys.values():
+        pinned = self.keyring.pinned()
+        if pinned not in trusted.keys.values():
             raise TrustError("the signing key is not trusted")
-        # Export only the active signer, never a fallback to unsigned mode.
-        key = base64.b64encode(active).decode("ascii")
+        # Export only the key in use, never a fallback to unsigned mode.
+        key = base64.b64encode(pinned).decode("ascii")
         text = (f"PYSHIRUDO_OP_URL=http://{address}\n"
                 f"PYSHIRUDO_REPORT_TOKEN={self.token}\n"
                 f"PYSHIRUDO_KEYS={key}\n")
+        if self.keyring.epoch():
+            text += f"PYSHIRUDO_KEYS_EPOCH={self.keyring.epoch()}\n"
         if self.docker_url:
             text += (f"PYSHIRUDO_DOCKER_OP_URL={self.docker_url}\n"
                      f"PYSHIRUDO_DOCKER_CERT={self.docker_cert}\n")
@@ -210,6 +213,7 @@ class Operator(Settings, Views):
             for directory in (self.work, self.tree_dir, self.inventory_dir, self.sources_dir):
                 shutil.rmtree(directory, ignore_errors=True)
                 os.makedirs(directory, exist_ok=True)
+            self.keyring.export(self.tree_dir)
         with self.lock:
             self.targets.clear()
             self._seen.clear()
@@ -270,6 +274,24 @@ class Operator(Settings, Views):
         threading.Thread(target=run, name=f"audit-{kind}", daemon=True).start()
         self.log(f"dashboard: the {kind} audit started")
         return True, "started"
+
+    def replace_key(self, address):
+        """A new signing key takes over and the old one is refused from then on."""
+        from pyshirudo_op.infrastructure import signing
+
+        if not self.args.key:
+            return 409, "there is no signing key"
+        try:
+            epoch = self.keyring.replace(self.tree_dir)
+        except TrustError as error:
+            return 409, str(error)
+        self.signer_id = signing.fingerprint(signing.public_key(self.args.key))[:16]
+        self.write_target_settings(address)
+        self.log(f"dashboard: the signing key was replaced; key list {epoch}, signer {self.signer_id}")
+        notices.add(self.args, "key", f"The signing key was replaced (key list {epoch}, signer "
+                    f"{self.signer_id}). The key before it is refused by every process that has read "
+                    "the new list.", epoch=epoch, signer=self.signer_id)
+        return 200, f"key list {epoch}, signer {self.signer_id}"
 
     def test_notice(self):
         """Send one notice now, so that a person sees whether it arrives."""

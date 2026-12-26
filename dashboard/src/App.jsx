@@ -217,7 +217,7 @@ function Dashboard({ initial, lock }) {
       {open && <CaseDrawer id={open} onClose={() => setOpen(null)} />}
       {helpOpen && <Help state={state} onClose={() => setHelpOpen(false)} />}
       {toolsOpen && <Tools audits={state.audits} onClose={() => setToolsOpen(false)} onChanged={load} />}
-      {settingsOpen && <Settings current={settings} onClose={() => setSettingsOpen(false)} onSaved={load} />}
+      {settingsOpen && <Settings current={settings} keys={operator.keys} signer={operator.key} onClose={() => setSettingsOpen(false)} onSaved={load} />}
     </main>
   );
 }

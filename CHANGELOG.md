@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Replace the signing key without touching the services. A new installation has a root key, which targets trust and which only signs the list of signing keys, and a signing key. Replacing the latter takes one click with the root key at hand; running processes switch within seconds, keep what they have loaded, and refuse the old key. `PYSHIRUDO_KEYS_EPOCH` and `PYSHIRUDO_STATE_DIR` keep a restarted process from going back. Targets of v0.1.0 cannot read trees of a new installation: update them first. Existing installations keep working with their one key.
 - Withdraw a upatch that does not work, everywhere and for good. When its own code fails in half of the processes that report it, the operator deletes it from the tree and says so. The circuit breaker in each process now also asks that the failures are a tenth of the calls of the last minute: three odd requests used to be enough to switch a upatch off. Refusals never withdraw one.
 - Try a failed copy of the tree again (`PYSHIRUDO_OP_PUBLISH_CMD`), also after a restart, and say on a withdrawal that it has not reached the targets. It used to be reported as done.
 - Tell people. A upatch that is held, breaks, or refuses calls once it enforces makes a notice on the dashboard, and a POST to a webhook if one is set. Refusals make one at the first call and at every tenfold after it; they never withdraw a upatch, since an attacker could then switch it off by attacking.

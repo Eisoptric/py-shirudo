@@ -14,6 +14,8 @@ each with a default:
     PYSHIRUDO_OP_DATA          where it keeps its data      .pyshirudo
     PYSHIRUDO_OP_PUBLISH_CMD   run after every publish, to copy the tree to
                                where targets read it; {dir} is the directory
+    PYSHIRUDO_OP_ROOT_KEY      where the root key is, if not with the other keys:
+                               a mounted secret or a removable disk
     PYSHIRUDO_OP_NO_BROWSER    set it to not open a browser
 """
 
@@ -38,6 +40,7 @@ def options_from_environment():
     return Options(data=os.environ.get("PYSHIRUDO_OP_DATA") or ".pyshirudo",
                    docker_port=port,
                    listen=os.environ.get("PYSHIRUDO_OP_LISTEN") or "127.0.0.1:8780",
+                   root_key=os.environ.get("PYSHIRUDO_OP_ROOT_KEY") or None,
                    publish_cmd=os.environ.get("PYSHIRUDO_OP_PUBLISH_CMD") or None)
 
 

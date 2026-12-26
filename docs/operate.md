@@ -51,6 +51,7 @@ Startup settings come from the environment.
 | `PYSHIRUDO_OP_DOCKER_PORT` | next port on macOS (8781), off elsewhere | HTTPS for Docker Desktop targets on loopback. Choose a free port or `off`. See the [container guide](../deploy/README.md#docker-desktop-on-macos). |
 | `PYSHIRUDO_OP_DATA` | `.pyshirudo` | the operator's directory |
 | `PYSHIRUDO_OP_PUBLISH_CMD` | none | run after every publish; `{dir}` is the tree directory |
+| `PYSHIRUDO_OP_ROOT_KEY` | `keys/root_key.pem` | where the root key is, when it is needed |
 | `PYSHIRUDO_OP_NO_BROWSER` | unset | set it to not open a browser |
 
 ## What it keeps
@@ -60,8 +61,11 @@ Everything is under the data directory (`.pyshirudo/`):
 | Path | What |
 | --- | --- |
 | `keys/docker-tls.pem` | private key and leaf for the Desktop HTTPS listener. Rotate before its one-year expiry and refresh all container profiles |
-| `keys/signing_key.pem` | the ML-DSA-87 private key. Generated on first start. Never leaves this host. |
-| `trusted/*.pub` | includes the active signing key’s public half. Only the active key is exported. |
+| `keys/signing_key.pem` | the ML-DSA-87 private key that signs trees. Generated on first start |
+| `keys/root_key.pem` | the private key that signs the key list. Generated on first start; [move it elsewhere](security.md#keys) |
+| `keys/key_list.json` | the key list and its signature, published with the tree as `keys.json` and `keys.json.sig` |
+| `keys/revoked-*.pem` | signing keys that were replaced. No use is left for them |
+| `trusted/*.pub` | the public half of the root key, or of the only key of an older installation: what targets are given |
 | `tree/` | the published tree: `tree.json`, `tree.json.sig`, `blobs/` |
 | `inventory/` | the last report of each reporting process |
 | `scan/state.json` | every advisory that was settled, and how |
@@ -180,6 +184,7 @@ A notice is written when a upatch
 | `failing` | was taken out of less than half of its processes for failing by itself |
 | `withdrawn` | failed by itself in half of its processes or more, and was withdrawn from all |
 | `copy` | (no upatch) the tree could not be copied to where targets read it |
+| `key` | (no upatch) the signing key was replaced |
 
 Under Settings, a webhook URL makes the operator also POST each one as JSON:
 `source`, `id`, `at`, `event`, `text` (a whole message, which chat services

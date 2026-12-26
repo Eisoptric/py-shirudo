@@ -8,6 +8,8 @@ A tree is one artifact at ``<repository>:<tag>``:
 
     layer  application/vnd.pyshirudo.tree.v1+json      the tree document
     layer  application/vnd.pyshirudo.tree.sig.v1       its ML-DSA-87 signature
+    layer  application/vnd.pyshirudo.keys.v1+json      the key list, if there is one
+    layer  application/vnd.pyshirudo.keys.sig.v1       its signature
     layer  application/vnd.pyshirudo.upatch.v1+python  one per current payload
 
 References: ``oci://host[:port]/repo[:tag]`` (HTTPS) or ``oci+http://...``
@@ -28,6 +30,8 @@ MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json"
 ARTIFACT_TYPE = "application/vnd.pyshirudo.tree.v1"
 TREE_TYPE = "application/vnd.pyshirudo.tree.v1+json"
 SIG_TYPE = "application/vnd.pyshirudo.tree.sig.v1"
+KEYS_TYPE = "application/vnd.pyshirudo.keys.v1+json"
+KEYS_SIG_TYPE = "application/vnd.pyshirudo.keys.sig.v1"
 UPATCH_TYPE = "application/vnd.pyshirudo.upatch.v1+python"
 EMPTY_TYPE = "application/vnd.oci.empty.v1+json"
 
@@ -113,6 +117,20 @@ class RegistrySource:
         self.ref = reference if isinstance(reference, Ref) else Ref(reference)
         self._manifest_digest = None
         self._cached = (None, None)
+        self._keys_digests, self._keys = None, (None, None)
+
+    def read_keys(self):
+        """The key list and its signature, or ``(None, None)``."""
+        _, layers = get_manifest(self.ref)
+        found = [[d for t, d in layers or [] if t == kind] for kind in (KEYS_TYPE, KEYS_SIG_TYPE)]
+        if found == [[], []]:
+            return None, None
+        if [len(digests) for digests in found] != [1, 1]:
+            raise OCIError("the artifact must hold one key list and one signature of it")
+        if found != self._keys_digests:
+            self._keys = tuple(get_blob(self.ref, digest, _MAX_SIG) for (digest,) in found)
+            self._keys_digests = found
+        return self._keys
 
     def read_tree(self):
         digest, layers = get_manifest(self.ref)
