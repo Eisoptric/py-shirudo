@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 import threading
 import urllib.error
 import urllib.request
@@ -15,6 +16,7 @@ from pyshirudo.errors import UpatchBlocked
 from pyshirudo.infrastructure.report import Reporter
 from pyshirudo.infrastructure.source import HttpSource
 from pyshirudo_spec.trust import UnsignedVerifier
+from pyshirudo_op.application import promote
 from pyshirudo_op.infrastructure import json_files, models, reports
 from publishing import add_upatch
 from pyshirudo_op.application.options import Options
@@ -89,6 +91,24 @@ def test_a_target_pulls_the_tree_over_http_and_reports_back(op, engine):
     # Sending the same events again does not repeat them.
     engine.reporter.write()
     assert len(call(op, "GET", "/api/state")[1]["events"]) == len(state["events"])
+
+
+def test_the_dashboard_counts_down_only_once_a_target_has_the_upatch(op, engine):
+    def shown():
+        (row,) = call(op, "GET", "/api/state")[1]["tree"]["upatches"]
+        return row["enforce_at"], row["enforces_by_itself"]
+
+    publish(op)
+    promote.promote_soaked(op.args, op.log)
+    assert shown() == (None, True)
+    engine.reconcile()
+    engine.reporter.write()
+    began = time.time()
+    promote.promote_soaked(op.args, op.log)
+    at, _ = shown()
+    assert began + 600 <= at <= time.time() + 600
+    op.args.promote_after = None
+    assert shown() == (None, False)
 
 
 def test_dashboard_promotes_and_withdraws(op, engine):

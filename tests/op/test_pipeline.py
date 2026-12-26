@@ -501,11 +501,17 @@ def _report(tmp_path, upatches):
     return str(inv)
 
 
-def _promote(tmp_path, tree, inv, staged_ago, after=600):
+def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999):
+    """One check. ``observed_ago``: when a process was first seen to run it,
+    set by hand; without it that is what earlier checks wrote down."""
     import time
     work = tmp_path / "work"
     work.mkdir(exist_ok=True)
     (work / "staged.json").write_text(json.dumps({"fix-1": time.time() - staged_ago}))
+    if observed_ago is not None:
+        payload = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].payload_sha256
+        (work / "observed.json").write_text(json.dumps(
+            {"fix-1": {"payload_sha256": payload, "since": time.time() - observed_ago}}))
     args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after)
     lines = []
     promote.promote_soaked(args, lines.append)
@@ -518,9 +524,9 @@ def test_a_upatch_enforces_after_its_observation_period(tmp_path):
     loaded = {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256, "mode": "observe",
                           "hits": 2}], "not_loaded": []}
     inv = _report(tmp_path, loaded)
-    mode, lines = _promote(tmp_path, tree, inv, staged_ago=100)
+    mode, lines = _promote(tmp_path, tree, inv, observed_ago=100)
     assert mode == "observe" and "waits: 1" in lines[0] and "would have refused 2 call(s)" in lines[0]
-    mode, lines = _promote(tmp_path, tree, inv, staged_ago=700)
+    mode, lines = _promote(tmp_path, tree, inv, observed_ago=700)
     assert mode == "enforce" and "now enforces" in lines[0]
 
 
@@ -535,13 +541,43 @@ def test_a_upatch_no_process_runs_or_one_that_failed_is_not_promoted(tmp_path):
     assert mode == "observe" and "breaker_tripped" in lines[0]
 
 
+def test_the_observation_period_starts_when_a_process_runs_it_not_when_it_was_staged(tmp_path):
+    """A service that comes up an hour after the upatch was published."""
+    tree, op = _observed_tree(tmp_path)
+    nobody = {"loaded": [], "not_loaded": []}
+    runs = {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256, "mode": "observe"}],
+            "not_loaded": []}
+    observed = tmp_path / "work" / "observed.json"
+    assert _promote(tmp_path, tree, _report(tmp_path, nobody), staged_ago=3600)[0] == "observe"
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, runs), staged_ago=3600)
+    assert mode == "observe" and "waits: 0s of 600s" in lines[0]
+    since = json.loads(observed.read_text())["fix-1"]["since"]
+    # Later checks do not start it again.
+    assert _promote(tmp_path, tree, _report(tmp_path, runs))[0] == "observe"
+    assert json.loads(observed.read_text())["fix-1"]["since"] == since
+    # When every process that ran it is gone, the next one is observed from the start.
+    assert _promote(tmp_path, tree, _report(tmp_path, nobody), observed_ago=700)[0] == "observe"
+    assert "fix-1" not in json.loads(observed.read_text())
+    assert _promote(tmp_path, tree, _report(tmp_path, runs))[0] == "observe"
+
+
+def test_another_payload_under_the_same_id_is_observed_from_the_start(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _report(tmp_path, {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256,
+                                         "mode": "observe"}], "not_loaded": []})
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "observed.json").write_text(json.dumps(
+        {"fix-1": {"payload_sha256": "0" * 64, "since": 1.0}}))
+    assert _promote(tmp_path, tree, inv)[0] == "observe"
+
+
 def test_a_upatch_held_for_a_module_not_imported_yet_is_promoted(tmp_path):
     tree, op = _observed_tree(tmp_path)
     held = {"loaded": [], "not_loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256,
                                           "category": "pending"}]}
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), staged_ago=100)
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=100)
     assert mode == "observe" and "waits" in lines[0]
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), staged_ago=700)
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=700)
     assert mode == "enforce"
 
 

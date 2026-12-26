@@ -73,15 +73,18 @@ Running unattended:
 - The setting "model calls per pass" ends a pass after that many calls. If the account's
   usage limit is reached the pass also ends at once. Either way unfinished
   work is tried again next pass; nothing is recorded as failed.
-- The setting "minutes in observe mode" makes a staged upatch enforce once it was
-  staged that long ago, a process reports running exactly that payload in
-  observe mode (or holding it for a module that is not imported yet: there
-  is nothing to observe before then, and it must refuse from the first call
-  after), and none reports that it failed to load or tripped its
-  circuit breaker. How often it would have refused is logged but not
-  judged: from outside, an attack and a false positive look the same.
-  The setting starts at 15 minutes. Left empty, a person must approve the
-  change in the dashboard.
+- The setting "minutes in observe mode" makes a staged upatch enforce once
+  processes have reported for that long that they run exactly that payload
+  in observe mode (or holding it for a module that is not imported yet:
+  there is nothing to observe before then, and it must refuse from the first
+  call after), and none reports that it failed to load or tripped its
+  circuit breaker. The clock starts with the first such report while the
+  setting is on, not when the upatch was staged, so a service that comes up
+  late is observed in full; it starts again once every process that had the
+  upatch is gone. A further copy of a service does not restart it. How often
+  it would have refused is logged but not judged: from outside, an attack
+  and a false positive look the same. The setting starts at 15 minutes. Left
+  empty, a person must approve the change in the dashboard.
 
 Each advisory ends as one of: `staged_observe`, `accepted` (no tree to publish to),
 `not_covered` (a upatch guards the same function, but no exploit was tested

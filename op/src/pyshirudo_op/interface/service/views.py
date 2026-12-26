@@ -19,6 +19,7 @@ import time
 import pyshirudo_spec
 from pyshirudo_spec import tree as tree_mod, versions
 
+from pyshirudo_op.application import promote
 from pyshirudo_op.domain import coverage
 from pyshirudo_op.infrastructure import reports
 from pyshirudo_op.interface.service.util import ID, load_json, read
@@ -136,6 +137,7 @@ class Views:
         tree["signed"] = os.path.exists(os.path.join(self.tree_dir, "tree.json.sig"))
         tree["sha256"] = hashlib.sha256(document).hexdigest()
         staged_at = self._work_file("staged.json")
+        observed = self._work_file(promote.OBSERVED)
         tested = {}      # upatch id -> its coverage; none for one written by hand
         for result in self._work_file("results.json").values():
             if result.get("case_id"):
@@ -152,14 +154,16 @@ class Views:
             refused = [entry for target in online for entry in target["not_loaded"]
                        if is_this_one(entry)]
             since = staged_at.get(upatch.id)
-            enforce_at = None
-            if since and upatch.mode == "observe" and self.args.promote_after is not None:
-                enforce_at = since + self.args.promote_after
+            by_itself = upatch.mode == "observe" and self.args.promote_after is not None
+            seen = observed.get(upatch.id) or {}
+            enforce_at = None       # no process has it yet, or a person promotes it
+            if by_itself and seen.get("payload_sha256") == upatch.payload_sha256:
+                enforce_at = seen["since"] + self.args.promote_after
             tree["upatches"].append({
                 "id": upatch.id, "target": upatch.target, "mode": upatch.mode,
                 "fixes": upatch.fixes, "selector": upatch.selector,
                 "payload_sha256": upatch.payload_sha256,
-                "staged_at": since, "enforce_at": enforce_at,
+                "staged_at": since, "enforce_at": enforce_at, "enforces_by_itself": by_itself,
                 "coverage": tested.get(upatch.id),
                 "partial": coverage.is_partial(tested.get(upatch.id)),
                 "loaded_on": len(loaded),

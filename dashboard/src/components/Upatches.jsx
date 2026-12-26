@@ -25,7 +25,8 @@ export default function Upatches({ tree, now, onOpen, onAct, busy }) {
             <td className="num">{u.loaded_on}</td>
             <td className="num">{u.hits > 0 ? <b>{u.hits}</b> : 0}</td>
             <td>{u.mode === "observe"
-              ? (u.enforce_at ? t("enforce_in", { t: span(u.enforce_at - now) }) : t("enforce_manual"))
+              ? (u.enforce_at ? t("enforce_in", { t: span(u.enforce_at - now) })
+                : t(u.enforces_by_itself ? "enforce_unseen" : "enforce_manual"))
               : "—"}</td>
             <td className="actions">
               {u.mode === "observe" &&

@@ -66,6 +66,7 @@ Everything is under the data directory (`.pyshirudo/`):
 | `scan/state.json` | every advisory that was settled, and how |
 | `scan/triage_cache.json` | triage verdicts, so that none is paid for twice |
 | `scan/results.json`, `advisories.json`, `passes.jsonl`, `staged.json` | what the dashboard shows |
+| `scan/observed.json` | since when a process has each upatch that is still in observe mode |
 | `scan/cases/<id>/` | one case: `case.json`, the oracle the model wrote, the fix, both releases, the candidate and the forge report |
 | `settings.json` | model settings, readable by this user only |
 | `admin_token` | local dashboard credential, never copied to targets |

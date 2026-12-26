@@ -10,12 +10,13 @@
 - Keep every round of the forge as it ends (`out/rounds.json` in the case). A run cut short by a model's quota used to leave nothing behind.
 - Red team: do not take a stalled connection for a stalled service. A service given by address and published by a container on this machine is now reached at the container itself, because Docker Desktop's published ports stop answering under a flood. On any other way, a run during which connections were lost has no result. The three attacks of 2026-12-05 on `mail-parser-ghsa-r7w7-vpq8-c5vv` were reported as got through for this reason alone.
 - Enforce after 15 minutes of observation by default. A upatch that some process runs in observe mode, with no load failure and no circuit-breaker trip reported, now starts refusing without a person. The timer checks stability, not false positives: a upatch that is too strict enforces too, and stays until a person withdraws it. Leave "minutes in observe mode" empty to approve each one by hand.
+- Count the observation period from when a process first reports the upatch, not from when it was staged. A service that came up after the period had passed was not observed at all: its upatches enforced at the next check, about 20 seconds later. The period starts again once every process that had the upatch is gone, and on upgrade it starts anew for every upatch still observing.
 - Keep what was saved. An operator whose settings were saved from the dashboard keeps its choice, and unconfirmed timers from earlier builds are still ignored.
 - Red team: check each working attack against the dependency's fixed release. An attack that works on the unpatched copy is run once more, against a copy that differs only in having that dependency at the lowest release that fixes the advisory. One that works there as well does not show the advisory's vulnerability: the model is asked for another, and if none is found the advisory is reported as `also works on the fixed release` and counted neither as stopped nor as got through. The report gives the stopped rate twice, of every working attack and of the confirmed ones. The setting `fixed` (on by default) turns the check off; the first run builds one image per package and fixed release, kept as `pyshirudo-redteam-fixed`.
 
 ### 升級注意事項
 
-本版預設觀察 15 分鐘後自動轉強制。曾在管理介面儲存過設定的 Operator 沿用原本的選擇；從未儲存過設定的 Operator 升級後採用新預設，已觀察超過 15 分鐘的 upatch 會在下一次檢查（約 20 秒內）轉為強制。要維持人工批准，請在升級前把觀察時間留空並儲存。計時只檢查能否載入與斷路器，不判斷誤擋。
+本版預設觀察 15 分鐘後自動轉強制。曾在管理介面儲存過設定的 Operator 沿用原本的選擇；從未儲存過設定的 Operator 升級後採用新預設，仍在觀察的 upatch 會從升級後服務第一次回報載入時重新計時，滿 15 分鐘後轉為強制。要維持人工批准，請在升級前把觀察時間留空並儲存。計時只檢查能否載入與斷路器，不判斷誤擋。
 
 ## v0.1.0 Research Preview
 
