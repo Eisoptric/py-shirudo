@@ -526,6 +526,57 @@ def test_the_scout_keeps_what_hangs_or_crashes_the_target(slow_case, local):
     assert "1 hang or crash it with nothing to say" in lines[0]
 
 
+@pytest.mark.parametrize("crashes, counts", [(1, False), (2, True), (9, True)])
+def test_a_crash_counts_only_if_it_happens_again(slow_case, local, tmp_path, crashes, counts):
+    """The first ``crashes`` calls die, counted in a file: each is a process of its own."""
+    with open(os.path.join(slow_case.root, "site", "slowlib.py"), "w") as file:
+        file.write(f"""import os
+
+def parse(text):
+    if text.count("[") > 3:
+        with open({str(tmp_path / "calls")!r}, "a+") as calls:
+            calls.write("x")
+            calls.seek(0)
+            if len(calls.read()) <= {crashes}:
+                os.abort()
+    return len(text)
+""")
+    row = local.run(slow_case, None, {"red_bypass": ["[[[["]})["groups"]["red_bypass"][0]
+    assert (row["original"]["kind"] == "crashed") is counts
+    assert ("crashed_once" in row["original"]) is not counts
+
+
+def test_looking_at_a_long_call_does_not_crash_it(slow_case, local):
+    """The stack was once read from another thread while the call changed it."""
+    with open(os.path.join(slow_case.root, "site", "slowlib.py"), "w") as file:
+        file.write("""import time
+
+def step(n):
+    return n and step(n - 1)
+
+def parse(text):
+    end = time.time() + 0.8
+    while text.count("[") > 3 and time.time() < end:
+        step(20)
+    return len(text)
+""")
+    rows = local.run(slow_case, None, {"red_bypass": ["[[[["] * 6})["groups"]["red_bypass"]
+    for row in rows:
+        for outcome in (row["original"], row["patched"]):
+            assert outcome["kind"] == "returned" and "crashed_once" not in outcome
+
+
+def test_an_attack_that_crashed_once_is_neither_a_bypass_nor_called_stopped():
+    outside = dict(HUNG, elsewhere=True)
+    for after in (FINE, REFUSED, outside):
+        once = dict(after, crashed_once="wait status 11")
+        assert _red(once, after, FINE) == (False, judging.SPORADIC)
+        assert _red(HIT, once, FINE) == (False, judging.SPORADIC) if after != outside else True
+    # What the replays show counts as ever.
+    assert _red(HIT, dict(HIT, crashed_once="wait status 11"), FINE) == (True, "confirmed")
+    assert judging.SPORADIC in judging.OPEN_QUESTIONS
+
+
 def test_a_hang_after_the_target_was_left_is_not_laid_at_its_door(slow_case, local):
     """The fixed release may be quicker for a reason of its own. A upatch on
     this function cannot stop that, so the author must not be asked to; and

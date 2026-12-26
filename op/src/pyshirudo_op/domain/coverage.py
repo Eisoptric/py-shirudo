@@ -124,8 +124,8 @@ def with_unsettled(coverage, count):
     if not count or coverage is None:
         return coverage
     gap = {"kind": ATTEMPT, "name": f"{count} attack(s)",
-           "detail": "they hang or crash the call with and without the upatch, and nothing says "
-                     "whether that is this vulnerability"}
+           "detail": "they hang or crash the call, and nothing says whether that is this "
+                     "vulnerability, or crashed it once and not again"}
     return dict(coverage, gaps=coverage["gaps"] + [gap])
 
 

@@ -16,6 +16,7 @@ import importlib.util
 import json
 import os
 import re
+import select
 import signal
 import sys
 import time
@@ -24,6 +25,7 @@ CALL_TIMEOUT = 2          # seconds per call; catches a patch that hangs on an i
 WORKDIR = "/tmp/pyshirudo-case"
 MARKER = "PYSHIRUDO_RESULT "
 ENTERED = b"\n"            # what a child writes first, when the target function is entered
+CRASH_REPLAYS = 3         # how often a call that crashed is made again, to see it crash once more
 LOOKS = 8                 # how often a call that takes long is looked at: where is it now?
 
 
@@ -97,12 +99,12 @@ def _call(oracle, func, ctx, payload, blocked_type):
 def _hung_elsewhere(looks, code):
     """Was a call that ran out of time held up outside the target?
 
-    ``looks`` is what faulthandler wrote about the call at regular times.
+    ``looks`` is the stack of the call, written at regular times (``_watch``).
     Only the second half counts: a fixed release that "comes back in good
     time" has finished by then, so this is the time it did not need. A look
     whose stack was cut short may have the target further down, and no look
     at all says nothing: neither is held against the input."""
-    late = [look for number, look in enumerate(looks.split("Timeout (")[1:], 1)
+    late = [look for number, look in enumerate(looks.split("Stack (")[1:], 1)
             if number >= LOOKS / 2]
     names = {code.co_name, getattr(code, "co_qualname", code.co_name)}
 
@@ -123,14 +125,18 @@ def _try(oracle, func, ctx, payload, blocked_type):
     """
     read_end, write_end = os.pipe()
     looks_read, looks_write = os.pipe()
+    # Until the child is ready to be looked at, a look must not end it.
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)
     pid = os.fork()
     if pid == 0:
         code = 0
         try:
             os.close(read_end)
             os.close(looks_read)
-            # Written by a thread of its own, so it also works while C code holds the call.
-            faulthandler.dump_traceback_later(CALL_TIMEOUT / LOOKS, repeat=True, file=looks_write)
+            # A handler in C, so it also works while C code holds the call. In the thread
+            # it looks at: ``dump_traceback_later`` reads the stack from another one while
+            # it changes, and that crashed one long call in five.
+            faulthandler.register(signal.SIGUSR1, file=looks_write, all_threads=False)
             signal.signal(signal.SIGALRM, signal.SIG_DFL)  # the alarm kills a child that hangs
             signal.alarm(CALL_TIMEOUT)
             started = time.monotonic()
@@ -146,7 +152,7 @@ def _try(oracle, func, ctx, payload, blocked_type):
             os._exit(code)
     os.close(write_end)
     os.close(looks_write)
-    said = _read_all(read_end)
+    said = _watch(pid, read_end)
     looks = _read_all(looks_read).decode("utf-8", "replace")
     _, status = os.waitpid(pid, 0)
     hung = os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGALRM
@@ -163,6 +169,38 @@ def _try(oracle, func, ctx, payload, blocked_type):
         if hung and outcome["reached"] and _hung_elsewhere(looks, func.__code__):
             outcome["elsewhere"] = True
     return outcome
+
+
+def _try_until_sure(oracle, func, ctx, payload, blocked_type):
+    """``_try``, but a crash counts only if it happens again.
+
+    A process can die for a reason that is not the input. A call that crashed
+    is made again, at most ``CRASH_REPLAYS`` times. The first crash among
+    those settles it. If none crashes, what the last one did is reported, with
+    the crash on record as ``crashed_once``: it may still have been real."""
+    first = _try(oracle, func, ctx, payload, blocked_type)
+    if first["kind"] != "crashed":
+        return first
+    for _ in range(CRASH_REPLAYS):
+        again = _try(oracle, func, ctx, payload, blocked_type)
+        if again["kind"] == "crashed":
+            return first
+    return dict(again, crashed_once=first["detail"])
+
+
+def _watch(pid, descriptor):
+    """What the child says until it ends. It is asked for its stack at regular times."""
+    said, due = b"", time.monotonic() + CALL_TIMEOUT / LOOKS
+    while True:
+        ready, _, _ = select.select([descriptor], [], [], max(0, due - time.monotonic()))
+        if ready:
+            chunk = os.read(descriptor, 65536)
+            if not chunk:
+                return said
+            said += chunk
+        if time.monotonic() >= due:
+            os.kill(pid, signal.SIGUSR1)    # not reaped yet, so the number is still its own
+            due += CALL_TIMEOUT / LOOKS
 
 
 def _read_all(descriptor):
@@ -223,7 +261,7 @@ def run(job):
         """Every payload of every group, once: {group: [outcome, ...]}."""
         outcomes = {}
         for group, payloads in job["payloads"].items():
-            outcomes[group] = [_try(oracle, func, ctx, payload, UpatchBlocked)
+            outcomes[group] = [_try_until_sure(oracle, func, ctx, payload, UpatchBlocked)
                                for payload in payloads]
         return outcomes
 

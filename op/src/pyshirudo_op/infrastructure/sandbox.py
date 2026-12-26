@@ -53,7 +53,8 @@ def _parse(stdout, stderr, what):
 def _time_for(payloads, at_least):
     """Seconds a run may take: every payload is run twice, and each call may
     use all of its own time. An exploit that hangs the target is a payload
-    like any other, so a run full of them must not be cut short."""
+    like any other, so a run full of them must not be cut short. A call that
+    crashed is made again, which ends at the next crash: seldom more than once."""
     calls = 2 * sum(len(group) for group in payloads.values())
     return max(at_least, 30 + calls * (CALL_TIMEOUT + 0.5))
 

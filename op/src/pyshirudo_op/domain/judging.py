@@ -16,7 +16,8 @@ right for its own advisory can still refuse an image that the PNG reader
 loads perfectly well.
 """
 
-from pyshirudo_op.domain.outcome import describe, died, entered_the_target, held_up_elsewhere
+from pyshirudo_op.domain.outcome import crashed_once, describe, died, entered_the_target
+from pyshirudo_op.domain.outcome import held_up_elsewhere
 from pyshirudo_op.domain.outcome import is_exploited, is_ordinary, refused_an_attack, same_behaviour
 from pyshirudo_op.domain.outcome import same_on_both_releases, survives, works
 from pyshirudo_op.errors import ForgeError
@@ -161,6 +162,9 @@ UNSETTLED = "unsettled: it hangs or crashes either way, and there is no fixed re
 # The fixed release does come back, but it may be quicker for another reason:
 # the target was entered and left, and the time was spent after that.
 ELSEWHERE = "unsettled: it hangs outside the target, with and without the upatch"
+# A crash that does not happen again proves nothing, but may have been real.
+SPORADIC = "unsettled: it crashed once and not again"
+OPEN_QUESTIONS = (UNSETTLED, ELSEWHERE, SPORADIC)
 
 
 def judge_red(result, reference=None):
@@ -177,6 +181,7 @@ def judge_red(result, reference=None):
     the oracle can say nothing: if the fixed release does come back from
     that input, the hang or the crash is the vulnerability. Unless the call
     had left the target and was held up outside it: that stays unsettled.
+    So does an input with which a call crashed once and not again.
     """
     groups = result["groups"]
     fixed_groups = reference["groups"] if reference else {}
@@ -211,6 +216,9 @@ def judge_red(result, reference=None):
             bypasses.append(row["payload"])      # an input that hangs the upatch is a finding too
             note("bypass", row, f"{CONFIRMED}: hangs the upatch" if after["kind"] == "timeout"
                  else f"{CONFIRMED}: crashes with the upatch")
+        elif crashed_once(before) or crashed_once(after):
+            rejected += 1
+            note("bypass", row, SPORADIC)
         elif died(before) and died(after):
             rejected += 1
             note("bypass", row, ELSEWHERE if held_up_elsewhere(before) else UNSETTLED)

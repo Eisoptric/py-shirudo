@@ -636,7 +636,7 @@ class Forge:
         return sum(1 for entry in self.record if entry.get("patch") == self.patch
                    for attempt in ((entry.get("red_attempts") or [])
                                    + (entry.get("exam_attempts") or []))
-                   if attempt["verdict"] in (judging.UNSETTLED, judging.ELSEWHERE))
+                   if attempt["verdict"] in judging.OPEN_QUESTIONS)
 
     def held_at_least_once(self):
         for entry in self.record:

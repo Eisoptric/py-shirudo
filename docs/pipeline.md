@@ -315,6 +315,12 @@ left it, and spent the second half of its time elsewhere, the attempt is
 `unsettled`: blue is not asked to stop it, nobody calls it stopped, and it
 goes on record as a gap in the coverage.
 
+A crash counts only if it happens again. A process can die for a reason that
+is not the input, so a call that crashed is made up to three more times. One
+more crash settles it. If there is none, what the last call did is what
+counts, and a red attempt that is not a finding by that is `unsettled` as
+well, not discarded: a fault in memory does not show every time.
+
 The harness also records whether a call
 entered the target function: a confirmed exploit that never does ends the
 run as `target_insufficient`, because no upatch on that function can stop

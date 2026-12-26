@@ -15,6 +15,8 @@ An outcome is a small dictionary:
                 it is allowed
     elsewhere   for "timeout": True if the call had entered the target
                 function and left it, and was held up outside it
+    crashed_once  how the process ended the first time, if the call crashed
+                once and not again; the rest says what it did after that
 
 A row pairs one payload with two outcomes: ``original`` (no upatch) and
 ``patched`` (the candidate loaded).
@@ -53,6 +55,11 @@ def works(outcome, fixed=None):
 
 def held_up_elsewhere(outcome):
     return bool(outcome.get("elsewhere"))
+
+
+def crashed_once(outcome):
+    """It crashed, and did not when it was made again."""
+    return "crashed_once" in outcome
 
 
 def survives(outcome):
