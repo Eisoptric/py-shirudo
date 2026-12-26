@@ -33,8 +33,9 @@ kept in the data directory:
 | --- | --- | --- |
 | Model service, model, effort | Claude Code, medium | who answers, and how hard it thinks |
 | Minutes between passes | 30 | how often the pipeline looks for new advisories |
-| Minutes in observe mode | 15 | The least time before a upatch enforces by itself, and only with the calls below and none of them refused. Empty requires a person's approval for each one. |
-| Real calls in observe mode | 300 | How often the guarded function must have been called, over all processes. Never called means it keeps observing. |
+| A upatch goes live by itself after | both | `both`: the time and the requests below. `calls`: the requests alone. `time`: the time alone. Or never, and a person approves each one. **By time alone a upatch whose function was never called goes live untested**; a notice says so. |
+| Minutes in observe mode | 15 | Counted from the first report that it is loaded. |
+| Ordinary requests that pass | 300 | Real calls of the guarded function it would not have refused, over all processes. |
 | Functions built at the same time | 0 | 0 for all of them |
 | Model calls per pass | 0 | 0 for no limit |
 
@@ -184,6 +185,7 @@ A notice is written when a upatch
 | `failing` | was taken out of less than half of its processes for failing by itself |
 | `withdrawn` | failed by itself in half of its processes or more, and was withdrawn from all |
 | `copy` | (no upatch) the tree could not be copied to where targets read it |
+| `untested` | went live by time alone, and its function had never been called |
 | `key` | (no upatch) the signing key was replaced |
 
 Under Settings, a webhook URL makes the operator also POST each one as JSON:
@@ -252,7 +254,7 @@ admin token for reads and writes. The Vite development proxy runs on
    The operator refuses to sign an existing unverified tree on restart.
 3. Review the model destination and re-enter the key. Unbound legacy keys and
    unconfirmed auto-promotion timers are ignored. A new data directory enforces
-   after 15 minutes and 300 real calls of observation: leave observation minutes blank, and save,
+   after 15 minutes and 300 real calls of observation: choose that a person approves, and save,
    to review each upatch before promoting.
 4. Keep source reporting off until you have checked what will be sent. Test
    on synthetic data, withdraw the guard and verify the original behavior.
@@ -265,5 +267,5 @@ admin token for reads and writes. The Vite development proxy runs on
 缺少可信公鑰、金鑰不符或既有發布資料未通過驗證時，請先停止部署並從可信備份還原。
 
 重新確認模型端點並輸入金鑰。新的資料目錄預設至少觀察 15 分鐘並累積 300 次真實呼叫後自動轉強制，期間有「本來會擋」的呼叫則暫停；
-觀察時間留空並儲存，代表必須人工批准。先用合成資料驗證
+選「不自動，由人批准」並儲存，就必須人工批准。先用合成資料驗證
 觀察、批准和撤回，再決定是否啟用應用程式原始碼分享。

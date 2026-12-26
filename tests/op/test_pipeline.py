@@ -501,7 +501,7 @@ def _report(tmp_path, upatches):
     return str(inv)
 
 
-def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999, calls=300):
+def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999, calls=300, by="both"):
     """One check. ``observed_ago``: when a process was first seen to run it,
     set by hand; without it that is what earlier checks wrote down."""
     import time
@@ -512,7 +512,7 @@ def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999
         payload = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].payload_sha256
         (work / "observed.json").write_text(json.dumps(
             {"fix-1": {"payload_sha256": payload, "since": time.time() - observed_ago, "calls": {"earlier": calls}}}))
-    args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after)
+    args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after, promote_by=by)
     lines = []
     promote.promote_soaked(args, lines.append)
     mode = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].mode
@@ -650,6 +650,23 @@ def test_a_upatch_nobody_called_keeps_observing(tmp_path):
 def test_enough_calls_do_not_shorten_the_time(tmp_path):
     tree, op = _observed_tree(tmp_path)
     assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=10**6), observed_ago=100)[0] == "observe"
+
+
+@pytest.mark.parametrize("by, ago, calls, mode", [
+    ("time", 700, 0, "enforce"), ("time", 100, 10**6, "observe"),
+    ("calls", 0, 300, "enforce"), ("calls", 99999, 299, "observe"),
+    ("both", 700, 300, "enforce"), ("both", 700, 299, "observe"), ("both", 100, 300, "observe")])
+def test_what_decides_can_be_chosen(tmp_path, by, ago, calls, mode):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=ago, calls=calls, by=by)[0] == mode
+    told = [notice["kind"] for notice in json_files.load(str(tmp_path / "work" / "notices.json"), [])]
+    assert told == (["untested"] if mode == "enforce" and not calls else [])
+
+
+@pytest.mark.parametrize("by", ["time", "calls", "both"])
+def test_whatever_decides_one_refusal_holds_it(tmp_path, by):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 1), observed_ago=99999, calls=10**6, by=by)[0] == "observe"
 
 
 def test_calls_add_up_over_processes_and_restarts(tmp_path):

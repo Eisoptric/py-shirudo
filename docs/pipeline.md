@@ -80,6 +80,12 @@ Running unattended:
   that is never called keeps observing**, for as long as that lasts. That
   includes one that waits for a module nobody has imported: the first calls
   after the import are observed, not refused.
+- Which of the two is asked for can be chosen: both (the default), the calls
+  alone, or the time alone. **By time alone a upatch that was never called
+  enforces as well**, without having been tested on a single call. The
+  settings say so where it is chosen, the upatch's row says so while it waits,
+  and a notice says so when it happens. The time runs only while some process
+  has it loaded, so one whose module is not imported still waits.
 - Why 300: when none of n calls would have been refused, fewer than 3/n of
   calls like them would be, with 95% confidence (the rule of three). 300 says
   1 in 100, 3,000 says 1 in 1,000. It is about calls like those seen. The

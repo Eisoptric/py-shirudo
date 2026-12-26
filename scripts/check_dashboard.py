@@ -40,12 +40,20 @@ def check(browser, url, data, language, width):
         "secret => [localStorage, sessionStorage].some(s => JSON.stringify(s).includes(secret))", admin)
     assert admin not in page.url
     page.locator("nav.bar-nav > button").nth(1).click()
-    fieldset = page.locator("fieldset.limits input")
-    fieldset.first.wait_for()
-    assert fieldset.last.input_value() == "15"       # the default observation period, in minutes
+    minutes = page.locator('input[name="observe_minutes"]')
+    minutes.wait_for()
+    assert minutes.input_value() == "15"             # the default observation period
+    by = page.locator('select[name="promote_by"]')
+    assert by.input_value() == "both" and page.locator('input[name="promote_calls"]').input_value() == "300"
+    by.select_option("calls")
+    assert minutes.count() == 0
+    by.select_option("time")
+    assert page.locator('input[name="promote_calls"]').count() == 0
+    page.get_by_text("從沒被呼叫過的修補也會上線" if zh else "was never called goes live too").wait_for()
+    by.select_option("both")
     form = page.locator("form.form")
     form.locator("select").first.select_option("openai")
-    key_field = form.locator('input[type="password"]')
+    key_field = form.locator('input[type="password"]').first
     key_field.fill("placeholder")
     form.locator('input[inputmode="url"]').fill(f"https://example.invalid/{language}/{width}")
     assert key_field.input_value() == ""

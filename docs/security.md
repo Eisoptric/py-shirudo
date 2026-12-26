@@ -141,7 +141,8 @@ have signed blocks nothing.
   while it was observed, until a person decides. That finds a upatch that is
   too
   strict only if the observed traffic shows it. A upatch that no call reached
-  never enforces by itself, so it protects nothing until a person presses
+  never enforces by itself, unless the operator was set to go by time
+  alone, so it protects nothing until a person presses
   Enforce. Nothing covers a false positive that
   first comes up after that. A upatch that fails by itself is
   withdrawn: see [After it enforces](pipeline.md#after-it-enforces), also for how
@@ -175,8 +176,8 @@ have signed blocks nothing.
   saved key unless a new one is supplied. Only the default OpenAI URL may use
   the fallback environment keys. Report and model requests require HTTPS
   outside loopback and do not follow redirects.
-- New installations promote a upatch after 300 real calls and at least 15 minutes in observe mode. Leave
-  the observation minutes empty to require a person for each one; a saved
+- New installations promote a upatch after 300 real calls and at least 15 minutes in observe mode. A person
+  can be required for each one in the settings; a saved
   choice is kept. Restarting verifies an existing tree and checks the active
   public key. The target ignores the old unsigned environment flag.
 - Keep the local data directory out of repositories and backups shared with

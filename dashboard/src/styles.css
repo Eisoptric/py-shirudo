@@ -489,3 +489,5 @@ body { overflow-x: clip; }
 }
 
 footer { overflow-wrap: anywhere; }
+
+.warn-text { color: var(--warn); }

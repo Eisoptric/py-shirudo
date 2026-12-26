@@ -111,7 +111,7 @@ export const HELP = {
     operate: [
       ["dl", [
         ["立即掃描", "不等下一輪，馬上開始。"],
-        ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設要至少 15 分鐘而且有 300 次真實呼叫才自動轉強制，從沒被呼叫就一直觀察；在「設定」把觀察分鐘數留空，就改由人工確認。"],
+        ["轉強制", "讓一個觀察中的修補立刻開始擋，不必等觀察期滿。預設要至少 15 分鐘而且有 300 次真實呼叫才自動轉強制，從沒被呼叫就一直觀察。在「設定」可以改成只看時間、只看次數，或改由人工確認。只看時間的話，沒被呼叫過的修補也會上線。"],
         ["重新觀察", "觀察期間只要有一次「本來會擋」的呼叫，或修補本身出錯一次，修補就會暫停，不會自動轉強制。確認那些呼叫後按這裡，已記錄的不再計入，觀察期從頭算起。若確認是攻擊，直接按「轉強制」。"],
         ["撤回", "從 tree 移除一個修補。各副本會在幾秒內卸載，函式恢復原狀。"],
         ["設定", "選擇模型服務（Claude Code 登入、OpenAI 相容 API、Claude API），以及管線一次做多少。"],
@@ -140,7 +140,7 @@ export const HELP = {
       ["p", "完整的清單在專案的 docs/security.md。"],
     ],
     about: { version: "版本", pid: "行程編號", data: "資料目錄", url: "這個服務", tree: "Tree 位置（給 Target 用）",
-      key: "簽章金鑰指紋", unsigned: "未簽章", model: "模型", interval: "掃描間隔", soak: "自動強制的條件", soak_is: (t, n) => `至少 ${t}與 ${n} 次真實呼叫`,
+      key: "簽章金鑰指紋", unsigned: "未簽章", model: "模型", interval: "掃描間隔", soak: "自動強制的條件", soak_is: { both: (t, n) => `至少 ${t}與 ${n} 次正常請求`, calls: (t, n) => `${n} 次正常請求`, time: (t) => t },
       never: "不自動轉強制", jobs: "同時建置", budget: "每輪呼叫上限", unlimited: "不限",
       docs: "文件", docsText: "專案裡的 README.md、docs/（管線、操作、格式、資安模型）和 deploy/README.md（加進服務）。" },
   },
@@ -253,7 +253,7 @@ export const HELP = {
     operate: [
       ["dl", [
         ["Scan now", "Start a pass without waiting for the next one."],
-        ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 300 real calls and at least 15 minutes; one that is never called keeps observing. Leave the minutes empty under Settings to require a person for each one."],
+        ["Enforce", "Make an observing upatch refuse calls now, without waiting for the observation period. By default a upatch enforces by itself after 300 real calls and at least 15 minutes; one that is never called keeps observing. Settings can make it the time alone, the calls alone, or a person. By time alone, one that was never called goes live too."],
         ["Observe again", "One call a upatch would have refused, or on which it failed by itself, holds it: it does not enforce by itself. After checking those calls, this sets them aside and starts the period over. If they were attacks, press Enforce instead."],
         ["Withdraw", "Remove a upatch from the tree. Copies unload it within seconds and the function is as it was."],
         ["Settings", "Choose the model service (Claude Code login, an OpenAI-compatible API, the Claude API) and how much the pipeline does at once."],
@@ -282,7 +282,7 @@ export const HELP = {
       ["p", "The full list is in docs/security.md in the project."],
     ],
     about: { version: "Version", pid: "Process id", data: "Data directory", url: "This service", tree: "Tree location (for targets)",
-      key: "Signing key fingerprint", unsigned: "unsigned", model: "Model", interval: "Scan interval", soak: "Enforces by itself after", soak_is: (t, n) => `at least ${t} and ${n} real calls`,
+      key: "Signing key fingerprint", unsigned: "unsigned", model: "Model", interval: "Scan interval", soak: "Enforces by itself after", soak_is: { both: (t, n) => `at least ${t} and ${n} ordinary requests`, calls: (t, n) => `${n} ordinary requests`, time: (t) => t },
       never: "never enforces on its own", jobs: "Built at once", budget: "Model calls per pass", unlimited: "no limit",
       docs: "Documents", docsText: "In the project: README.md, docs/ (pipeline, operating, formats, security model) and deploy/README.md (adding it to a service)." },
   },

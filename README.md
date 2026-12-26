@@ -28,7 +28,7 @@ The script creates a temporary signing key. It keeps a reference to a synthetic 
 | Explicit approval | Raises `UpatchBlocked` | Returns 15 |
 | Withdraw | Returns −5 again | Returns 15 |
 
-The script approves its own synthetic example at once. A running operator, by default, makes a upatch enforce **after 300 real calls and at least 15 minutes in observe mode**; leave the minutes empty and each one waits for a person. The example measures behavior, not the effectiveness of a real vulnerability fix.
+The script approves its own synthetic example at once. A running operator, by default, makes a upatch enforce **after 300 real calls and at least 15 minutes in observe mode**; choose so in the settings and each one waits for a person. The example measures behavior, not the effectiveness of a real vulnerability fix.
 
 For a runtime-only install, use `python -m pip install ./spec ./target`. The wheel installs a startup hook. Without a configured tree or operator the engine stays idle. See [target configuration](deploy/README.md).
 

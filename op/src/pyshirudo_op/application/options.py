@@ -25,6 +25,7 @@ class Options:
     every: int = 1800                     # seconds between passes
     promote_after: int | None = 900       # seconds observed before a upatch enforces; None: a person promotes
     promote_calls: int = 300              # real calls observed before a upatch enforces, at least 1
+    promote_by: str = "both"              # which of the two decides: "calls", "time" or "both"
     notify_url: str = None                # where notices are sent; None keeps them on the dashboard
     no_scan: bool = False                 # serve only: run no passes
     unsigned: bool = False                # legacy input, rejected by the service

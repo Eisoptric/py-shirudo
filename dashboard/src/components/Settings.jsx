@@ -10,7 +10,8 @@ export default function Settings({ current, keys, signer, onClose, onSaved }) {
     model: current.model, api_key: "", clear_key: false,
     jobs: String(current.jobs ?? 0), budget_calls: String(current.budget_calls ?? 0),
     every_minutes: String(Math.round((current.every ?? 1800) / 60)),
-    observe_minutes: (current.promote_after ?? -1) < 0 ? "" : String(Math.round((current.promote_after ?? -1) / 60)),
+    observe_minutes: (current.promote_after ?? -1) < 0 ? "15" : String(Math.round(current.promote_after / 60)),
+    promote_by: (current.promote_after ?? -1) < 0 ? "person" : current.promote_by || "both",
     promote_calls: String(current.promote_calls ?? 300),
     notify_url: "", clear_notify: false,
     effort: current.effort || "medium",
@@ -28,8 +29,9 @@ export default function Settings({ current, keys, signer, onClose, onSaved }) {
     const body = { backend: form.backend, model: form.model, effort: form.effort,
       jobs: whole(form.jobs || "0"), budget_calls: whole(form.budget_calls || "0"),
       every: minutes(form.every_minutes || "30"),
-      // Left empty: a upatch stays in observe mode until a person promotes it.
-      promote_after: form.observe_minutes.trim() === "" ? -1 : minutes(form.observe_minutes),
+      // -1: a upatch stays in observe mode until a person promotes it.
+      promote_after: form.promote_by === "person" ? -1 : minutes(form.observe_minutes || "15"),
+      ...(form.promote_by === "person" ? {} : { promote_by: form.promote_by }),
       promote_calls: whole(form.promote_calls || "300") };
     if (form.clear_notify) body.clear_notify = true;
     else if (form.notify_url.trim()) body.notify_url = form.notify_url;
@@ -132,14 +134,20 @@ export default function Settings({ current, keys, signer, onClose, onSaved }) {
               <input value={form.every_minutes} onChange={set("every_minutes")} inputMode="numeric" />
               <small>{t("set_every_hint")}</small>
             </label>
-            <label>{t("set_observe")}
-              <input value={form.observe_minutes} onChange={set("observe_minutes")} inputMode="numeric" />
+            <label>{t("set_by")}
+              <select name="promote_by" value={form.promote_by} onChange={set("promote_by")}>
+                {["both", "calls", "time", "person"].map((by) => <option key={by} value={by}>{t(`by_${by}`)}</option>)}
+              </select>
+              <small className={form.promote_by === "time" ? "warn-text" : ""}>{t(`by_${form.promote_by}_hint`)}</small>
+            </label>
+            {["both", "time"].includes(form.promote_by) && <label>{t("set_observe")}
+              <input name="observe_minutes" value={form.observe_minutes} onChange={set("observe_minutes")} inputMode="numeric" />
               <small>{t("set_observe_hint")}</small>
-            </label>
-            <label>{t("set_calls")}
-              <input value={form.promote_calls} onChange={set("promote_calls")} inputMode="numeric" />
+            </label>}
+            {["both", "calls"].includes(form.promote_by) && <label>{t("set_calls")}
+              <input name="promote_calls" value={form.promote_calls} onChange={set("promote_calls")} inputMode="numeric" />
               <small>{t("set_calls_hint")}</small>
-            </label>
+            </label>}
             <label>{t("set_effort")}
               <select value={form.effort} onChange={set("effort")}>
                 {(current.efforts || ["low", "medium", "high"]).map((name) => <option key={name}>{name}</option>)}

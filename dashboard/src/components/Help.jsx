@@ -42,7 +42,7 @@ export default function Help({ state, onClose }) {
     [a.pid, operator.pid],
     [a.model, `${settings.model} (${settings.backend})`],
     [a.interval, span(operator.interval)],
-    [a.soak, operator.soak == null ? a.never : a.soak_is(span(operator.soak), operator.soak_calls)],
+    [a.soak, operator.soak == null ? a.never : a.soak_is[operator.soak_by](span(operator.soak), operator.soak_calls)],
     [a.jobs, operator.jobs || a.unlimited],
     [a.budget, operator.budget || a.unlimited],
   ];

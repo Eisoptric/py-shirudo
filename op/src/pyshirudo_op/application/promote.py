@@ -1,10 +1,12 @@
 """From observing to enforcing, without a person.
 
-A upatch is promoted when all of this holds:
+A upatch is promoted when all of this holds. ``promote_by`` says whether the
+first, the second or both of the first two are asked for; both is the default:
 
 - the function it guards was really called while processes observed it, at
-  least ``promote_calls`` times over all of them. Time alone never promotes:
-  a upatch nobody's traffic reached has shown nothing, and keeps observing;
+  least ``promote_calls`` times over all of them. A upatch nobody's traffic
+  reached has shown nothing. By time alone it enforces all the same: that is
+  what choosing it means, and a notice says so when it happens;
 - processes have been seen to run it for ``promote_after`` seconds (15 minutes
   unless the operator was told otherwise; ``None`` leaves every promotion to
   a person), so that a burst of calls is not enough either. The clock starts
@@ -67,6 +69,21 @@ def _of(report, upatch, name):
     """process -> how many ``name`` it counted while it observed this payload."""
     counts = report["counts"].get((upatch.payload_sha256, "observe"), {})
     return {process: count[name] for process, count in counts.items()}
+
+
+BY = ("both", "calls", "time")
+
+
+def _ready(args, seconds, calls):
+    return ((args.promote_by == "calls" or seconds >= args.promote_after)
+            and (args.promote_by == "time" or calls >= args.promote_calls))
+
+
+def _progress(args, seconds, calls):
+    """How far it is, in words."""
+    of_time = "" if args.promote_by == "calls" else f" of {args.promote_after}s"
+    of_calls = "" if args.promote_by == "time" else f" of {args.promote_calls}"
+    return f"{seconds}s{of_time} and {calls}{of_calls} real calls observed"
 
 
 def calls_seen(entry):
@@ -190,14 +207,17 @@ def _promote(args, log):
                             f"observed on {upatch.target}: it kept failing by itself. No call was "
                             "harmed. It does not enforce by itself; withdraw it.", upatch,
                             once=f"broken|{upatch.id}|{upatch.payload_sha256}")
-        elif observed_for < args.promote_after or called < args.promote_calls:
-            log(f"promote: {upatch.id} waits: {observed_for}s of {args.promote_after}s and "
-                f"{called} of {args.promote_calls} real calls observed, none refused")
+        elif not _ready(args, observed_for, called):
+            log(f"promote: {upatch.id} waits: {_progress(args, observed_for, called)}, none refused")
         else:
             publish.enforce(tree, upatch)
             promoted.append(upatch.id)
             log(f"promote: {upatch.id} now enforces after {observed_for}s and {called} real "
                 "calls in observe mode")
+            if not called:
+                notices.add(args, "untested", f"{upatch.id} now enforces on {upatch.target} because "
+                            "its time was up. The function was never called while it was observed, so "
+                            "nothing is known about ordinary calls. Watch the first ones.", upatch)
     if observed != observed_before:
         json_files.save(os.path.join(args.work, OBSERVED), observed)
     if held != held_before:

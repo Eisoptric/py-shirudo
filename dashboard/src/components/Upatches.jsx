@@ -3,7 +3,7 @@ import { short } from "../api.js";
 import Badge from "./Badge.jsx";
 import { PartialBadge } from "./Coverage.jsx";
 
-export default function Upatches({ tree, soakCalls, now, onOpen, onAct, busy }) {
+export default function Upatches({ tree, soakCalls, soakBy, now, onOpen, onAct, busy }) {
   const { t, span } = useLang();
   if (!tree.upatches.length) return <p className="empty">{t("no_upatches")}</p>;
   return (
@@ -26,8 +26,9 @@ export default function Upatches({ tree, soakCalls, now, onOpen, onAct, busy }) 
             <td className="num">{u.hits > 0 ? <b>{u.hits}</b> : 0}</td>
             <td>{u.mode === "observe"
               ? u.held ? <><Badge tone="warn">{t("held")}</Badge><div className="sub wide">{u.held.hits > 0 && t("held_hits", { n: u.held.hits })}{u.held.faults > 0 && t("held_faults", { n: u.held.faults })}{t("held_look")}</div></>
-              : (u.enforce_at ? <>{t("enforce_calls", { n: u.calls, of: soakCalls })}
-                {u.enforce_at > now && <div className="sub">{t("enforce_in", { t: span(u.enforce_at - now) })}</div>}</>
+              : (u.enforce_at ? <>{soakBy === "time" ? t("enforce_time", { t: span(Math.max(0, u.enforce_at - now)) }) : t("enforce_calls", { n: u.calls, of: soakCalls })}
+                {soakBy === "both" && u.enforce_at > now && <div className="sub">{t("enforce_in", { t: span(u.enforce_at - now) })}</div>}
+                {soakBy === "time" && <div className={u.calls ? "sub" : "sub wide warn-text"}>{t(u.calls ? "enforce_seen" : "enforce_untested", { n: u.calls })}</div>}</>
                 : t(u.enforces_by_itself ? "enforce_unseen" : "enforce_manual"))
               : "—"}</td>
             <td className="actions">

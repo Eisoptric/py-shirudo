@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 
+from pyshirudo_op.application import promote
 from pyshirudo_op.infrastructure import models, webhook
 from pyshirudo_op.interface.service.util import load_json, read
 
@@ -46,6 +47,7 @@ class Settings:
                 "every": saved.get("every", self.defaults["every"]),
                 "promote_after": promotion,
                 "promote_calls": saved.get("promote_calls", self.defaults["promote_calls"]),
+                "promote_by": saved.get("promote_by", self.defaults["promote_by"]),
                 "notify_url": saved.get("notify_url", self.defaults["notify_url"]),
                 "effort": saved.get("effort") or self.defaults["effort"]}
 
@@ -108,6 +110,9 @@ class Settings:
             if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
                 raise ValueError(f"{name} must be a whole number from {least} to {most}")
             limits[name] = value
+        limits["promote_by"] = body.get("promote_by", current["promote_by"])
+        if limits["promote_by"] not in promote.BY:
+            raise ValueError("a upatch enforces by calls, by time or by both")
         notify = current["notify_url"]
         if body.get("clear_notify"):
             notify = ""
@@ -134,7 +139,7 @@ class Settings:
         self.args.jobs, self.args.budget_calls = saved["jobs"], saved["budget_calls"]
         self.args.every, self.args.effort = saved["every"], saved["effort"]
         # -1 means never: a person promotes each upatch.
-        self.args.promote_calls = saved["promote_calls"]
+        self.args.promote_calls, self.args.promote_by = saved["promote_calls"], saved["promote_by"]
         self.args.notify_url = saved["notify_url"] or None
         self.args.promote_after = None if saved["promote_after"] < 0 else saved["promote_after"]
 

@@ -799,6 +799,10 @@ def test_how_many_calls_are_needed_is_a_setting_of_at_least_one(op):
     dashboard = {"X-Pyshirudo": "dashboard"}
     assert call(op, "POST", "/api/settings", {"promote_calls": 3000}, dashboard)[0] == 200
     assert op.args.promote_calls == 3000
+    assert op.args.promote_by == "both"
+    assert call(op, "POST", "/api/settings", {"promote_by": "time"}, dashboard)[0] == 200
+    assert op.args.promote_by == "time" and op.args.promote_calls == 3000
+    assert call(op, "POST", "/api/settings", {"promote_by": "never"}, dashboard)[0] == 400
     for wrong in (0, -1, "300", True):
         assert call(op, "POST", "/api/settings", {"promote_calls": wrong}, dashboard)[0] == 400
 

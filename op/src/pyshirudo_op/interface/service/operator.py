@@ -48,7 +48,7 @@ class Operator(Settings, Views):
                          "every": args.every, "effort": args.effort,
                          "promote_after": -1 if args.promote_after is None
                          else args.promote_after,
-                         "promote_calls": args.promote_calls,
+                         "promote_calls": args.promote_calls, "promote_by": args.promote_by,
                          "notify_url": args.notify_url or ""}
         self.apply_settings()
         args.paused_reason = self.paused
