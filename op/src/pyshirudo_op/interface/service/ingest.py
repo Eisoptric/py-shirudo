@@ -56,7 +56,7 @@ class LogIngest:
 _EVENTS = {
     "report", "heartbeat", "tree_accepted", "tree_refused", "upatch_loaded",
     "upatch_unloaded", "upatch_pending", "upatch_refused", "upatch_blocked",
-    "upatch_would_block", "engine_started", "engine_error", "report_failed",
+    "upatch_would_block", "upatch_fault", "engine_started", "engine_error", "report_failed",
 }
 _FIELDS = {
     "event", "instance", "host", "service", "version", "pid", "started", "ts",

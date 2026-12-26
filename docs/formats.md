@@ -159,6 +159,7 @@ a producer or inspect arbitrary fragments from an untrusted application.
 | `upatch_pending` | its module is not imported yet, or its function is taken |
 | `upatch_refused` | it will not be loaded: not selected, source mismatch, gate, signature |
 | `upatch_would_block`, `upatch_blocked` | it refused a call (observe, enforce) |
+| `upatch_fault` | the upatch failed by itself; once per kind of exception (`category`). In observe mode the call got the original's answer |
 | `report_failed`, `engine_error` | something on the engine's side failed; the application was not disturbed |
 
 ## A case

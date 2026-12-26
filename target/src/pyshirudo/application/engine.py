@@ -56,6 +56,7 @@ class Engine:
         self._interval = None
         self.reporters = []      # objects with write(): tell someone what this process runs
         self.hits = {}           # upatch id -> times it refused, or would have
+        self.faults = {}         # upatch id -> times it failed by itself
 
     # -- state ------------------------------------------------------------
 
@@ -77,7 +78,8 @@ class Engine:
                 "verifier": getattr(self.verifier, "name", type(self.verifier).__name__),
                 "loaded": [
                     {"id": i.upatch_id, "target": i.target, "payload_sha256": i.payload_sha256,
-                     "mode": i.mode, "hits": self.hits.get(i.upatch_id, 0)}
+                     "mode": i.mode, "hits": self.hits.get(i.upatch_id, 0),
+                     "faults": self.faults.get(i.upatch_id, 0)}
                     for i in self.applied.values()
                 ],
                 "not_loaded": [
@@ -169,6 +171,7 @@ class Engine:
             breaker=Breaker(self.threshold, self.window),
             on_block=lambda exc: self._blocked(op, exc),
             on_trip=lambda exc: self._trip(holder[0], exc),
+            on_fault=lambda exc: self._faulted(op, exc),
             observe=op.mode == "observe",
         )
         holder.append(installed)
@@ -182,6 +185,12 @@ class Engine:
         self.hits[op.id] = self.hits.get(op.id, 0) + 1
         self.emit("upatch_would_block" if op.mode == "observe" else "upatch_blocked",
                   id=op.id, target=op.target, reason=str(exc))
+
+    def _faulted(self, op, exc):
+        self.faults[op.id] = self.faults.get(op.id, 0) + 1
+        # Type only: the message may quote the input.
+        self._note_once("upatch_fault", op.id, op.payload_sha256, type(exc).__name__,
+                        target=op.target, mode=op.mode)
 
     def reconcile(self):
         """One pass: take a newer tree if there is one, then unload and load

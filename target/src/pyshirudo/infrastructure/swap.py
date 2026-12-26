@@ -18,7 +18,7 @@ from pyshirudo.domain.breaker import Handle
 
 _FACTORY = "__pyshirudo_factory__"
 _EXC = "__pyshirudo_exc__"
-_BOX = "__pyshirudo_box__"
+_CALL = "__pyshirudo_call__"
 _KIND_FLAGS = (
     inspect.CO_VARARGS | inspect.CO_VARKEYWORDS | inspect.CO_GENERATOR
     | inspect.CO_COROUTINE | inspect.CO_ASYNC_GENERATOR
@@ -39,11 +39,18 @@ class _RewriteReserved(ast.NodeTransformer):
     def visit_Call(self, node):
         if self.observe and isinstance(node.func, ast.Name) and node.func.id == "original":
             node.func = self._handle("observed_call")
-            node.args = [ast.Name(id=_BOX, ctx=ast.Load())] + [self.visit(a) for a in node.args]
+            node.args = [ast.Name(id=_CALL, ctx=ast.Load())] + [self.visit(a) for a in node.args]
             for keyword in node.keywords:
                 self.generic_visit(keyword)
             return node
         return self.generic_visit(node)
+
+    def visit_Raise(self, node):
+        self.generic_visit(node)
+        if node.exc is not None:
+            node.exc = ast.copy_location(ast.Call(
+                func=self._handle("deliberate"), args=[node.exc], keywords=[]), node.exc)
+        return node
 
     def visit_Name(self, node):
         if node.id in gate.RESERVED and isinstance(node.ctx, ast.Load):
@@ -67,13 +74,6 @@ def _same_call(a):
     if a.kwarg:
         keywords.append(ast.keyword(arg=None, value=ast.Name(id=a.kwarg.arg, ctx=ast.Load())))
     return args, keywords
-
-
-def _through(handle, is_async, args, keywords):
-    """``<handle>.passthrough(box, <params>)``, awaited in a coroutine."""
-    call = ast.Call(func=handle("apassthrough" if is_async else "passthrough"),
-                    args=[ast.Name(id=_BOX, ctx=ast.Load())] + args, keywords=keywords)
-    return ast.Await(call) if is_async else call
 
 
 def _build(tree, handle_name, freevars, observe=False):
@@ -112,17 +112,20 @@ def _build(tree, handle_name, freevars, observe=False):
     )
     fn.body = [guarded]
     if observe:
-        # except ...: report; if <handle>.observing(exc): return <handle>.passthrough(box, <params>)
+        # except ...: report; if <handle>.observing(exc): return <handle>.passthrough(call)
         handle = lambda attr: ast.Attribute(  # noqa: E731
             value=ast.Name(id=handle_name, ctx=ast.Load()), attr=attr, ctx=ast.Load())
         args, keywords = _same_call(fn.args)
+        through = ast.Call(func=handle("apassthrough" if is_async else "passthrough"),
+                           args=[ast.Name(id=_CALL, ctx=ast.Load())], keywords=[])
         guarded.handlers[0].body.insert(1, ast.If(
             test=ast.Call(func=handle("observing"),
                           args=[ast.Name(id=_EXC, ctx=ast.Load())], keywords=[]),
-            body=[ast.Return(_through(handle, is_async, args, keywords))],
+            body=[ast.Return(ast.Await(through) if is_async else through)],
             orelse=[]))
-        fn.body.insert(0, ast.Assign(targets=[ast.Name(id=_BOX, ctx=ast.Store())],
-                                     value=ast.List(elts=[], ctx=ast.Load())))
+        fn.body.insert(0, ast.Assign(targets=[ast.Name(id=_CALL, ctx=ast.Store())],
+                                     value=ast.Call(func=handle("begin"), args=args,
+                                                    keywords=keywords)))
 
     if not freevars:
         module = ast.Module(body=[fn], type_ignores=[])
@@ -213,12 +216,13 @@ class Installed:
 
 
 def install(upatch_id, payload_sha256, source, func, *, target="", breaker,
-            on_block=lambda exc: None, on_trip=lambda exc: None, observe=False):
+            on_block=lambda exc: None, on_trip=lambda exc: None,
+            on_fault=lambda exc: None, observe=False):
     """Gate, compile, check and swap. Returns an ``Installed``.
 
     With ``observe`` the upatch refuses nothing: where it would raise
-    ``Blocked``, ``on_block`` is called and the call goes through as if
-    unpatched."""
+    ``Blocked``, or fails by itself, the callback is called and the call goes
+    through as if unpatched."""
     filename = f"<upatch:{upatch_id}>"
     tree = gate.check(source, filename)
 
@@ -249,7 +253,7 @@ def install(upatch_id, payload_sha256, source, func, *, target="", breaker,
     original.__kwdefaults__ = func.__kwdefaults__
     original.__qualname__ = func.__qualname__
 
-    handle = Handle(upatch_id, filename, original, breaker, on_block, on_trip, observe)
+    handle = Handle(upatch_id, filename, original, breaker, on_block, on_trip, observe, on_fault)
     # The handle stays in the module's globals after an unload: a frame that
     # is still running the upatch may reach for it on its way out.
     func.__globals__[handle_name] = handle

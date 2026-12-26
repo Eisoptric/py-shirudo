@@ -1,18 +1,11 @@
 """Per-upatch circuit breaker and the handle a loaded upatch calls into."""
 
 import collections
+import sys
 import threading
 import time
 
 from pyshirudo.errors import UpatchBlocked
-
-# Errors that mean the patch itself is broken, as opposed to errors the
-# patched function may legitimately raise.
-PROGRAMMING_ERRORS = (
-    TypeError, AttributeError, NameError, ImportError, RecursionError,
-    AssertionError,
-)
-
 
 class Breaker:
     """Trips after ``threshold`` recorded faults within ``window`` seconds."""
@@ -32,16 +25,36 @@ class Breaker:
             return len(self._hits) >= self.threshold
 
 
+class Call:
+    """One call in observe mode: its arguments as the caller gave them, and
+    what ``original`` did with them if the upatch got that far."""
+
+    __slots__ = ("args", "kwargs", "outcome")
+
+    def __init__(self, args, kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.outcome = None      # (True, result) or (False, exception)
+
+
 class Handle:
     """Injected into the target module's globals under a unique name.
 
     The installed code reaches ``Blocked`` and ``original`` through it, and
-    reports every exception that leaves the upatch to ``on_exception``.
+    reports every exception that leaves the upatch to it. Such an exception
+    is one of four things:
+
+    - a refusal: ``Blocked``, raised by this upatch;
+    - the original function's own, passing through;
+    - one the upatch raises with a ``raise`` statement, as an upatch does that
+      repeats the fixed function's body: ``deliberate`` has marked it;
+    - anything else is a fault: the upatch itself does not work.
     """
 
     Blocked = UpatchBlocked
 
-    def __init__(self, upatch_id, filename, original, breaker, on_block, on_trip, observe=False):
+    def __init__(self, upatch_id, filename, original, breaker, on_block, on_trip, observe=False,
+                 on_fault=lambda exc: None):
         self.observe = observe
         self.upatch_id = upatch_id
         self.filename = filename
@@ -49,6 +62,8 @@ class Handle:
         self.breaker = breaker
         self._on_block = on_block
         self._on_trip = on_trip
+        self._on_fault = on_fault
+        self._code = getattr(original, "__code__", None)
 
     def _own(self, exc):
         """True if ``exc`` was raised by this upatch's own code; anything from
@@ -60,32 +75,92 @@ class Handle:
             tb = tb.tb_next
         return tb.tb_frame.f_code.co_filename == self.filename
 
-    # Observe mode: the upatch decides, nothing is refused. The installed code
-    # routes its calls of ``original`` through ``observed_call`` so that, when
-    # it then raises Blocked, the result it already has is returned instead of
-    # running the original a second time.
+    def _from_original(self, exc):
+        """True if ``exc`` passed through the original function on its way."""
+        tb = exc.__traceback__
+        while tb is not None:
+            if tb.tb_frame.f_code is self._code:
+                return True
+            tb = tb.tb_next
+        if isinstance(exc, RecursionError):
+            # The stack is full. If the original is further up in it, the input
+            # nests that deep, and which function noticed is chance.
+            frame = sys._getframe()
+            while frame is not None:
+                if frame.f_code is self._code:
+                    return True
+                frame = frame.f_back
+        return False
 
-    def observed_call(self, box, *args, **kwargs):
-        result = self.original(*args, **kwargs)
+    def deliberate(self, exc):
+        """Every ``raise X`` in a upatch is compiled as ``raise
+        <handle>.deliberate(X)``."""
+        if isinstance(exc, type) and issubclass(exc, BaseException):
+            exc = exc()
+        try:
+            exc.__pyshirudo_deliberate__ = True
+        except Exception:
+            pass
+        return exc
+
+    def _is_fault(self, exc):
+        return not (isinstance(exc, UpatchBlocked) or self._from_original(exc)
+                    or getattr(exc, "__pyshirudo_deliberate__", False))
+
+    # Observe mode: the upatch decides, nothing is refused, and a upatch that
+    # does not work harms no call. The installed code routes its calls of
+    # ``original`` through ``observed_call``, so that a result it already has
+    # is returned instead of running the original a second time.
+
+    def begin(self, *args, **kwargs):
+        return Call(args, kwargs)
+
+    def observed_call(self, call, *args, **kwargs):
+        try:
+            result = self.original(*args, **kwargs)
+        except Exception as exc:
+            if self._from_original(exc):   # else the upatch called it wrongly
+                call.outcome = (False, exc)
+            raise
         if hasattr(result, "__await__") and hasattr(result, "cr_frame"):
             # A coroutine function: its result exists only once it is awaited.
-            return self._recorded(box, result)
-        box.append(result)
+            return self._recorded(call, result)
+        call.outcome = (True, result)
         return result
 
-    async def _recorded(self, box, coroutine):
-        result = await coroutine
-        box.append(result)
+    async def _recorded(self, call, coroutine):
+        try:
+            result = await coroutine
+        except Exception as exc:
+            if self._from_original(exc):   # else the upatch called it wrongly
+                call.outcome = (False, exc)
+            raise
+        call.outcome = (True, result)
         return result
-
-    async def apassthrough(self, box, *args, **kwargs):
-        return box[-1] if box else await self.original(*args, **kwargs)
 
     def observing(self, exc):
+        """True if the caller is to get the original's answer instead."""
         try:
-            return self.observe and isinstance(exc, UpatchBlocked) and self._own(exc)
+            if not self.observe:
+                return False
+            if isinstance(exc, UpatchBlocked):
+                return self._own(exc)
+            return self._is_fault(exc)
         except Exception:
             return False
+
+    @staticmethod
+    def _answer(call):
+        worked, value = call.outcome
+        if worked:
+            return value
+        raise value
+
+    def passthrough(self, call):
+        return self._answer(call) if call.outcome else self.original(*call.args, **call.kwargs)
+
+    async def apassthrough(self, call):
+        return self._answer(call) if call.outcome else await self.original(*call.args, **call.kwargs)
 
     def instead(self, exc):
         """The exception the caller is to see in place of this upatch's own
@@ -102,17 +177,14 @@ class Handle:
             pass
         return None
 
-    def passthrough(self, box, *args, **kwargs):
-        return box[-1] if box else self.original(*args, **kwargs)
-
     def on_exception(self, exc):
         # Runs on the application's thread, inside its request. Must never raise.
         try:
-            if not self._own(exc):
-                return
             if isinstance(exc, UpatchBlocked):
-                self._on_block(exc)
-            elif isinstance(exc, PROGRAMMING_ERRORS):
+                if self._own(exc):
+                    self._on_block(exc)
+            elif self._is_fault(exc):
+                self._on_fault(exc)
                 if self.breaker.record():
                     self._on_trip(exc)
         except Exception:

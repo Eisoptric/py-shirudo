@@ -7,7 +7,7 @@ export const OUTCOME_TONE = {
 // Where one replica stands with one advisory (the operator decides which).
 export const STANDING_TONE = { protected: "good", partial: "wait", observed: "wait", exposed: "warn" };
 export const EVENT_TONE = {
-  upatch_blocked: "bad", upatch_would_block: "wait", upatch_loaded: "good", upatch_unloaded: "idle",
+  upatch_blocked: "bad", upatch_would_block: "wait", upatch_fault: "warn", upatch_loaded: "good", upatch_unloaded: "idle",
   upatch_refused: "warn", upatch_pending: "idle", tree_accepted: "good", tree_refused: "bad",
   engine_started: "idle", report_failed: "warn",
 };

@@ -31,6 +31,14 @@ already runs in the process can undo it.
 - Observe mode works for functions and coroutines, not for generators. If
   a upatch passes `original` on as a value instead of calling it, a
   would-be refusal runs the original a second time.
+- In observe mode a call never fails because the upatch does: whatever
+  goes wrong in its own code, the caller gets the original's answer. Three
+  things remain. A upatch that hangs holds the call up. One that has already
+  changed something (read from a stream, closed it) before it failed leaves
+  that changed for the original. And a upatch that repeats the fixed
+  function's body and refuses with the library's own exception, through a
+  plain `raise`, does refuse: that is not told apart from what the function
+  raises for ordinary bad input, and is not counted.
 - Every Python process that has the variables set starts an engine,
   including one-off commands run in a service's container, unless
   `PYSHIRUDO_ONLY` names the processes it is meant for.
