@@ -69,6 +69,7 @@ Everything is under the data directory (`.pyshirudo/`):
 | `scan/results.json`, `advisories.json`, `passes.jsonl`, `staged.json` | what the dashboard shows |
 | `scan/observed.json` | since when a process runs each upatch that is still in observe mode, and the calls seen |
 | `scan/held.json` | which of them are held because they would have refused a call or failed on one, and what a person set aside |
+| `scan/notices.json` | the last 200 notices, and whether each was delivered |
 | `scan/cases/<id>/` | one case: `case.json`, the oracle the model wrote, the fix, both releases, the candidate and the forge report |
 | `settings.json` | model settings, readable by this user only |
 | `admin_token` | local dashboard credential, never copied to targets |
@@ -91,6 +92,7 @@ the operator. It reads `GET /api/state` every two seconds and shows:
   how many calls it refused, and when it will start enforcing,
   or that it is held and why;
 - each target host and what it last reported;
+- notices: what a person should look at (below);
 - the hosts' events as they happen (loaded, would refuse, refused);
 - the pipeline's log.
 
@@ -164,6 +166,26 @@ A fourth and fifth panel show the dependency chain the targets report (each
 package with its version, whether it is imported, how many advisories match
 and what stands in front of them) and every scan pass with its model calls
 and tokens. The tree history lists every change the tree went through.
+
+## Notices
+
+A notice is written when a upatch
+
+| `event` | Meaning |
+| --- | --- |
+| `held` | would have refused a call, or failed on one, while observed. It waits for a person |
+| `broken` | kept failing while observed and was taken out of a process |
+| `refusing` | refused calls since it enforces: at the first, and at every tenfold after it |
+
+Under Settings, a webhook URL makes the operator also POST each one as JSON:
+`source`, `id`, `at`, `event`, `text` (a whole message, which chat services
+that take a `text` field show as it is), `upatch`, `target`, `fixes`, `facts`
+(the counts). Nothing from a request is in it. The URL needs HTTPS outside
+loopback, is treated like a password and is not shown again, only its host.
+Redirects are not followed. A notice that is not taken is tried ten times
+over about three hours, also after a restart; those written while no URL was
+set are not sent later. Delivery is at least once: the receiver can drop
+repeats by `id` and `at`.
 
 ## Model settings and cost
 

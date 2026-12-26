@@ -59,10 +59,13 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     forge.py                     the forge: scout, black box, white box, the exam; the neighbour checks
     publish.py                   a tree directory and everything that rewrites it
     promote.py                   observe -> enforce
+    anomalies.py                 what is watched once a upatch enforces
+    notices.py                   what people are told: written down, then sent
     audit.py                     the neighbour check and the source triage report, on request
     options.py                   everything a pass and the service are told, as one object
   infrastructure/
     osv.py                       the OSV advisory database
+    webhook.py                   one POST to the URL notices go to
     upstream.py                  the upstream fix as a diff; installing a release in a container
     models/                      base.py (prompts, schemas, retry and stop rules),
                                  anthropic_api.py, claude_code.py, openai_compat.py

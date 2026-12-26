@@ -12,6 +12,7 @@ import Passes from "./components/Passes.jsx";
 import History from "./components/History.jsx";
 import Advisories from "./components/Advisories.jsx";
 import Targets from "./components/Targets.jsx";
+import Notices from "./components/Notices.jsx";
 import Events from "./components/Events.jsx";
 import Log from "./components/Log.jsx";
 import CaseDrawer from "./components/CaseDrawer.jsx";
@@ -103,7 +104,7 @@ function Dashboard({ initial, lock }) {
   const runScan = async () => { await post("/api/scan/run"); setNotice(t("scan_requested")); load(); };
 
   if (!state) return <main className="boot">{error ? t(error) : t("loading")}</main>;
-  const { scan, tree, targets, advisories, counts, events, operator, settings, now,
+  const { scan, tree, targets, advisories, counts, events, notices, operator, settings, now,
     packages, passes, history, usage_total: usageTotal } = state;
   const cc = settings.claude_code;
   const hits = tree.upatches.reduce((sum, u) => sum + u.hits, 0);
@@ -198,6 +199,7 @@ function Dashboard({ initial, lock }) {
         </div>
         <div className="col side">
           <section className="panel"><h2>{t("targets")}</h2><Targets targets={targets} now={now} /></section>
+          <section className="panel"><h2>{t("notices")}</h2><Notices notices={notices} sending={Boolean(settings.notify_host)} /></section>
           <section className="panel"><h2>{t("events")}</h2><Events events={events} /></section>
           <section className="panel"><h2>{t("passes")}</h2><Passes passes={passes} total={usageTotal} /></section>
           <section className="panel"><h2>{t("history")}</h2><History history={history} /></section>

@@ -19,7 +19,7 @@ def endpoint(value):
     return value.rstrip("/")
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
+class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
@@ -27,7 +27,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def send(request, timeout, *, desktop_tls=None):
     """Never forward authorization or a request body to a redirect destination."""
     endpoint(request.full_url)
-    handlers = [_NoRedirect()]
+    handlers = [NoRedirect()]
     parts = urlsplit(request.full_url)
     if desktop_tls is not None:
         if parts.scheme != "https" or parts.hostname != "host.docker.internal":

@@ -2,7 +2,8 @@
 
 Set from the dashboard and kept in ``<data>/settings.json``, readable by
 this user only. The API key goes in and never comes back out: the
-dashboard is told whether one is set and its last four characters.
+dashboard is told whether one is set and its last four characters. The same
+goes for the webhook, of which it is told the host.
 """
 
 import json
@@ -12,7 +13,7 @@ import tempfile
 import threading
 import time
 
-from pyshirudo_op.infrastructure import models
+from pyshirudo_op.infrastructure import models, webhook
 from pyshirudo_op.interface.service.util import load_json, read
 
 
@@ -45,6 +46,7 @@ class Settings:
                 "every": saved.get("every", self.defaults["every"]),
                 "promote_after": promotion,
                 "promote_calls": saved.get("promote_calls", self.defaults["promote_calls"]),
+                "notify_url": saved.get("notify_url", self.defaults["notify_url"]),
                 "effort": saved.get("effort") or self.defaults["effort"]}
 
     def _write_settings(self, values):
@@ -63,7 +65,8 @@ class Settings:
     def public_settings(self):
         saved = self.settings()
         key = saved.pop("api_key")
-        return dict(saved, key_set=bool(key), key_hint=key[-4:] if len(key) >= 12 else "",
+        notify = saved.pop("notify_url")
+        return dict(saved, notify_host=webhook.host(notify) if notify else "", key_set=bool(key), key_hint=key[-4:] if len(key) >= 12 else "",
                     backends=list(self.BACKENDS), efforts=list(self.EFFORTS),
                     claude_code=self.claude_status())
 
@@ -105,12 +108,17 @@ class Settings:
             if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
                 raise ValueError(f"{name} must be a whole number from {least} to {most}")
             limits[name] = value
+        notify = current["notify_url"]
+        if body.get("clear_notify"):
+            notify = ""
+        elif isinstance(body.get("notify_url"), str) and body["notify_url"].strip():
+            notify = webhook.check(body["notify_url"].strip())
         effort = body.get("effort", current["effort"])
         if effort not in self.EFFORTS:
             raise ValueError("unknown effort")
         limits["effort"] = effort
         self._write_settings({"backend": backend, "endpoint": endpoint, "model": model,
-                              "api_key": key,
+                              "api_key": key, "notify_url": notify,
                               "claude_code_enabled": current["claude_code_enabled"], **limits})
         self.apply_settings()
         self.log(f"dashboard: settings saved ({backend}, {model}"
@@ -127,6 +135,7 @@ class Settings:
         self.args.every, self.args.effort = saved["every"], saved["effort"]
         # -1 means never: a person promotes each upatch.
         self.args.promote_calls = saved["promote_calls"]
+        self.args.notify_url = saved["notify_url"] or None
         self.args.promote_after = None if saved["promote_after"] < 0 else saved["promote_after"]
 
     def test_settings(self):

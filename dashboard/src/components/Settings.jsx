@@ -12,6 +12,7 @@ export default function Settings({ current, onClose, onSaved }) {
     every_minutes: String(Math.round((current.every ?? 1800) / 60)),
     observe_minutes: (current.promote_after ?? -1) < 0 ? "" : String(Math.round((current.promote_after ?? -1) / 60)),
     promote_calls: String(current.promote_calls ?? 300),
+    notify_url: "", clear_notify: false,
     effort: current.effort || "medium",
   });
   const [targetText, setTargetText] = useState(null);
@@ -30,6 +31,8 @@ export default function Settings({ current, onClose, onSaved }) {
       // Left empty: a upatch stays in observe mode until a person promotes it.
       promote_after: form.observe_minutes.trim() === "" ? -1 : minutes(form.observe_minutes),
       promote_calls: whole(form.promote_calls || "300") };
+    if (form.clear_notify) body.clear_notify = true;
+    else if (form.notify_url.trim()) body.notify_url = form.notify_url;
     if (openai) {
       body.endpoint = form.endpoint;
       if (form.clear_key) body.clear_key = true;
@@ -38,8 +41,15 @@ export default function Settings({ current, onClose, onSaved }) {
     const answer = await post("/api/settings", body).catch(() => ({ ok: false, message: t("request_failed") }));
     setBusy(false);
     setStatus(answer.ok ? { tone: "good", text: t("saved") } : { tone: "bad", text: answer.message });
-    if (answer.ok) { setForm({ ...form, api_key: "", clear_key: false }); onSaved(); }
+    if (answer.ok) { setForm({ ...form, api_key: "", clear_key: false, notify_url: "", clear_notify: false }); onSaved(); }
     return answer.ok;
+  };
+  const testNotice = async () => {
+    if (!(await save())) return;
+    setBusy(true);
+    const answer = await post("/api/notices/test").catch(() => ({ ok: false, message: t("request_failed") }));
+    setBusy(false);
+    setStatus({ tone: answer.ok ? "good" : "bad", text: t(answer.ok ? "notify_ok" : "notify_fail", { m: answer.message }) });
   };
   const showTarget = async () => {
     const answer = await post("/api/target-settings").catch(() => ({ ok: false }));
@@ -128,6 +138,19 @@ export default function Settings({ current, onClose, onSaved }) {
               </select>
               <small>{t("set_effort_hint")}</small>
             </label>
+          </fieldset>
+          <fieldset className="limits">
+            <legend>{t("notify_title")}</legend>
+            <label>{t("notify_url")}
+              <input type="password" name="notify" value={form.notify_url} onChange={set("notify_url")} disabled={form.clear_notify}
+                autoComplete="new-password" spellCheck="false" placeholder={current.notify_host ? `https://${current.notify_host}/…` : "https://…"} />
+              <small>{t("notify_hint")}</small>
+            </label>
+            {current.notify_host && (
+              <label className="check"><input type="checkbox" checked={form.clear_notify} onChange={set("clear_notify")} />
+                {t("notify_clear")}</label>
+            )}
+            <div className="form-actions"><button type="button" disabled={busy} onClick={testNotice}>{t("notify_test")}</button></div>
           </fieldset>
           <div className="form-actions">
             <button type="submit" className="primary" disabled={busy}>{t("save")}</button>

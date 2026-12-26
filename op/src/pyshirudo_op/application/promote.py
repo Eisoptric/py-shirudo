@@ -29,7 +29,7 @@ and the observation starts again. One more holds it again.
 import os
 import time
 
-from pyshirudo_op.application import publish
+from pyshirudo_op.application import notices, publish
 from pyshirudo_op.infrastructure import json_files, reports
 
 OBSERVED = "observed.json"      # upatch id -> the payload, since when a process runs it, its calls
@@ -172,6 +172,12 @@ def _promote(args, log):
             log(f"promote: {upatch.id} {'is now' if newly_held else 'stays'} held in observe mode: "
                 f"{why_held(entry['held'])}. Look at those calls, then enforce, resume or "
                 "withdraw it")
+            if newly_held:
+                notices.add(args, "held", f"{upatch.id} no longer enforces by itself: while it was "
+                            f"observed on {upatch.target}, {why_held(entry['held'])}. If those were "
+                            "attacks, enforce it: until then nothing is refused. If they were "
+                            "ordinary use, withdraw it.", upatch,
+                            hits=entry["held"]["hits"], faults=entry["held"]["faults"])
         elif not runs_it:
             log(f"promote: {upatch.id} waits: "
                 + ("its module is not imported anywhere yet" if waits_for_module
@@ -179,6 +185,11 @@ def _promote(args, log):
         elif refusals:
             log(f"promote: {upatch.id} stays in observe mode: a process reports "
                 f"{', '.join(refusals)}")
+            if "breaker_tripped" in refusals:
+                notices.add(args, "broken", f"{upatch.id} was taken out of a process while it was "
+                            f"observed on {upatch.target}: it kept failing by itself. No call was "
+                            "harmed. It does not enforce by itself; withdraw it.", upatch,
+                            once=f"broken|{upatch.id}|{upatch.payload_sha256}")
         elif observed_for < args.promote_after or called < args.promote_calls:
             log(f"promote: {upatch.id} waits: {observed_for}s of {args.promote_after}s and "
                 f"{called} of {args.promote_calls} real calls observed, none refused")

@@ -19,7 +19,7 @@ import time
 import pyshirudo_spec
 from pyshirudo_spec import tree as tree_mod, versions
 
-from pyshirudo_op.application import promote
+from pyshirudo_op.application import notices, promote
 from pyshirudo_op.domain import coverage
 from pyshirudo_op.infrastructure import reports
 from pyshirudo_op.interface.service.util import ID, load_json, read
@@ -106,6 +106,9 @@ class Views:
             "tree": tree, "advisories": advisories, "audits": self.audits,
             "counts": collections.Counter(row["outcome"] for row in advisories),
             "events": events,
+            "notices": [{name: notice[name] for name in ("id", "at", "kind", "upatch", "text", "facts",
+                                                         "send", "sent", "tries", "error")}
+                        for notice in notices.load(self.work)[-50:][::-1]],
         }
 
     def _operator(self):

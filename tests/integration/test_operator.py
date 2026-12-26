@@ -815,3 +815,21 @@ def test_a_call_count_alone_does_not_make_a_report_each_time(op, engine):
         targets.plain(1)
         quiet.write()
     assert len(sent) == 9                       # the 1st, 2nd, 4th ... 256th
+
+
+def test_the_webhook_url_goes_in_and_only_its_host_comes_out(op):
+    dashboard = {"X-Pyshirudo": "dashboard"}
+    assert call(op, "POST", "/api/notices/test", headers=dashboard)[1] == {
+        "ok": False, "message": "no webhook is set"}
+    url = "http://127.0.0.1:9/hush-hush?key=hush"
+    assert call(op, "POST", "/api/settings", {"notify_url": url}, dashboard)[0] == 200
+    assert op.args.notify_url == url and op.settings()["notify_url"] == url
+    state = json.dumps(call(op, "GET", "/api/state")[1])
+    assert '"notify_host": "127.0.0.1"' in state and "hush" not in state
+    worked = call(op, "POST", "/api/notices/test", headers=dashboard)[1]
+    assert not worked["ok"] and "hush" not in worked["message"]
+    call(op, "POST", "/api/settings", {"model": "m"}, dashboard)              # saving the rest keeps it
+    assert op.args.notify_url == url
+    assert call(op, "POST", "/api/settings", {"notify_url": "http://example.invalid"}, dashboard)[0] == 400
+    call(op, "POST", "/api/settings", {"clear_notify": True}, dashboard)
+    assert op.args.notify_url is None

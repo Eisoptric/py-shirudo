@@ -187,6 +187,9 @@ def handler(operator, *, targets_only=False):
             if path == "/api/settings/test":
                 worked, message = operator.test_settings()
                 return self._send(200, {"ok": worked, "message": message})
+            if path == "/api/notices/test":
+                worked, message = operator.test_notice()
+                return self._send(200, {"ok": worked, "message": message})
             match = re.fullmatch(r"/api/claude/(login|enable|disable)", path)
             if match:
                 worked, message = (operator.claude_login() if match.group(1) == "login"
@@ -289,6 +292,7 @@ def start(args):
     if not args.no_scan:
         threading.Thread(target=operator.run_scans, name="scan", daemon=True).start()
     threading.Thread(target=operator.run_promotions, name="promote", daemon=True).start()
+    threading.Thread(target=operator.run_notices, name="notices", daemon=True).start()
     return operator, server
 
 

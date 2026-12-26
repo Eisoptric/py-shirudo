@@ -120,7 +120,9 @@ already runs in the process can undo it.
 - A target's report decides which packages the operator looks up and
   installs in its sandbox. A hostile target can waste the operator's model
   budget.
-- The stored API key is protected by file permissions only.
+- The stored API key and the webhook URL are protected by file permissions
+  only. A notice tells the webhook's service which upatch, and so which
+  vulnerability, this installation has.
 - The operator binds to loopback. Admin API reads and writes require the admin token.
   The dashboard marker on writes is an extra browser check. Targets get a separate
   shared report token. A report token holder can impersonate a reporting instance.

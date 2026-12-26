@@ -10,7 +10,7 @@ import time
 
 from pyshirudo_spec import tree as tree_mod
 
-from pyshirudo_op.application import promote, publish, scan
+from pyshirudo_op.application import anomalies, notices, promote, publish, scan
 from pyshirudo_op.application.progress import Progress
 from pyshirudo_op.infrastructure import json_files
 from pyshirudo_op.interface.service.ingest import LogIngest
@@ -45,7 +45,8 @@ class Operator(Settings, Views):
                          "every": args.every, "effort": args.effort,
                          "promote_after": -1 if args.promote_after is None
                          else args.promote_after,
-                         "promote_calls": args.promote_calls}
+                         "promote_calls": args.promote_calls,
+                         "notify_url": args.notify_url or ""}
         self.apply_settings()
         args.paused_reason = self.paused
         self._backfill()
@@ -269,6 +270,18 @@ class Operator(Settings, Views):
         self.log(f"dashboard: the {kind} audit started")
         return True, "started"
 
+    def test_notice(self):
+        """Send one notice now, so that a person sees whether it arrives."""
+        from pyshirudo_op.infrastructure import webhook
+
+        if not self.args.notify_url:
+            return False, "no webhook is set"
+        error = webhook.post(self.args.notify_url, {
+            "source": "pyshirudo", "id": 0, "at": time.time(), "event": "test",
+            "text": "This is a test from the pyshirudo operator.",
+            "upatch": None, "target": None, "fixes": [], "facts": {}})
+        return error is None, error or "delivered"
+
     def add_upatch(self, body):
         """Publish a upatch a person wrote, in observe mode unless told
         otherwise. Returns ``(status, message)``. The gate checks its source
@@ -347,6 +360,19 @@ class Operator(Settings, Views):
                 promote.promote_soaked(self.args, self.log, quiet=True)
             except Exception as error:
                 self.log(f"promotion check failed: {type(error).__name__}: {error}")
+            try:
+                anomalies.check(self.args, self.log)
+            except Exception as error:
+                self.log(f"check of the enforcing upatches failed: {type(error).__name__}: {error}")
+
+    def run_notices(self):
+        while True:
+            notices.WAKE.wait(15)
+            notices.WAKE.clear()
+            try:
+                notices.deliver(self.args, self.log)
+            except Exception as error:
+                self.log(f"sending notices failed: {type(error).__name__}: {error}")
 
     def act(self, upatch_id, action):
         with publish.TREE_LOCK:
