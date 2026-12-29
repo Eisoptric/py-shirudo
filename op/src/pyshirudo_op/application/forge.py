@@ -140,16 +140,18 @@ def scout(case, lists, model, sandbox, log=quiet):
 
 # -- the red side's turn against one candidate ----------------------------------------
 
-def red_round(case, lists, model, sandbox, patch, corpus, tried=None, blind=False, hints=None):
+def red_round(case, lists, model, sandbox, patch, corpus, tried=None, blind=False, hints=None,
+              **said):
     """Ask the red model for payloads against ``patch`` and run them.
 
     ``tried`` collects every attempt, so that later rounds do not repeat
     them. With ``blind`` the model is not shown the candidate, only what its
-    earlier attempts did. ``hints`` collects its words on each payload.
+    earlier attempts did. ``hints`` collects its words on each payload;
+    ``said`` is anything more the model is told.
     Returns what ``judging.judge_red`` returns.
     """
     tried = [] if tried is None else tried
-    answer = model.red(case, patch, corpus, tried=tried, blind=blind)
+    answer = model.red(case, patch, corpus, tried=tried, blind=blind, **said)
     _keep_hints(answer, {} if hints is None else hints)
     tries = {
         "red_bypass": not_yet_known(answer.get("bypasses", []), corpus["bypass"],
@@ -266,6 +268,10 @@ def _ordinary_inputs(case):
     return own + not_yet_known(found_by_red, own)
 
 
+def inputs_of_neighbours(neighbours):
+    return [payload for neighbour in neighbours for payload in _ordinary_inputs(neighbour.case)]
+
+
 def changed_for_neighbours(case, patch, neighbours, sandbox, hints):
     """Ordinary calls of neighbouring functions that the candidate changes.
 
@@ -363,6 +369,8 @@ class Forge:
     """One run of the loop for one case. ``run`` is the order; each step is
     a method."""
 
+    name = "last"       # each candidate starts from the last one
+
     def __init__(self, case, lists, model, sandbox, corpus, hints, neighbours, rounds,
                  clean_rounds, blind_rounds, min_evidence, log):
         self.case = case
@@ -404,10 +412,14 @@ class Forge:
                 decision = step(number, entry)
                 if decision != PASSED:
                     break
+            self._round_is_over(number, entry)
             self.after_round(self.record)
             if decision == STOP:
                 return self.ending
         return (False, None)
+
+    def _round_is_over(self, number, entry):
+        """For a loop that draws more from a round than its feedback."""
 
     # -- the steps of a round ---------------------------------------------------
 
@@ -535,9 +547,7 @@ class Forge:
         mode = "blackbox" if self.blind_count < self.blind_rounds else "whitebox"
         entry["mode"] = mode
         self.log(f"round {number}: passes all known checks; red attacks ({mode})")
-        bypasses, false_positives, rejected, attempts = red_round(
-            self.case, self.lists, self.model, self.sandbox, self.patch, self.corpus, self.tried,
-            blind=(mode == "blackbox"), hints=self.hints)
+        bypasses, false_positives, rejected, attempts = self._attack(mode == "blackbox")
         entry.update(red_tried=len(attempts), red_rejected=rejected, red_attempts=attempts,
                      bypasses=bypasses, false_positives=false_positives)
 
@@ -560,20 +570,32 @@ class Forge:
             entry["outcome"] = "held_blackbox"
             self.log(f"round {number}: held ({entry['red_tried']} black-box attempts)")
             return NEXT_ROUND
-        if entry["red_tried"] < IDLE_BELOW and self.evidence() < self.min_evidence:
-            # A red side that proposes nothing also "fails to break" a candidate.
+        why_not = self._why_it_does_not_count(entry)
+        if why_not:
             entry["outcome"] = "red_idle"
-            self.log(f"round {number}: red tried {entry['red_tried']} new payload(s); with "
-                     f"{self.evidence()} of {self.min_evidence} test(s) behind this candidate "
-                     "the round does not count")
+            self.log(f"round {number}: {why_not}: the round does not count")
             return NEXT_ROUND
         self.clean_count += 1
         entry["outcome"] = "held"
         self.log(f"round {number}: held ({entry['red_tried']} attempts, "
                  f"{self.clean_count}/{self.clean_rounds} clean rounds)")
         if self.clean_count >= self.clean_rounds:
-            return self._exam(number, entry)
+            return self._held_for_long_enough(number, entry)
         return NEXT_ROUND
+
+    def _attack(self, blind):
+        return red_round(self.case, self.lists, self.model, self.sandbox, self.patch, self.corpus,
+                         self.tried, blind=blind, hints=self.hints)
+
+    def _why_it_does_not_count(self, entry):
+        """A red side that proposes nothing also "fails to break" a candidate."""
+        if entry["red_tried"] < IDLE_BELOW and self.evidence() < self.min_evidence:
+            return (f"red tried {entry['red_tried']} new payload(s), with {self.evidence()} of "
+                    f"{self.min_evidence} test(s) behind this candidate")
+        return None
+
+    def _held_for_long_enough(self, number, entry):
+        return self._exam(number, entry)
 
     def _exam(self, number, entry):
         """The last step before acceptance: inputs from an examiner who never
@@ -634,10 +656,7 @@ class Forge:
         and a few words on each, never the payloads."""
         self.corpus["bypass"] += bypasses
         self.corpus["false_positive"] += false_positives
-        findings = [{"kind": judging.STILL_EXPLOITABLE, "group": "bypass", "payload": payload}
-                    for payload in bypasses]
-        findings += [{"kind": judging.REGRESSION, "group": "false_positive", "payload": payload}
-                     for payload in false_positives]
+        findings = judging.found_by_red(bypasses, false_positives)
         self.feedback = for_blue(findings, self.hints)
         self.failed_before = {payload_key(finding["payload"]) for finding in findings}
 
@@ -667,6 +686,9 @@ class Forge:
                                    + (entry.get("exam_attempts") or []))
                    if attempt["verdict"] in judging.OPEN_QUESTIONS)
 
+    def also_reported(self):
+        return {"exam": self.exam}
+
     def held_at_least_once(self):
         for entry in self.record:
             if entry.get("patch") == self.patch and entry.get("outcome") in ("held", "red_idle"):
@@ -675,7 +697,8 @@ class Forge:
 
 
 def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=1,
-        min_evidence=8, samples=None, neighbours=(), log=quiet, after_round=quiet):
+        min_evidence=8, samples=None, neighbours=(), log=quiet, after_round=quiet, loop=Forge,
+        **more):
     """Run the forge for one case and return its report.
 
     ``lists`` is ``case.lists()``. ``samples`` is a corpus from an earlier
@@ -687,13 +710,16 @@ def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=
     ``conflicts`` lists neighbours whose accepted upatch changes this case's
     ordinary inputs. ``after_round`` is given the rounds so far after each one:
     a run that a model's quota cuts short leaves no report.
+
+    ``loop`` is the order of the rounds: ``Forge``, or a loop made from it
+    (``keep_best.KeepBest``), which may take ``more``.
     """
     if samples is None:
         samples = scout(case, lists, model, sandbox, log)
     scouted = {"bypass": list(samples["bypass"]), "false_positive": list(samples["false_positive"])}
     corpus = {"bypass": list(samples["bypass"]), "false_positive": list(samples["false_positive"])}
-    forge = Forge(case, lists, model, sandbox, corpus, dict(samples.get("hints") or {}),
-                  list(neighbours), rounds, clean_rounds, blind_rounds, min_evidence, log)
+    forge = loop(case, lists, model, sandbox, corpus, dict(samples.get("hints") or {}),
+                 list(neighbours), rounds, clean_rounds, blind_rounds, min_evidence, log, **more)
     forge.after_round = after_round
 
     def report(accepted, reason, conflicts=()):
@@ -702,8 +728,8 @@ def run(case, lists, model, sandbox, *, rounds=10, clean_rounds=2, blind_rounds=
         return {"accepted": accepted, "patch": forge.patch, "rounds": forge.record,
                 "corpus": corpus, "perf": forge.performance,
                 "attempts_on_final": forge.attempts_on_candidate(), "samples": scouted,
-                "evidence": forge.evidence(), "exam": forge.exam,
-                "unsettled": forge.unsettled(),
+                "evidence": forge.evidence(), "flow": forge.name,
+                **forge.also_reported(), "unsettled": forge.unsettled(),
                 "reason": None if accepted else reason,
                 "conflicts": list(conflicts)}
 

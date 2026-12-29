@@ -15,7 +15,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from pyshirudo_op.application import builder, forge, promote, publish, reach, triage, watch
+from pyshirudo_op.application import builder, forge, keep_best, promote, publish, reach
+from pyshirudo_op.application import triage, watch
 from pyshirudo_op.application.progress import Progress
 from pyshirudo_op.application import progress as stages
 from pyshirudo_op.domain import advisory as advisories
@@ -524,6 +525,14 @@ class Pass:
             record = self.failed(finding, error)
         self.settle(finding, record)
 
+    def loop(self, out):
+        """Which loop the forge runs, and where the shared tools keep their record."""
+        if self.args.flow == keep_best.KeepBest.name:
+            return {"loop": keep_best.KeepBest,
+                    "note": lambda entry: json_files.append_line(
+                        os.path.join(out, "tools.jsonl"), entry)}
+        return {}
+
     def forge(self, case, record, say):
         args = self.args
         lists = case.lists()
@@ -537,6 +546,7 @@ class Pass:
         result = forge.run(case, lists, self.model, self.runner, rounds=args.rounds,
                            clean_rounds=args.clean_rounds, blind_rounds=args.blind_rounds,
                            min_evidence=args.min_evidence, samples=samples,
+                           **self.loop(out),
                            neighbours=neighbours, log=say,
                            after_round=lambda rounds: json_files.save(
                                os.path.join(out, "rounds.json"), rounds))
@@ -563,8 +573,9 @@ class Pass:
                 "cannot stop it"))
         elif not result["accepted"]:
             if result.get("reason") == forge.UNTESTED:
-                reason = (f"a candidate held, but only {result['evidence']} of "
-                          f"{args.min_evidence} tests were made against it")
+                reason = result.get("untested") or (
+                    f"a candidate held, but only {result['evidence']} of "
+                    f"{args.min_evidence} tests were made against it")
             else:
                 reason = f"no candidate held in {args.rounds} rounds"
             record.update(outcome=NOT_ACCEPTED, reason=reason)

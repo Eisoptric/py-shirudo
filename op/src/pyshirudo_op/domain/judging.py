@@ -153,6 +153,14 @@ def judge_neighbours(rows):
     return failures
 
 
+def found_by_red(bypasses, false_positives):
+    """The red side's findings as failures of the candidate."""
+    return ([{"kind": STILL_EXPLOITABLE, "group": "bypass", "payload": payload}
+             for payload in bypasses]
+            + [{"kind": REGRESSION, "group": "false_positive", "payload": payload}
+               for payload in false_positives])
+
+
 STOPPED = "stopped by the upatch"
 UNCHANGED = "behaviour unchanged"
 CONFIRMED = "confirmed"

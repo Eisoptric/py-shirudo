@@ -12,7 +12,9 @@ language, which is a program of its own.
 What passes between the two sides:
 
     case       an object with ``id``, ``target``, ``directory``, ``package``,
-               ``version``, ``lists()``, ``blue_view()`` and ``reference()``;
+               ``version``, ``pythonpath`` (which release), ``advisory``,
+               ``target_source``, ``fix_diff``, ``reached_by``, ``lists()``,
+               ``blue_view()`` and ``reference()``;
                ``domain/case.py`` is the one for Python
     source     a candidate, as text. The forge never looks inside it.
     payload    any JSON value
@@ -49,8 +51,8 @@ class Language:
         "original", "patched"}``. With ``source`` None every payload is run
         twice without a candidate. With ``compare`` the answer is
         ``{"comparison": ...}``. ``originals`` are outcomes without a candidate
-        that are known already, ``{group: [outcome or None]}``; a runner that
-        cannot use them runs those payloads again.
+        that are known already, ``{group: [outcome or None]}``; they are given
+        only to a runner that says ``reuses_originals = True``.
         """
         raise NotImplementedError
 

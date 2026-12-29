@@ -21,3 +21,9 @@ def save(path, value):
     with open(temporary, "w", encoding="utf-8") as file:
         json.dump(value, file, indent=1, sort_keys=True)
     os.replace(temporary, path)
+
+
+def append_line(path, value):
+    """One more line of a record that only grows."""
+    with open(path, "a", encoding="utf-8") as file:
+        file.write(json.dumps(value, sort_keys=True) + "\n")

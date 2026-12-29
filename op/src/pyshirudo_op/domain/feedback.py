@@ -27,6 +27,8 @@ EFFECT = {
     UNLIKE_THE_FIX: "are refused, but the application does not see the exception it sees with "
                     "the fixed release, which is the one it handles",
 }
+# The phrases above are no secret, whatever an input happens to contain.
+FIXED_WORDS = (*SHOWN.values(), *WITHHELD.values(), *EFFECT.values())
 # How a withheld failure is named to the blue side.
 FINDING_NAME = {(STILL_EXPLOITABLE, "bypass"): "bypass",
                 (REGRESSION, "false_positive"): "false_positive"}
@@ -73,27 +75,57 @@ def for_blue(failures, hints=None, failed_before=()):
     return feedback
 
 
+def history_for_blue(history, hints=None):
+    """Earlier candidates of a run (``ledger.Ledger.history``), one line each,
+    told by the same rule as ``for_blue``."""
+    lines = []
+    for number, entry in enumerate(history, 1):
+        if entry.get("refused"):
+            lines.append(f"candidate {number}: not run. {entry['refused']}")
+            continue
+        if entry.get("by_red"):
+            said = "passed every check known then; the red side then broke it"
+        elif entry["best"]:
+            said = f"better than all before it, with {len(entry['failures'])} check(s) failed"
+        else:
+            said = f"mended {entry['mended']} check(s) and broke {len(entry['broke'])}, not kept"
+        about = entry["failures"] if entry["best"] else entry["broke"]
+        kinds = sorted({_named(failure, hints or {}) for failure in about})
+        lines.append(f"candidate {number}: {said}" + (": " + "; ".join(kinds) if kinds else ""))
+    return lines
+
+
+def _named(failure, hints):
+    """A few words on one failure."""
+    group = failure.get("group")
+    if group in SHOWN:
+        words = f"{SHOWN[group]} #{failure['index']}"
+    else:
+        words = hints.get(payload_key(failure["payload"])) or WITHHELD[group].rstrip(",")
+    return f"{failure['kind'].replace('_', ' ')} ({words})"
+
+
 def safe_hint(payload, words):
     """The red side's few words about a payload, or None if they give the
     payload away by quoting part of it."""
     words = " ".join(str(words or "").split())[:120]
     if not words:
         return None
-    for part in _strings_in(payload):
+    for part in strings_in(payload):
         if len(part) >= 4 and part in words:
             return None
     return words
 
 
-def _strings_in(value):
+def strings_in(value):
     """Every string inside a payload, keys included."""
     if isinstance(value, str):
         return [value]
     found = []
     if isinstance(value, dict):
         for key, item in value.items():
-            found += _strings_in(key) + _strings_in(item)
+            found += strings_in(key) + strings_in(item)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            found += _strings_in(item)
+            found += strings_in(item)
     return found
