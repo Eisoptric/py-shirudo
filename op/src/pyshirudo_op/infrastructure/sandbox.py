@@ -62,24 +62,27 @@ def _time_for(payloads, at_least, compare=False):
     return max(at_least, 30 + calls * (CALL_TIMEOUT + 0.5))
 
 
-def _job(case, patch, payloads, root, oracle, patch_target=None, compare=False):
+def _job(case, patch, payloads, root, oracle, patch_target=None, compare=False, originals=None):
     return {"id": case.id, "target": case.target, "patch": patch, "payloads": payloads,
             "root": root, "pythonpath": case.pythonpath, "oracle": oracle,
             "target_optional": getattr(case, "target_optional", False),
             # Where the candidate is loaded, when not on the case's own target.
             "patch_target": patch_target,
             # Compare the function with and without the candidate, call by call.
-            "compare": compare}
+            "compare": compare,
+            # Outcomes without the candidate that are known already.
+            "originals": originals}
 
 
 class DockerSandbox:
     name = "docker"
+    reuses_originals = True
 
     def __init__(self, image="python:3.12-slim", timeout=120):
         self.image = image
         self.timeout = timeout
 
-    def run(self, case, patch, payloads, patch_target=None, compare=False):
+    def run(self, case, patch, payloads, patch_target=None, compare=False, originals=None):
         oracle = os.path.join("/work", case.rel_dir, "oracle.py")
         name = "pyshirudo-forge-" + uuid.uuid4().hex[:12]
         limit = _time_for(payloads, self.timeout, compare)
@@ -87,7 +90,8 @@ class DockerSandbox:
             os.chmod(jobdir, 0o755)
             path = os.path.join(jobdir, "job.json")
             with open(path, "w", encoding="utf-8") as file:
-                json.dump(_job(case, patch, payloads, "/work", oracle, patch_target, compare), file)
+                json.dump(_job(case, patch, payloads, "/work", oracle, patch_target, compare,
+                               originals), file)
             os.chmod(path, 0o644)
             cmd = [
                 "docker", "run", "--rm", "--name", name,
@@ -139,10 +143,12 @@ class LocalRunner:
     with hand-written patches; never for model output."""
 
     name = "local-unsandboxed"
+    reuses_originals = True
 
-    def run(self, case, patch, payloads, patch_target=None, compare=False):
+    def run(self, case, patch, payloads, patch_target=None, compare=False, originals=None):
         with tempfile.TemporaryDirectory(prefix="pyshirudo-job-") as jobdir:
-            job = _job(case, patch, payloads, case.root, case.oracle_path, patch_target, compare)
+            job = _job(case, patch, payloads, case.root, case.oracle_path, patch_target, compare,
+                       originals)
             job["workdir"] = os.path.join(jobdir, "case")
             path = os.path.join(jobdir, "job.json")
             with open(path, "w", encoding="utf-8") as file:

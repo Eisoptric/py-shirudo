@@ -271,12 +271,15 @@ def run(job):
         payloads = [one for group in job["payloads"].values() for one in group]
         return {"comparison": compare.run(oracle, func, ctx, payloads, install, UpatchBlocked)}
 
-    def run_all():
-        """Every payload of every group, once: {group: [outcome, ...]}."""
+    def run_all(known=None):
+        """Every payload of every group, once: {group: [outcome, ...]}.
+        ``known`` holds, in the same shape, outcomes that need no run."""
         outcomes = {}
         for group, payloads in job["payloads"].items():
-            outcomes[group] = [_try_until_sure(oracle, func, ctx, payload, UpatchBlocked)
-                               for payload in payloads]
+            given = (known or {}).get(group) or [None] * len(payloads)
+            outcomes[group] = [
+                outcome or _try_until_sure(oracle, func, ctx, payload, UpatchBlocked)
+                for payload, outcome in zip(payloads, given, strict=True)]
         return outcomes
 
     def rows(first, second):
@@ -290,7 +293,7 @@ def run(job):
         return paired
 
     result = {"install_error": None, "groups": {}, "perf": None}
-    unpatched = run_all()
+    unpatched = run_all(job.get("originals"))
 
     # Ordinary inputs that return normally: what the cost of the upatch is measured on.
     ordinary = job["payloads"].get("benign", [])

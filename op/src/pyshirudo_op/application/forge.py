@@ -27,6 +27,7 @@ import json
 import os
 from dataclasses import dataclass
 
+from pyshirudo_op.application.originals import Originals
 from pyshirudo_op.domain import judging, language
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.feedback import for_blue, safe_hint
@@ -368,7 +369,7 @@ class Forge:
         self.language = languages.of(case)
         self.lists = lists
         self.model = model
-        self.sandbox = sandbox
+        self.sandbox = Originals(sandbox)   # what is known of the unpatched target is kept
         self.corpus = corpus                # grows as the red side finds things
         self.hints = hints
         self.neighbours = neighbours
@@ -515,7 +516,7 @@ class Forge:
         fixed_release = self.case.reference()
         if fixed_release is None:
             return None
-        return self.sandbox.run(fixed_release, None, {
+        return self.sandbox.without_a_candidate(fixed_release, {
             "exploits": self.lists["exploits"], "bypass": self.corpus["bypass"]})
 
     def _neighbours(self, number, entry):
@@ -580,7 +581,7 @@ class Forge:
         the first sitting; what the candidate failed joins the hidden corpus,
         so the next candidate has to pass it like any known payload."""
         if self.exam is not None:
-            return self._end(True, None)
+            return self._accept(number, entry)
         self.log(f"round {number}: held; it sits the exam")
         bypasses, false_positives, _, attempts = exam_round(
             self.case, self.lists, self.model, self.sandbox, self.patch, self.corpus, self.hints)
@@ -600,7 +601,24 @@ class Forge:
             self.log(f"round {number}: exam failed: {score}")
             return NEXT_ROUND
         self.log(f"round {number}: exam passed: {score}")
-        return self._end(True, None)
+        return self._accept(number, entry)
+
+    def _accept(self, number, entry):
+        """Every known payload once more, with nothing taken from memory: what
+        the rounds before reused was measured, but some time ago."""
+        if not self.sandbox.reused:
+            return self._end(True, None)
+        self.sandbox.forget()
+        self.sandbox.reused = 0
+        fixed = self._exploits_on_the_fixed_release()
+        result = self._run_known(self.patch)
+        failures = judging.judge_known(result, fixed)
+        if not failures:
+            return self._end(True, None)
+        self._find_the_right_refusal(failures, fixed)
+        self._fail(entry, failures, "failed_known")
+        self.log(f"round {number}: fails {len(failures)} known check(s) when all are run again")
+        return NEXT_ROUND
 
     # -- shared -----------------------------------------------------------------
 
