@@ -293,6 +293,10 @@ and `attack` need Claude API credentials and `pip install
 run is in a container with no network, a read-only root, no capabilities
 and an unprivileged user.
 
+The forge has two loops. The one described first is what the published patches
+were made with and what runs by default (`flow = "last"`). The other is
+[at the end of this section](#the-loop-that-keeps-the-best-candidate).
+
 `forge` has four stages:
 
 1. **Scout.** Before any candidate exists, the red model attacks the
@@ -395,6 +399,51 @@ entered the target function: a confirmed exploit that never does ends the
 run as `target_insufficient`, because no upatch on that function can stop
 it. Gate and install errors are passed on as they are.
 Counts converge more slowly than examples, so a run has 10 rounds.
+
+### The loop that keeps the best candidate
+
+`flow = "best"` (`application/keep_best.py`) runs the same steps with four
+differences. It has been tested with scripted answers only. Whether it needs
+fewer rounds than the first loop is not measured.
+
+- **The best candidate is the start.** Blue improves the best candidate so
+  far, not the last one. A candidate that fails a check the best one passes
+  never replaces it. Blue also gets one line on each earlier candidate, told by
+  the same rule as all feedback. After three candidates in a row without
+  progress it is asked for another approach.
+- **There is no exam.** Red's clean rounds in a row (2) are the last test, so a
+  round counts only if it brought at least three exploits that work on the
+  unpatched function and three ordinary inputs, confirmed by the harness and
+  not used on this candidate before. The same attacks sent twice are one round.
+  The minimum replaces what the exam did for false alarms: in 11 of the 23
+  accepted runs of December 2026 the two clean rounds brought no new ordinary
+  input at all, and only the scout's and the exam's were tried.
+- **Shared tools** (`domain/toolbox.py`, `application/tools.py`):
+
+  | Tool | Blue | Red | What it does |
+  | --- | --- | --- | --- |
+  | `check_patch` | yes | | does the gate take it, and can it do more than refuse |
+  | `run_inputs` | up to 10 of its own | yes | the call without and with the candidate; blue is not told what counts as an exploit |
+  | `compare_calls` | public ordinary inputs | | is the answer the original's, inside the program |
+  | `history` | earlier candidates | its own attempts | |
+
+  The program uses them at fixed points; no model calls one by itself. Each use
+  is a line in `out/tools.jsonl`: role, tool, a digest of what was given,
+  result in a few words, seconds. No input is written there.
+- **A check on what blue is sent** (`domain/secrecy.py`). Every text for blue is
+  searched for the strings of withheld inputs. One that is found stops the run
+  (`secret_leaked`). Strings shorter than eight characters would be found in
+  any text and are not searched for.
+
+What the unpatched function and the fixed release do with an input is
+remembered within a run, in both loops (`application/originals.py`). An
+accepted candidate is tried on everything known once more with nothing
+remembered.
+
+`prompts = "v2"` selects the second version of the system prompts
+(`infrastructure/models/prompts/`), with either loop. Its effect is not
+measured, so `v1` is the default.
+
 
 An oracle may define `hostile(ctx, payload)`: true for an input that is an
 attack attempt whether or not it succeeds. Refusing such an input is never

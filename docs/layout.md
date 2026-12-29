@@ -47,6 +47,10 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     judging.py                   whether a candidate holds: known payloads, the red side's
                                  findings, the neighbouring functions
     feedback.py                  what the blue side is told when its candidate fails
+    ledger.py                    the best candidate so far, and what later ones broke or mended
+    secrecy.py                   whether a text for the blue side gives a withheld input away
+    toolbox.py                   the shared tools, and which role may use which
+    language.py                  what the forge asks of a language (docs/languages.md)
     shape.py                     what the source of a upatch says about it, without running it
     oracle_check.py              whether an oracle a model wrote agrees with the upstream fix
     coverage.py                  what a upatch was tested against, and what it was not
@@ -59,6 +63,9 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     reach.py                     source triage: does an application reach the function at all
     builder.py                   install both releases; have an oracle written and validated
     forge.py                     the forge: scout, black box, white box, the exam; the neighbour checks
+    keep_best.py                 the same steps, starting from the best candidate, without an exam
+    tools.py                     the shared tools at work, each use written down
+    originals.py                 what the unpatched function did, kept within a run
     publish.py                   a tree directory and everything that rewrites it
     promote.py                   observe -> enforce
     anomalies.py                 what is watched once a upatch enforces
@@ -70,7 +77,9 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     osv.py                       the OSV advisory database
     webhook.py                   one POST to the URL notices go to
     upstream.py                  the upstream fix as a diff; installing a release in a container
-    models/                      base.py (prompts, schemas, retry and stop rules),
+    languages/                   one adapter per language; python.py is the only one
+    models/                      base.py (messages, schemas, retry and stop rules),
+                                 prompts/ (the system prompts, v1 and v2),
                                  anthropic_api.py, claude_code.py, openai_compat.py
     sandbox.py  harness.py       run payloads against a target, in a container
     compare.py                   the original and the upatch side by side, call by call
