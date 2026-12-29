@@ -422,6 +422,8 @@ class Forge:
             entry["outcome"] = "gate_rejected"
             self.log(f"round {number}: gate rejected it: {error}")
             return NEXT_ROUND
+        # Recorded, not judged: a upatch that rewrites the answer may be right.
+        entry["shape"] = shape.of(self.patch)
         return PASSED
 
     def _known_payloads(self, number, entry):

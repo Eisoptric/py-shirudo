@@ -114,3 +114,61 @@ def test_such_a_upatch_is_not_added_to_a_tree(tmp_path):
     with pytest.raises(GateError, match="instance"):
         publish.add(str(tmp_path), "pyjwt", "jwt.api_jws:PyJWS._load", WRONG.encode())
     assert not os.path.exists(tmp_path / "tree.json")
+
+
+# -- the form of a upatch ----------------------------------------------------------
+
+def form(body, head="def f(self, x, *rest, key=None, **more):"):
+    source = head + "\n" + "\n".join("    " + line for line in body.strip("\n").split("\n")) + "\n"
+    return shape.of(source)
+
+
+HAND_ON = "return original(self, x, *rest, key=key, **more)"
+
+
+@pytest.mark.parametrize("body", [
+    HAND_ON,
+    "if x:\n    raise Blocked('no')\n" + HAND_ON,
+    "seen = []\nfor one in x:\n    seen.append(one)\n" + HAND_ON,
+    "try:\n    " + HAND_ON + "\nexcept OSError as e:\n    raise Blocked('no', instead=e)",
+    "try:\n    n = int(x)\nexcept ValueError:\n    " + HAND_ON + "\n" + HAND_ON,
+])
+def test_a_upatch_that_refuses_or_hands_on(body):
+    assert form(body)["form"] == shape.REFUSE_OR_ORIGINAL, form(body)
+
+
+@pytest.mark.parametrize("body, why", [
+    ("return original(self, x, *rest, key=key, **more) + 1", "returns something other"),
+    ("return original(self, x[:9], *rest, key=key, **more)", "returns something other"),
+    ("return original(self, x)", "returns something other"),
+    ("return original(x, self, *rest, key=key, **more)", "returns something other"),
+    ("if x:\n    " + HAND_ON, "reach its end"),
+    ("x = x.strip()\n" + HAND_ON, "rebinds x"),
+    ("for x in rest:\n    pass\n" + HAND_ON, "rebinds x"),
+    ("try:\n    pass\nexcept OSError as x:\n    pass\n" + HAND_ON, "rebinds x"),
+    ("import json as x\n" + HAND_ON, "rebinds x"),
+    ("x.append(1)\n" + HAND_ON, "changes x"),
+    ("x[0] = 1\n" + HAND_ON, "changes x[0]"),
+    ("del self.cache\n" + HAND_ON, "changes self.cache"),
+    ("self.limit = 3\n" + HAND_ON, "changes self.limit"),
+    ("self.headers.clear()\n" + HAND_ON, "changes self.headers"),
+    ("try:\n    " + HAND_ON + "\nexcept OSError:\n    pass\n" + HAND_ON, "swallow"),
+    ("original(self, x)\n" + HAND_ON, "uses the original"),
+    ("if x:\n    raise ValueError(x)\n" + HAND_ON, "raises an error of its own"),
+    ("try:\n    pass\nfinally:\n    " + HAND_ON, "finally"),
+])
+def test_a_upatch_that_may_change_the_answer(body, why):
+    said = form(body)
+    assert said["form"] == shape.COMPARE
+    assert any(why in line for line in said["why"]), said
+
+
+def test_a_call_the_reading_does_not_follow_is_listed():
+    said = form("if len(self.fp.read(4)) < 4:\n    raise Blocked('short')\n" + HAND_ON)
+    assert said["form"] == shape.REFUSE_OR_ORIGINAL
+    assert said["unread"] == ["line 2: calls self.fp.read"]
+
+
+def test_a_change_through_another_name_is_listed():
+    said = form("held = self.headers\nheld['a'] = 1\n" + HAND_ON)
+    assert said["unread"] == ["line 3: changes held['a']"]
