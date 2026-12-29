@@ -14,6 +14,7 @@ import os
 import threading
 
 from pyshirudo_spec import gate, tree as tree_mod
+from pyshirudo_op.domain import shape
 from pyshirudo_op.errors import ForgeError
 
 # Everything that rewrites a tree directory holds this: the scan's worker
@@ -139,6 +140,7 @@ def add(tree_dir, upatch_id, target, payload, *, fixes=(), selector=None, source
     """Add one upatch to a tree directory and publish. ``payload`` is its
     source, as bytes. The payload is written before the tree names it."""
     gate.check(payload, upatch_id)
+    shape.check_refusals(payload)
     digest = hashlib.sha256(payload).hexdigest()
     os.makedirs(os.path.join(tree_dir, "blobs"), exist_ok=True)
     write_atomic(os.path.join(tree_dir, "blobs", digest + ".py"), payload)

@@ -80,6 +80,7 @@ op/src/pyshirudo_op/domain/imports.py
 op/src/pyshirudo_op/domain/judging.py
 op/src/pyshirudo_op/domain/oracle_check.py
 op/src/pyshirudo_op/domain/outcome.py
+op/src/pyshirudo_op/domain/shape.py
 op/src/pyshirudo_op/errors.py
 op/src/pyshirudo_op/infrastructure/__init__.py
 op/src/pyshirudo_op/infrastructure/example_oracle.py
@@ -152,6 +153,8 @@ tests/fixtures/notes_case/case.json
 tests/fixtures/notes_case/oracle.py
 tests/fixtures/patches/files-traversal.py
 tests/fixtures/patches/naive.upatch.py
+tests/fixtures/patches/pyjwt-canonical-wrong-keyword.py
+tests/fixtures/patches/pyjwt-canonical.py
 tests/fixtures/signed_tree.json
 tests/fixtures/vulnlib/__init__.py
 tests/fixtures/vulnlib/files.py
@@ -166,6 +169,7 @@ tests/op/test_imports.py
 tests/op/test_installed.py
 tests/op/test_notices.py
 tests/op/test_pipeline.py
+tests/op/test_shape.py
 tests/support/fake_registry.py
 tests/support/make_fixture.py
 tests/support/publishing.py

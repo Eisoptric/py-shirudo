@@ -30,7 +30,7 @@ from dataclasses import dataclass
 
 from pyshirudo_spec import gate
 from pyshirudo_spec.errors import GateError
-from pyshirudo_op.domain import judging
+from pyshirudo_op.domain import judging, shape
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.feedback import for_blue, safe_hint
 from pyshirudo_op.domain.outcome import died, entered_the_target, held_up_elsewhere
@@ -416,6 +416,7 @@ class Forge:
     def _gate(self, number, entry):
         try:
             gate.check(self.patch)
+            shape.check_refusals(self.patch)
         except GateError as error:
             self.feedback = [{"kind": "gate", "payload": None, "detail": str(error)}]
             entry["outcome"] = "gate_rejected"

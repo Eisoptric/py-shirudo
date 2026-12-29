@@ -876,3 +876,12 @@ def test_a_neighbours_ordinary_inputs_include_what_the_red_side_found_for_it(tmp
         "accepted": False, "corpus": {"bypass": [], "false_positive": ["x..y", "hello"]}}))
     assert forge._ordinary_inputs(notes) == own + ["x..y"]      # "hello" is not repeated
     assert forge.accepted_patch(notes.directory) is None
+
+
+def test_the_forge_sends_back_a_refusal_that_would_fail(case, local):
+    bad = GOOD.replace('Blocked("', 'Blocked(instance=None, reason="', 1)
+    assert bad != GOOD
+    model = Scripted([bad, GOOD], [{"bypasses": [], "false_positives": []}] * 9)
+    result = forge.run(case, case.lists(), model, local, rounds=2)
+    assert result["rounds"][0]["outcome"] == "gate_rejected"
+    assert "no keyword 'instance'" in model.blue_feedback[1][0]["detail"]
