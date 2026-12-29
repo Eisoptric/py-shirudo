@@ -15,7 +15,7 @@ applies to it, and the advisory is built.
 import json
 import os
 
-from pyshirudo_op.infrastructure.models.base import reading
+from pyshirudo_op.infrastructure.models.base import reading, system_prompt
 
 
 MAX_SHOWN = 160_000   # characters of application source shown to the model
@@ -210,7 +210,8 @@ def ask_about(model, items, service, source):
             f"Why that function: {record['triage'].get('reason', '')}" + _not_yet(record))
     parts.append(f"The application's source (service `{service}`){note}:\n\n{listing}")
     with reading(model):       # it reads and judges; it writes nothing
-        answer = model._call(SYSTEM, "\n\n".join(parts), MANY_SCHEMA)
+        answer = model._call(system_prompt(model, "reach", SYSTEM), "\n\n".join(parts),
+                             MANY_SCHEMA)
 
     answered = {}
     for verdict in answer.get("verdicts", []):
@@ -246,6 +247,12 @@ def ask(model, finding, record, service, source):
     return ask_about(model, [(finding, record)], service, source)[finding["advisory"]["id"]]
 
 
+def cache_key(key, target, digest, model):
+    """Where a verdict is kept. One made with other prompts is another verdict."""
+    version = getattr(getattr(model, "prompts", None), "VERSION", "v1")
+    return f"{key}|{target}|{digest}" + ("" if version == "v1" else f"|{version}")
+
+
 def verdicts_for(items, applications, kept, model, lock, at_once, may_call=None):
     """Source triage for many findings at once.
 
@@ -271,10 +278,10 @@ def verdicts_for(items, applications, kept, model, lock, at_once, may_call=None)
         if someone_sent_none or not sources:
             result[key] = None
             continue
-        facing_of[key] = [(digest, f"{key}|{target}|{digest}") for digest in sources]
+        facing_of[key] = [(digest, cache_key(key, target, digest, model)) for digest in sources]
         for digest, pair in sources.items():
             sources_of[digest] = pair
-            if f"{key}|{target}|{digest}" not in kept:
+            if cache_key(key, target, digest, model) not in kept:
                 group = (finding["package"], finding["version"], digest)
                 to_ask.setdefault(group, []).append((key, finding, record))
 
@@ -295,21 +302,21 @@ def verdicts_for(items, applications, kept, model, lock, at_once, may_call=None)
                                 service, source)
         except Exception as error:
             for key, _, record in waiting:
-                not_asked[f"{key}|{record['triage']['target']}|{digest}"] = {
+                not_asked[cache_key(key, record["triage"]["target"], digest, model)] = {
                     "verdict": UNSURE, "reason": f"not assessed: {error}"[:300], "entry": "",
                     "route": "", "service": service, "source_sha256": digest}
             return
         with lock:
             for key, finding, record in waiting:
-                cache_key = f"{key}|{record['triage']['target']}|{digest}"
-                kept[cache_key] = answers[finding["advisory"]["id"]]
+                place = cache_key(key, record["triage"]["target"], digest, model)
+                kept[place] = answers[finding["advisory"]["id"]]
 
     if batches:
         with ThreadPoolExecutor(max(1, min(at_once, len(batches)))) as pool:
             list(pool.map(ask_one_batch, batches))
 
     for key, lookups in facing_of.items():
-        result[key] = [kept.get(cache_key) or not_asked[cache_key] for _, cache_key in lookups]
+        result[key] = [kept.get(place) or not_asked[place] for _, place in lookups]
     return result
 
 

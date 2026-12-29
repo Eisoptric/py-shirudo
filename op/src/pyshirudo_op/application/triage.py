@@ -8,7 +8,7 @@ what reading could not.
 
 from pyshirudo_op.domain import advisory as advisories
 from pyshirudo_op.infrastructure import upstream
-from pyshirudo_op.infrastructure.models.base import reading
+from pyshirudo_op.infrastructure.models.base import reading, system_prompt
 
 # What triage decided to do with a finding.
 TO_BUILD = "to_build"
@@ -67,7 +67,7 @@ def ask(model, finding, diff):
     user = (advisories.describe(finding) + "\n\nUpstream fix (non-test Python changes):\n"
             + shown_fix)
     with reading(model):       # it reads and judges; it writes nothing
-        return model._call(TRIAGE_SYSTEM, user, TRIAGE_SCHEMA)
+        return model._call(system_prompt(model, "triage", TRIAGE_SYSTEM), user, TRIAGE_SCHEMA)
 
 
 def assess(finding, model, fetch=None, diff=None):

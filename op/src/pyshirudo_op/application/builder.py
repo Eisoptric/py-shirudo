@@ -21,6 +21,7 @@ from pyshirudo_op.domain import coverage, oracle_check
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.excerpt import excerpt
 from pyshirudo_op.errors import ForgeError
+from pyshirudo_op.infrastructure.models.base import system_prompt
 from pyshirudo_op.infrastructure import upstream
 
 MAX_SOURCE = 12_000   # characters of the target's file shown whole; a longer one is excerpted
@@ -127,7 +128,7 @@ def ask_for_oracle(model, finding, diff, target, source, example, previous=None,
         user += (f"\n\nYour previous oracle:\n```python\n{previous}\n```\n\n"
                  f"It was run against both releases and did not pass:\n{listed}"
                  "\n\nWrite a corrected oracle.")
-    return model._call(AUTHOR_SYSTEM, user, AUTHOR_SCHEMA)["oracle"]
+    return model._call(system_prompt(model, "oracle", AUTHOR_SYSTEM), user, AUTHOR_SCHEMA)["oracle"]
 
 
 def validate(case, sandbox, fixed_pythonpath=(FIXED_DIR,)):

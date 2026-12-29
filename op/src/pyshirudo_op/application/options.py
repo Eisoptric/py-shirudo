@@ -50,6 +50,11 @@ class Options:
     blind_rounds: int = 0                 # red rounds without the candidate's source, first
     min_evidence: int = 8                 # tests a candidate needs before an idle round counts
 
+    # Both default to what the published patches were made with. The new ones
+    # have been tested without a model only; see docs/pipeline.md.
+    flow: str = "last"                    # "last", or "best": keep the best candidate, no exam
+    prompts: str = "v1"                   # "v1" or "v2"
+
     # The sandbox.
     image: str = "python:3.12-slim"
     no_sandbox: bool = False              # run on this machine with NO isolation: tests only

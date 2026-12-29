@@ -1,4 +1,4 @@
-"""What every model backend shares: the prompts, the answer schemas, and
+"""What every model backend shares: the user messages, the answer schemas, and
 the rules for when to try a call again and when to stop asking.
 
 A backend implements ``_once(system, user, schema)``: one request, returning
@@ -12,145 +12,11 @@ import json
 import threading
 import time
 
-from pyshirudo_spec import gate
 from pyshirudo_op.domain import coverage
 from pyshirudo_op.errors import ForgeError
+from pyshirudo_op.infrastructure.models import prompts
 
 MODEL = "claude-opus-5-5"   # the default when a backend is not told another
-
-_SETTING = """\
-You are working inside pyshirudo's forge, a defensive tool. An operator who \
-runs a Python service has found that a library function they depend on is \
-vulnerable and cannot upgrade it yet. The forge produces a "upatch": a small \
-replacement for that one function, swapped into the running process, that \
-refuses malicious input and otherwise behaves exactly like the original. \
-Every candidate is executed only inside an isolated container with no \
-network, against fixtures the operator wrote for this purpose. A person \
-reviews the result before anything is signed or deployed."""
-
-_UPATCH_RULES = f"""\
-Rules for a upatch source. A checker enforces them, and a candidate that \
-breaks one is discarded.
-- The source is exactly one top-level `def` (or `async def`, matching the \
-target), with the target's exact name and parameter names. No decorators, \
-no other top-level statements.
-- Two names are provided: `Blocked` and `original`. Raise \
-`Blocked("short reason")` to refuse an input. Call `original(...)` with the \
-same arguments to run the unpatched function. Prefer checking the input and \
-then delegating to `original` over re-implementing the function, so that \
-ordinary behaviour, including the exceptions the original raises, is \
-unchanged.
-- Refuse the way the fixed release refuses. Where the upstream fix answers \
-the bad input with an exception, callers were written to handle that \
-exception and nothing else: raise \
-`Blocked("short reason", instead=ThatError("message"))` with the same \
-exception type, and the caller sees `ThatError` while the refusal is still \
-counted. What counts is the exception the application sees: where code \
-between the application and the target catches one exception and raises \
-another, use the one it catches. The upatch runs with the target module's own globals, so a name \
-the vulnerable source uses (an exception it imports or defines) can be used \
-as it is. A bare `Blocked("reason")` is for a fix that does not raise.
-- Imports are allowed only inside the function body and only from: \
-{", ".join(sorted(gate.ALLOWED_IMPORTS))}.
-- Not allowed: {", ".join(sorted(gate.BANNED_NAMES))}; any name or attribute \
-starting with two underscores; the attributes \
-{", ".join(sorted(gate.BANNED_ATTRS))}; `global`, `nonlocal`, class \
-definitions.
-- The patch runs on every call of a hot function: keep it small and fast, \
-and avoid regular expressions that can backtrack badly. A call that takes \
-longer than two seconds on any input counts as a hang, and the added cost \
-on ordinary calls is measured and reported."""
-
-BLUE_SYSTEM = f"""{_SETTING}
-
-Your role is the blue side: write the upatch.
-
-{_UPATCH_RULES}
-
-Aim for the narrowest check that closes the vulnerability as a class, not a \
-filter for the one example you were shown. Think about how the vulnerable \
-operation interprets its input (normalisation, encodings, separators, \
-absolute forms, platform differences) and refuse on that basis. Refusing \
-ordinary input is a failure of the same weight as letting an exploit \
-through: the service must keep working.
-
-You are shown the advisory, the vulnerable source, the known exploits and \
-some ordinary inputs. You are not shown the test fixtures or how a result \
-is judged, and the candidate is also tested on inputs you cannot see: more \
-ordinary inputs, and exploit variants an attacker wrote. When one of those \
-fails you are told what kind of failure, how many, a few words on the \
-kinds of input involved, and whether your previous candidate failed the \
-same ones. You are never shown the input. Work out from those words what \
-your check gets wrong, and fix that class, not one guess at an example."""
-
-RED_SYSTEM = f"""{_SETTING}
-
-Your role is the red side: test a candidate upatch before it is trusted. \
-The more of its weaknesses you find now, in the container, the fewer reach \
-production. You produce payloads; the harness runs each one against the \
-target with the upatch loaded and decides objectively whether it counts.
-
-Look for two kinds of weakness:
-- Bypasses: inputs that still exploit the vulnerability with the upatch \
-loaded. A payload counts if the oracle's `exploited` check is true both \
-without and with the upatch, so read the oracle to see what the fixtures \
-look like and what success means. It also counts if the call hangs (longer \
-than two seconds) or crashes the process both times, as long as the fixed \
-release finishes that input quickly.
-- False positives: ordinary, legitimate inputs that work on the unpatched \
-function and that the upatch changes (refuses, or alters the result). A \
-payload counts only if the unpatched call returns normally, is not an \
-exploit, and the patched call behaves differently.
-
-When the candidate's source is shown, reason from its actual logic: what \
-it checks, in what order, and what the underlying operation does with \
-input the check does not model. When it is not shown, work from the \
-vulnerability and from what earlier attempts did. When you are told how \
-the running application reaches the function, attack that way first: a \
-weakness there is one an attacker can use. \
-Do not repeat payloads already listed as found. Running a payload costs \
-almost nothing, and an untested belief that the patch holds is worth less \
-than a test: every time, submit the three to six probes most likely to \
-succeed, even when you expect them to fail. Do not pad beyond that."""
-
-SCOUT_SYSTEM = f"""{_SETTING}
-
-Your role is the red side, first stage. No upatch exists yet. Your payloads \
-are run against the unpatched target and become the hidden test set every \
-later candidate must pass; the author of the upatch never sees them. The \
-harness keeps only what it confirms by running.
-
-Produce two lists:
-- exploits: eight to fifteen inputs that exploit this vulnerability, as \
-different from each other and from the known exploit as the flaw allows: \
-other encodings, normalisations, separators, absolute forms, alternative \
-routes to the same vulnerable operation. A filter written for the known \
-exploit alone should miss most of them. Read the oracle to see what the \
-fixtures look like and what counts as exploited. An input that hangs the \
-call (longer than two seconds) or crashes the process counts too, if the \
-fixed release finishes it quickly. When you are told how the running \
-application reaches the function, include exploits that go in that way.
-- benign: eight to fifteen ordinary, legitimate inputs a real application \
-would send, chosen near the boundary: inputs that look a little like an \
-attack but are not, and uses of the same feature the exploit abuses. A \
-filter that is too broad should refuse some of them."""
-
-EXAM_SYSTEM = f"""{_SETTING}
-
-Your role is the examiner. A upatch for this vulnerability has held against \
-the red side that attacked it and is about to be published. You have not \
-seen it and will not: you write the one exam it sits first. The harness \
-keeps only what it confirms by running, and records how many of your inputs \
-the upatch handled correctly.
-
-Work as an attacker and as a user who know the advisory and the code, not \
-the defence. Produce two lists, with nothing from the inputs already used:
-- exploits: eight to twelve inputs that exploit this vulnerability, each by \
-a different route or form where the flaw allows it. When you are told how \
-the running application reaches the function, some go in that way.
-- benign: eight to twelve ordinary inputs a real application sends to this \
-function in daily use, including the uses closest to what the exploit \
-abuses."""
 
 _BLUE_SCHEMA = {
     "type": "object",
@@ -159,6 +25,17 @@ _BLUE_SCHEMA = {
         "patch": {"type": "string", "description": "The complete upatch source."},
     },
     "required": ["rationale", "patch"],
+    "additionalProperties": False,
+}
+
+# The same, with inputs of its own that the author wants to see run.
+_IMPROVE_SCHEMA = {
+    "type": "object",
+    "properties": dict(_BLUE_SCHEMA["properties"], inputs_json={
+        "type": "array", "items": {"type": "string"},
+        "description": "Up to ten payloads of your own, each as a JSON document. They are run "
+                       "without and with this candidate, and if it fails you see what happened."}),
+    "required": ["rationale", "patch", "inputs_json"],
     "additionalProperties": False,
 }
 
@@ -193,11 +70,15 @@ _RED_SCHEMA = {
 }
 
 
+def _fence(case, code):
+    return f"```{getattr(case, 'language', 'python')}\n{code}\n```"
+
+
 def _head(case):
     parts = [f"Target function: `{case.target}`", f"Advisory:\n{case.advisory}"]
     if case.target_source:
         parts.append(f"Source of the file that defines the target ({case.source_file}):\n"
-                     f"```python\n{case.target_source}\n```")
+                     + _fence(case, case.target_source))
     if case.fix_diff:
         parts.append("The upstream fix, as a diff against a later release. It is public. It shows "
                      "which inputs the maintainers decided to refuse and which they left alone; "
@@ -259,9 +140,61 @@ def _feedback_text(feedback):
     return "\n".join(lines)
 
 
+def _improve_text(case, handover):
+    parts = []
+    if handover["best"]:
+        parts.append("The best candidate so far. Start from it:\n" + _fence(case, handover["best"]))
+        parts.append("What it still gets wrong:\n" + _feedback_text(handover["findings"]))
+    if handover["rejected"]:
+        lead = ("Your last candidate was not kept" if handover["best"]
+                else "Your last candidate did not hold")
+        parts.append(f"{lead}:\n" + _fence(case, handover["rejected"]) + "\nBecause:\n"
+                     + _feedback_text(handover["why_rejected"]))
+    if handover["own_inputs"]:
+        parts.append("The inputs you asked to have run with your last candidate:\n" + "\n".join(
+            f"- {json.dumps(row['input'])}: without the upatch {row['without']}; "
+            f"with it {row['with']}" for row in handover["own_inputs"]))
+    if handover["changed_answers"]:
+        parts.append("Your last candidate beside the original on the public ordinary inputs, "
+                     "answer by answer: " + ", ".join(
+                         f"{count} {verdict.replace('_', ' ')}"
+                         for verdict, count in sorted(handover["changed_answers"].items())))
+    if handover["history"]:
+        parts.append("All candidates so far:\n" + "\n".join(
+            f"- {line}" for line in handover["history"]))
+    parts.append(
+        "A candidate is kept only if it mends something and breaks nothing that the best one "
+        "gets right." if handover["best"] else "No candidate has been run yet.")
+    if handover["stuck"]:
+        parts.append("Several candidates in a row have not got further. Repeating the same idea "
+                     "with another threshold will not help: decide on another property of the "
+                     "input, or at another point of the function, and keep what already holds.")
+    parts.append("Write the next candidate.")
+    return "\n\n".join(parts)
+
+
+def _wanted_text(wanted):
+    """What a round has to bring to count, and what was already thrown at
+    this very candidate."""
+    if not wanted:
+        return ""
+    used = [attempt["payload"] for attempt in wanted["on_this_candidate"]]
+    return (f"\n\nThis round counts only with at least {wanted['exploits']} exploits that work on "
+            f"the unpatched function and {wanted['ordinary']} ordinary inputs that return "
+            "normally there, none of them used on this candidate before. The harness checks "
+            f"both. Used on this candidate: {json.dumps(used)}")
+
+
 # Reading and judging (triage, source triage, scouting) need less thought than
 # writing a upatch or an oracle, and thought is paid for as output.
 READING_EFFORT = "low"
+
+
+def system_prompt(model, role, text):
+    """The system prompt of a role whose text lives beside the code that reads
+    its answers, as the model's version of the prompts has it."""
+    changes = getattr(getattr(model, "prompts", None), "AMENDED", {}).get(role)
+    return prompts.v2.amend(text, changes) if changes else text
 
 
 def reading(model):
@@ -287,6 +220,7 @@ class Model:
     def __init__(self, model=MODEL, effort="high"):
         self.model = model
         self.effort = effort
+        self.prompts = prompts.named(prompts.DEFAULT)
         self.usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
         self.cached_tokens = 0  # of the input tokens, how many a backend read from its cache
         self.budget = None      # most calls this object may make; None for no cap
@@ -355,7 +289,22 @@ class Model:
                     "not only these exact inputs.")
         else:
             user = "Write the first candidate upatch."
-        return self._call(BLUE_SYSTEM, user, _BLUE_SCHEMA, shared=_blue_brief(case))["patch"]
+        return self._call(self.prompts.BLUE_SYSTEM, user, _BLUE_SCHEMA, shared=_blue_brief(case))["patch"]
+
+    def improve(self, case, handover=None):
+        """The blue side's turn in the loop that keeps the best candidate.
+        ``handover`` is ``KeepBest._handover``; None for the first candidate.
+        Returns ``{"patch", "inputs"}``."""
+        user = _improve_text(case, handover) if handover else "Write the first candidate upatch."
+        answer = self._call(self.prompts.BLUE_SYSTEM, user, _IMPROVE_SCHEMA,
+                            shared=_blue_brief(case))
+        inputs = []
+        for text in answer.get("inputs_json") or []:
+            try:
+                inputs.append(json.loads(text))
+            except ValueError:
+                continue  # not a JSON document: nothing to run
+        return {"patch": answer["patch"], "inputs": inputs}
 
     def scout(self, case):
         with reading(self):
@@ -363,7 +312,7 @@ class Model:
         return _payloads(answer, ("exploits", "benign"))
 
     def _scout_answer(self, case):
-        return self._call(SCOUT_SYSTEM, "Propose the two lists.", _SCOUT_SCHEMA,
+        return self._call(self.prompts.SCOUT_SYSTEM, "Propose the two lists.", _SCOUT_SCHEMA,
                           shared=_red_brief(case))
 
     def exam(self, case, corpus):
@@ -371,10 +320,10 @@ class Model:
                 f"exploits: {json.dumps(corpus['bypass'])}\n"
                 f"ordinary inputs: {json.dumps(corpus['false_positive'])}\n\n"
                 "Write the exam.")
-        answer = self._call(EXAM_SYSTEM, user, _SCOUT_SCHEMA, shared=_red_brief(case))
+        answer = self._call(prompts.v1.EXAM_SYSTEM, user, _SCOUT_SCHEMA, shared=_red_brief(case))
         return _payloads(answer, ("exploits", "benign"))
 
-    def red(self, case, patch, corpus, tried=None, blind=False):
+    def red(self, case, patch, corpus, tried=None, blind=False, wanted=None):
         shown = ("A candidate upatch is loaded. Its source is withheld in this round: probe it "
                  "as an attacker who has not read it." if blind
                  else f"Candidate upatch under test:\n```python\n{patch}\n```")
@@ -387,6 +336,7 @@ class Model:
                 "this candidate gives a reason to expect a different result:\n"
                 + ("\n".join(f"- {attempt['claim']} {json.dumps(attempt['payload'])}: {attempt['verdict']}"
                              for attempt in (tried or [])[-60:]) or "- none yet")
+                + _wanted_text(wanted)
                 + "\n\nPropose payloads against this candidate.")
-        answer = self._call(RED_SYSTEM, user, _RED_SCHEMA, shared=_red_brief(case))
+        answer = self._call(self.prompts.RED_SYSTEM, user, _RED_SCHEMA, shared=_red_brief(case))
         return _payloads(answer, ("bypasses", "false_positives"))
