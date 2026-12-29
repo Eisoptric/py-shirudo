@@ -83,6 +83,7 @@ op/src/pyshirudo_op/domain/outcome.py
 op/src/pyshirudo_op/domain/shape.py
 op/src/pyshirudo_op/errors.py
 op/src/pyshirudo_op/infrastructure/__init__.py
+op/src/pyshirudo_op/infrastructure/compare.py
 op/src/pyshirudo_op/infrastructure/example_oracle.py
 op/src/pyshirudo_op/infrastructure/harness.py
 op/src/pyshirudo_op/infrastructure/installed.py
@@ -164,6 +165,7 @@ tests/integration/test_engine.py
 tests/integration/test_keys.py
 tests/integration/test_operator.py
 tests/integration/test_trust_oci.py
+tests/op/test_compare.py
 tests/op/test_forge.py
 tests/op/test_imports.py
 tests/op/test_installed.py

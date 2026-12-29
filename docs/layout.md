@@ -73,6 +73,7 @@ op/src/pyshirudo_op/             OPERATOR SIDE: pyshirudo-op
     models/                      base.py (prompts, schemas, retry and stop rules),
                                  anthropic_api.py, claude_code.py, openai_compat.py
     sandbox.py  harness.py       run payloads against a target, in a container
+    compare.py                   the original and the upatch side by side, call by call
     reports.py                   what the targets reported, read back and put together
     installed.py                 the source of an installed release, read from disk
     signing.py  registry.py      ML-DSA-87 signing; pushing to an OCI registry
@@ -107,7 +108,7 @@ How they depend on each other:
 - The operator and the target run on different machines and import nothing
   from each other. What they agree on (the tree, the gate, signatures) is
   `pyshirudo-spec`, which both install.
-- One file of the operator runs somewhere else: `harness.py`, inside the
+- Two files of the operator run somewhere else: `harness.py` and `compare.py`, inside the
   sandbox container. A candidate has to be loaded the way a target would
   load it, so the sandbox mounts the target's engine next to the harness as
   files, and only there is it imported. The operator's own process never

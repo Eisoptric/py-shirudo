@@ -257,6 +257,20 @@ def run(job):
             raise
         func = None  # another release may have moved it; the oracle goes through the public API
 
+    if job.get("compare"):
+        # Not whether the upatch holds, but whether the function still does the
+        # same: every call of it is tried with and without (``compare.py``).
+        from pyshirudo_op.infrastructure import compare
+
+        source = job["patch"]
+        digest = hashlib.sha256(source.encode()).hexdigest()
+
+        def install():
+            swap.install("candidate", digest, source, func, breaker=Breaker(10 ** 9, 1))
+
+        payloads = [one for group in job["payloads"].values() for one in group]
+        return {"comparison": compare.run(oracle, func, ctx, payloads, install, UpatchBlocked)}
+
     def run_all():
         """Every payload of every group, once: {group: [outcome, ...]}."""
         outcomes = {}

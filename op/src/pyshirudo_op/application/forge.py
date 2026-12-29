@@ -227,6 +227,33 @@ def accepted_patch(case_directory):
     return report.get("patch") if report.get("accepted") else None
 
 
+def compare_answers(case, lists, patch, found_by_red, sandbox):
+    """The accepted candidate beside the original, call by call, on every
+    ordinary input known (``infrastructure/compare.py``).
+
+    For the record only. Whether the candidate is accepted was settled by what
+    the application sees; this says what changed inside, where the oracle may
+    not look: another answer, or an argument left in another state."""
+    form = shape.of(patch)
+    own = _all_ordinary(lists)
+    ordinary = own + not_yet_known(found_by_red, own)
+    try:
+        measured = sandbox.run(case, patch, {"benign": ordinary}, compare=True)["comparison"]
+    except ForgeError as error:
+        measured = {"error": str(error)}
+    return dict(measured, form=form["form"], why=form["why"], unread=form["unread"])
+
+
+def comparison_in_words(comparison):
+    if comparison.get("error"):
+        return "not compared with the original: " + comparison["error"]
+    what = ("only refuses or returns the original's answer"
+            if comparison["form"] == shape.REFUSE_OR_ORIGINAL else "rewrites part of the function")
+    calls = ", ".join(f"{count} {verdict.replace('_', ' ')}"
+                      for verdict, count in sorted(comparison["calls"].items()))
+    return f"the upatch {what}; calls beside the original: {calls or 'none'}"
+
+
 def _ordinary_inputs(case):
     """Every ordinary input known for a case: the oracle's own, and those
     the red side found while the case was forged. The second kind are the

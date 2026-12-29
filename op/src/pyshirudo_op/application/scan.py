@@ -546,6 +546,10 @@ class Pass:
             file.write(result["patch"] or "")
         tested = coverage.with_unsettled(record.get("coverage"), result.get("unsettled"))
         record["coverage"] = tested
+        if result["accepted"]:
+            say("comparing the accepted candidate with the original, call by call")
+            result["comparison"] = forge.compare_answers(
+                case, lists, result["patch"], result["corpus"]["false_positive"], self.runner)
         with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as file:
             json.dump(dict(result, case=case.id, target=case.target, coverage=tested), file,
                       indent=1)
@@ -574,6 +578,8 @@ class Pass:
             record.update(outcome=ACCEPTED, reason="candidate written; no --tree given")
         if result["accepted"] and tested and tested["gaps"]:
             record["reason"] += f"; protection in part: {coverage.gaps_in_words(tested)}"
+        if result["accepted"]:
+            record["reason"] += "; " + forge.comparison_in_words(result["comparison"])
         return record
 
     # -- 5. the account of the pass -----------------------------------------------------

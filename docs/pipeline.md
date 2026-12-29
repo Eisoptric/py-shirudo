@@ -154,6 +154,31 @@ more cheaply. None of them changes which upatches are built.
   call, so the source goes out once per call. An advisory the model leaves
   out of its answer counts as unsure, never as unreachable.
 
+### Beside the original: what a upatch changes inside
+
+The oracle judges what the application sees. An accepted candidate is also
+compared with the original function itself, and the outcome is kept in
+`out/report.json` (`shape` per round, `comparison`) and named in the scan's
+result. It is a record: it rejects no candidate and is no condition for
+enforcing.
+
+- **The form**, read off the source (`domain/shape.py`): does the upatch only
+  refuse or `return original(...)` with its own parameters unchanged, or does
+  it rewrite something? This is a reading by simple rules, not a proof. Calls
+  it does not follow, such as `fp.read(4)`, are listed as `unread`.
+- **The comparison** (`infrastructure/compare.py`): on every ordinary input
+  known, each call of the target is tried three times from the same memory, in
+  forked copies of the process: the original, the original again, the upatch.
+  The answer, the type of the exception and the state of the arguments must be
+  the same. Where the original differs from itself the call is `unsteady` and
+  says nothing.
+
+A call that would write a file, use the network or start a program is stopped
+before it does, and counted as `unsafe`: not compared. The same goes for a
+process that holds an open connection. A difference is not always a mistake;
+the fix itself may answer in another way. It says only what inputs were tried,
+so "same" is never "proved the same".
+
 ### Neighbours: upatches are loaded together
 
 A upatch is written for one function and tested through that function's
