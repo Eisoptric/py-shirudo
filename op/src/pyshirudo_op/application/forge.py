@@ -23,20 +23,18 @@ Nothing here signs or publishes. The result is a candidate for a person,
 or the scan, to act on.
 """
 
-import ast
 import json
 import os
 from dataclasses import dataclass
 
-from pyshirudo_spec import gate
-from pyshirudo_spec.errors import GateError
-from pyshirudo_op.domain import judging, shape
+from pyshirudo_op.domain import judging, language
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.domain.feedback import for_blue, safe_hint
 from pyshirudo_op.domain.outcome import died, entered_the_target, held_up_elsewhere
 from pyshirudo_op.domain.outcome import is_exploited, is_ordinary, not_yet_known, payload_key
 from pyshirudo_op.domain.outcome import same_behaviour, same_on_both_releases, survives, works
 from pyshirudo_op.errors import ForgeError
+from pyshirudo_op.infrastructure import languages
 
 # A white-box round in which the red side tried fewer new payloads than this
 # did not really test anything.
@@ -234,7 +232,7 @@ def compare_answers(case, lists, patch, found_by_red, sandbox):
     For the record only. Whether the candidate is accepted was settled by what
     the application sees; this says what changed inside, where the oracle may
     not look: another answer, or an argument left in another state."""
-    form = shape.of(patch)
+    form = languages.of(case).form(patch)
     own = _all_ordinary(lists)
     ordinary = own + not_yet_known(found_by_red, own)
     try:
@@ -248,7 +246,7 @@ def comparison_in_words(comparison):
     if comparison.get("error"):
         return "not compared with the original: " + comparison["error"]
     what = ("only refuses or returns the original's answer"
-            if comparison["form"] == shape.REFUSE_OR_ORIGINAL else "rewrites part of the function")
+            if comparison["form"] == language.REFUSE_OR_ORIGINAL else "rewrites part of the function")
     calls = ", ".join(f"{count} {verdict.replace('_', ' ')}"
                       for verdict, count in sorted(comparison["calls"].items()))
     return f"the upatch {what}; calls beside the original: {calls or 'none'}"
@@ -327,12 +325,6 @@ NEXT_ROUND = "next round"     # the candidate failed, or the round is over
 STOP = "stop"                 # the run is over
 
 
-# What a function's own package commonly catches and turns into something else.
-COMMONLY_CONVERTED = ("ValueError", "SyntaxError", "OSError", "KeyError", "IndexError",
-                      "TypeError", "EOFError", "RuntimeError", "AttributeError",
-                      "NotImplementedError")
-
-
 def refusal_that_arrives_as(wanted, case, patch, payloads, sandbox):
     """``(name, tried)``: the exception that, raised by the target in place of
     a refusal, reaches the application as ``wanted`` for all of ``payloads``;
@@ -341,10 +333,14 @@ def refusal_that_arrives_as(wanted, case, patch, payloads, sandbox):
     Tried with a stand-in for ``patch`` that refuses every call at once. No
     model is asked; each name costs one short run in the sandbox."""
     tried = []
-    for name in [wanted] + [name for name in COMMONLY_CONVERTED if name != wanted]:
+    speaks = languages.of(case)
+    for name in [wanted] + [name for name in speaks.commonly_converted if name != wanted]:
+        stand_in = speaks.refuse_everything(patch, name)
+        if stand_in is None:
+            return None, ()
         try:
-            result = sandbox.run(case, _refuse_everything(patch, name), {"probe": payloads})
-        except (ForgeError, SyntaxError, ValueError):
+            result = sandbox.run(case, stand_in, {"probe": payloads})
+        except ForgeError:
             return None, ()             # the candidate itself is judged without this
         if result["install_error"]:
             return None, ()             # a target no such stand-in fits, a generator for one
@@ -362,24 +358,6 @@ def _the_caller_sees(outcome):
         outcome.get("detail") if outcome["kind"] == "raised" else None)
 
 
-def with_one_refusal(patch, name):
-    """``patch`` with every ``Blocked(..., instead=...)`` naming ``name``."""
-    tree = ast.parse(patch)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Blocked":
-            for keyword in node.keywords:
-                if keyword.arg == "instead":
-                    keyword.value = ast.parse(f'{name}("refused")', mode="eval").body
-    return ast.unparse(tree)
-
-
-def _refuse_everything(patch, name):
-    """``patch`` with its body replaced by one refusal shown as ``name``."""
-    tree = ast.parse(patch)
-    tree.body[0].body = ast.parse(f'raise Blocked("probe", instead={name}("probe"))').body
-    return ast.unparse(tree)
-
-
 class Forge:
     """One run of the loop for one case. ``run`` is the order; each step is
     a method."""
@@ -387,6 +365,7 @@ class Forge:
     def __init__(self, case, lists, model, sandbox, corpus, hints, neighbours, rounds,
                  clean_rounds, blind_rounds, min_evidence, log):
         self.case = case
+        self.language = languages.of(case)
         self.lists = lists
         self.model = model
         self.sandbox = sandbox
@@ -442,15 +421,14 @@ class Forge:
 
     def _gate(self, number, entry):
         try:
-            gate.check(self.patch)
-            shape.check_refusals(self.patch)
-        except GateError as error:
+            self.language.check(self.patch)
+        except language.Rejected as error:
             self.feedback = [{"kind": "gate", "payload": None, "detail": str(error)}]
             entry["outcome"] = "gate_rejected"
             self.log(f"round {number}: gate rejected it: {error}")
             return NEXT_ROUND
         # Recorded, not judged: a upatch that rewrites the answer may be right.
-        entry["shape"] = shape.of(self.patch)
+        entry["shape"] = self.language.form(self.patch)
         return PASSED
 
     def _known_payloads(self, number, entry):
@@ -521,8 +499,11 @@ class Forge:
         def which(failures):
             return {(failure["kind"], payload_key(failure["payload"])) for failure in failures}
 
+        rewritten = self.language.with_one_refusal(self.patch, name)
+        if rewritten is None:
+            return False
         try:
-            result = self._run_known(with_one_refusal(self.patch, name))
+            result = self._run_known(rewritten)
             return (not result["install_error"]
                     and which(judging.judge_known(result, fixed)) <= which(others))
         except ForgeError:

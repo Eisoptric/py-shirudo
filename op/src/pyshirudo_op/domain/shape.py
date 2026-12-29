@@ -18,9 +18,7 @@ Nor does the form say anything about refusing one input too many.
 import ast
 
 from pyshirudo_spec.errors import GateError
-
-REFUSE_OR_ORIGINAL = "refuse_or_original"
-COMPARE = "compare"
+from pyshirudo_op.domain.language import COMPARE, REFUSE_OR_ORIGINAL
 
 # Calls that cannot change what they are given, by name.
 _BUILTINS = frozenset((

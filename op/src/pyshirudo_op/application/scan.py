@@ -22,7 +22,7 @@ from pyshirudo_op.domain import advisory as advisories
 from pyshirudo_op.domain import coverage, imports
 from pyshirudo_op.domain.case import Case
 from pyshirudo_op.errors import ForgeError
-from pyshirudo_op.infrastructure import installed, json_files, models, reports, sandbox, upstream
+from pyshirudo_op.infrastructure import installed, json_files, languages, models, reports, sandbox, upstream
 
 # Failures that may pass on another day. Anything else is a property of the
 # advisory or the case, and trying again would give the same answer.
@@ -200,7 +200,7 @@ class Pass:
         return findings
 
     def prepare(self):
-        self.runner = sandbox.make(self.args)
+        self.runner = languages.named(languages.DEFAULT).runner(self.args)
         self.model = models.make(self.args)
         if self.args.budget_calls:
             self.model.budget = self.args.budget_calls

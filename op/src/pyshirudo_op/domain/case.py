@@ -70,6 +70,7 @@ class Case:
         # as this vulnerability; the fix itself is shown to the models.
         self.fixed_pythonpath = doc.get("fixed_pythonpath")
         self.fix_file = doc.get("fix_file")
+        self.language = doc.get("language", "python")   # which adapter makes its upatch
         self.package = doc.get("package")   # the distribution
         self.version = doc.get("version")   # and the vulnerable release
         self.reached_by = doc.get("reached_by") or []

@@ -9,7 +9,7 @@ import pytest
 from pyshirudo_op.application import forge
 from pyshirudo_op.domain import feedback, judging, oracle_check
 from pyshirudo_op.domain.case import Case, ForgeError
-from pyshirudo_op.infrastructure import sandbox
+from pyshirudo_op.infrastructure import languages, sandbox
 
 DEMO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures")
 CASE_DIR = os.path.join(DEMO, "forge_case")
@@ -216,7 +216,7 @@ def test_the_refusal_that_reaches_the_application_is_found_by_trying(tmp_path, l
     assert sum("has to raise" in line for line in lines) == 1      # found out once, then kept
     # Here one refusal does for every input, and the author is told not to look further.
     assert "in every refusal that names an exception" in told["detail"]
-    assert "instead=SyntaxError('refused')" in forge.with_one_refusal(patch, "SyntaxError")
+    assert "instead=SyntaxError('refused')" in languages.named("python").with_one_refusal(patch, "SyntaxError")
 
     assert "passes every check held so far" in told["detail"]
 
