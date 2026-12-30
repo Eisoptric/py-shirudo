@@ -20,6 +20,16 @@ def test_public_file_list_and_local_links():
                    for path in files)
 
 
+def test_operator_modules_and_language_guide_are_in_the_archive():
+    files = set(release.sources(ROOT))
+    expected = {str(p.relative_to(ROOT)) for p in (ROOT / "op/src/depend_shirudo_op").rglob("*.py")
+                if "static" not in p.parts}
+    assert expected and expected <= files
+    assert {"docs/languages.md", "tests/op/test_languages.py", "tests/op/test_prompts.py",
+            "tests/op/test_compare.py", "tests/op/test_originals.py", "tests/op/test_shape.py",
+            "tests/op/test_keep_best.py"} <= files
+
+
 def manifest(root, extra):
     path = root / release.MANIFEST
     path.parent.mkdir()
@@ -28,7 +38,7 @@ def manifest(root, extra):
 
 @pytest.mark.parametrize("name", [
     "recordings/run.json", "redteam/sample.py", "docs/report/results.md", "demo/shop/app.py",
-    ".pyshirudo-test/trusted/pub", "data/admin_token", "data/report_token", "service/.env.local",
+    ".pyshirudo-test/trusted/pub", ".depend-shirudo-test/trusted/pub", "data/admin_token", "data/report_token", "service/.env.local",
     "deploy/example.pem", "dashboard/node_modules/x.js", "../outside", "/absolute",
 ])
 def test_cannot_opt_private_files_in(tmp_path, name):

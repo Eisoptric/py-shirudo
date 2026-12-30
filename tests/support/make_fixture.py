@@ -3,14 +3,14 @@
 The fixture lets the verifier tests run where OpenSSL has no ML-DSA. The
 key made here is thrown away: only its public half is stored.
 
-    .venv/bin/python tests/make_fixture.py
+    .venv/bin/python tests/support/make_fixture.py
 """
 
 import json
 import os
 import tempfile
 
-from pyshirudo_op.interface import cli
+from depend_shirudo_op.interface import cli
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAYLOAD = '''def plain(x):

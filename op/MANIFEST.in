@@ -1,1 +1,1 @@
-recursive-include src/pyshirudo_op/interface/static *.html *.css *.js *.svg
+recursive-include src/depend_shirudo_op/interface/static *.html *.css *.js *.svg *.webp

@@ -1,7 +1,11 @@
+import SheetPanel from "@/components/shell/SheetPanel";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useEffect, useState } from "react";
 import { useLang } from "../i18n.jsx";
 import { apiFetch, short } from "../api.js";
 import Badge from "./Badge.jsx";
+import { Gaps, PartialBadge } from "./Coverage.jsx";
 
 export default function CaseDrawer({ id, onClose }) {
   const { t } = useLang();
@@ -13,12 +17,7 @@ export default function CaseDrawer({ id, onClose }) {
   }, [id]);
   const tabs = ["patch", "rounds", "oracle", "fix", "advisory"].map((k) => [k, t(`tab_${k}`)]);
   return (
-    <div className="drawer-wrap" onClick={onClose}>
-      <aside className="drawer" onClick={(e) => e.stopPropagation()}>
-        <header>
-          <div><h2>{short(id)}</h2>{data && <code>{data.target}</code>}</div>
-          <button className="quiet" onClick={onClose}>{t("close")}</button>
-        </header>
+    <SheetPanel title={short(id)} description={data?.target} onClose={onClose}>
         {!data ? <p className="empty">{t("case_loading")}</p> : (
           <>
             <div className="case-facts">
@@ -30,47 +29,52 @@ export default function CaseDrawer({ id, onClose }) {
               <Badge tone={data.accepted ? "good" : "warn"}>
                 {data.accepted ? t("passed") : (data.reason ? t(`o_${data.reason}`).replace(/^o_/, "") : t("not_passed"))}
               </Badge>
+              <PartialBadge partial={data.partial} />
             </div>
+            {data.partial && <div className="triage"><b>{t("cov_title")}</b><Gaps coverage={data.coverage} /></div>}
             {data.triage && (
               <p className="triage">
                 <b>{t("case_triage")}：{t(`v_${data.triage.verdict}`)}</b>
                 {data.triage.fixed_version ? ` · ${t("case_fixed", { v: data.triage.fixed_version })}` : ""}
-                {" · "}
-                <a href={`https://github.com/advisories/${(data.fixes || [])[0]}`} target="_blank" rel="noreferrer">
-                  {t("open_advisory")}
-                </a>
+                {data.fixes?.length > 0 && <>{" · "}
+                  <a href={`https://github.com/advisories/${data.fixes[0]}`} target="_blank" rel="noreferrer">
+                    {t("open_advisory")}
+                  </a></>}
                 <br />{data.triage.reason}
               </p>
             )}
-            <nav className="tabs">
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList className="tabs" aria-label={short(id)}>
               {tabs.map(([key, label]) => (
-                <button key={key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}</button>
+                <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
               ))}
-            </nav>
+            </TabsList>
+              <TabsContent value={tab}>
             {tab === "patch" && <pre className="code">{data.patch || t("no_patch")}</pre>}
             {tab === "oracle" && <pre className="code">{data.oracle}</pre>}
             {tab === "fix" && <pre className="code">{data.fix || t("no_fix")}</pre>}
             {tab === "advisory" && <pre className="code prose">{data.advisory}</pre>}
             {tab === "rounds" && (
-              <table className="table">
-                <thead><tr><th className="num">{t("r_round")}</th><th>{t("r_outcome")}</th><th>{t("r_red")}</th>
-                  <th className="num">{t("r_tried")}</th><th className="num">{t("r_bypass")}</th>
-                  <th className="num">{t("r_fp")}</th><th className="num">{t("r_known")}</th></tr></thead>
-                <tbody>
+              <Table className="table">
+                <TableHeader><TableRow><TableHead className="num">{t("r_round")}</TableHead><TableHead>{t("r_outcome")}</TableHead><TableHead>{t("r_red")}</TableHead>
+                  <TableHead className="num">{t("r_tried")}</TableHead><TableHead className="num">{t("r_bypass")}</TableHead>
+                  <TableHead className="num">{t("r_fp")}</TableHead><TableHead className="num">{t("r_known")}</TableHead></TableRow></TableHeader>
+                <TableBody>
                   {data.rounds.map((r) => (
-                    <tr key={r.round}>
-                      <td className="num">{r.round}</td><td>{r.outcome}</td>
-                      <td>{r.mode ? t(r.mode) : "—"}</td>
-                      <td className="num">{r.red_tried ?? "—"}</td><td className="num">{r.bypasses || 0}</td>
-                      <td className="num">{r.false_positives || 0}</td><td className="num">{r.failures || 0}</td>
-                    </tr>
+                    <TableRow key={r.round}>
+                      <TableCell className="num">{r.round}</TableCell><TableCell>{r.outcome}</TableCell>
+                      <TableCell>{r.mode ? t(r.mode) : "—"}</TableCell>
+                      <TableCell className="num">{r.red_tried ?? "—"}</TableCell><TableCell className="num">{r.bypasses || 0}</TableCell>
+                      <TableCell className="num">{r.false_positives || 0}</TableCell><TableCell className="num">{r.failures || 0}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             )}
+              </TabsContent>
+            </Tabs>
           </>
         )}
-      </aside>
-    </div>
+    </SheetPanel>
   );
 }

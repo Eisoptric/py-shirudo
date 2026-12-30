@@ -2,7 +2,7 @@ import { short } from "../api.js";
 import { useLang } from "../i18n.jsx";
 import Badge from "./Badge.jsx";
 
-const TONE = { staged: "wait", published: "bad", enforced: "bad", withdrawn: "idle" };
+const TONE = { staged: "wait", published: "good", enforced: "good", withdrawn: "idle" };
 
 // Every change the tree went through, newest first. The tree is append-only:
 // this is its whole record.

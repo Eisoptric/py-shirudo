@@ -1,4 +1,4 @@
-# Contributing to pyshirudo
+# Contributing to depend-shirudo
 
 The Research Preview focuses on small, reversible changes in a disposable CPython lab. For security reports, follow [SECURITY.md](SECURITY.md). Use synthetic examples and remove credentials, raw logs and identifying information from issues, screenshots and pull requests.
 
@@ -30,7 +30,7 @@ On a Mac with Docker Desktop, also run `python -m pytest -q -rs tests/integratio
 
 ### Optional browser check · 瀏覽器測試
 
-After installing all three wheels in a disposable environment, run the following commands to check the dashboard in Chromium. The test runs a temporary loopback operator, checks both languages at four screen widths and makes no model calls. 請先安裝三個 wheel。測試使用暫存資料，檢查兩種語言、四種寬度、登入權限和人工批准預設值。
+After installing all three wheels in a disposable environment, run the following commands to check the dashboard in Chromium. The test runs a temporary loopback operator, checks both languages at four screen widths and makes no model calls. 請先安裝三個 wheel。測試使用暫存資料，檢查兩種語言、四種寬度、登入權限和預設觀察時間與重新整理功能。
 
 ```sh
 python -m pip install playwright

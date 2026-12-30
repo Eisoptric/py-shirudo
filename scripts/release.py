@@ -15,7 +15,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.1.0"
-NAME = f"pyshirudo-{VERSION}"
+NAME = f"depend-shirudo-{VERSION}"
 PACKAGES = ("spec", "target", "op")
 MANIFEST = "scripts/public-files.txt"
 PRIVATE = {"private", "recordings", "redteam", ".git", ".env", ".venv", "node_modules", "admin_token",
@@ -33,7 +33,7 @@ def sources(root):
     for name in entries:
         path = Path(name)
         if (not name or path.is_absolute() or name != path.as_posix() or ".." in path.parts
-                or any(part in PRIVATE or part.startswith((".pyshirudo", ".env")) for part in path.parts)
+                or any(part in PRIVATE or part.startswith((".depend-shirudo", ".pyshirudo", ".env")) for part in path.parts)
                 or name.startswith(("docs/report/", "demo/shop/"))
                 or path.suffix.lower() in {".pem", ".key", ".db", ".env", ".log", ".mp4", ".pptx"}):
             raise ValueError(f"private or invalid release path: {name}")
@@ -64,7 +64,7 @@ def check_links(root, entries):
 
 def verify_wheels(directory):
     wheels = sorted(directory.glob("*.whl"))
-    expected = {f"{n}-{VERSION}-py3-none-any.whl" for n in ("pyshirudo", "pyshirudo_op", "pyshirudo_spec")}
+    expected = {f"{n}-{VERSION}-py3-none-any.whl" for n in ("depend_shirudo", "depend_shirudo_op", "depend_shirudo_spec")}
     if {w.name for w in wheels} != expected:
         raise ValueError("expected exactly three preview wheels")
     for wheel in wheels:
@@ -73,12 +73,17 @@ def verify_wheels(directory):
             licenses = [name for name in names if name.endswith(".dist-info/licenses/LICENSE")]
             if len(licenses) != 1 or bundle.read(licenses[0]) != (ROOT / "LICENSE").read_bytes():
                 raise ValueError(f"missing project license in {wheel.name}")
-            if wheel.name.startswith("pyshirudo_op-"):
-                for suffix in ("/licenses/THIRD_PARTY_NOTICES.md", "/static/index.html", ".js", ".css"):
+            if wheel.name.startswith("depend_shirudo_op-"):
+                for suffix in ("/licenses/THIRD_PARTY_NOTICES.md", "/static/index.html",
+                               "/infrastructure/languages/python.py", "/infrastructure/models/prompts/v1.py",
+                               "/infrastructure/models/prompts/v2.py", "/domain/shape.py", "/application/originals.py",
+                               "/static/sky.webp", "/static/depend-shirudo.svg", ".js", ".css"):
                     if not any(n.endswith(suffix) for n in names):
                         raise ValueError(f"missing {suffix} in {wheel.name}")
-            if wheel.name.startswith("pyshirudo-") and "pyshirudo.pth" not in names:
-                raise ValueError("target startup hook missing")
+            if wheel.name.startswith("depend_shirudo-"):
+                if ("depend_shirudo.pth" not in names
+                        or bundle.read("depend_shirudo.pth").strip() != b"import depend_shirudo.boot"):
+                    raise ValueError("incorrect target startup hook")
 
 
 def run(command, cwd):
@@ -105,7 +110,7 @@ def package(out, entries):
     else:
         raise SystemExit("Install gitleaks 8.19+ to scan the public tree before building wheels.")
     wheels = out / "wheels"
-    with tempfile.TemporaryDirectory(prefix="pyshirudo-build-") as temp:
+    with tempfile.TemporaryDirectory(prefix="depend-shirudo-build-") as temp:
         build = Path(temp) / "src"
         shutil.copytree(clean, build)
         dashboard = build / "dashboard"

@@ -1,6 +1,6 @@
 """Reading the source of an installed release."""
 
-from pyshirudo_op.infrastructure import installed
+from depend_shirudo_op.infrastructure import installed
 
 
 def test_modules_are_read_from_where_the_release_was_installed(tmp_path):

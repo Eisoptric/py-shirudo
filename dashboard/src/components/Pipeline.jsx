@@ -1,3 +1,5 @@
+import { Card, CardTitle } from "@/components/ui/card";
+import Icon from "./Icon.jsx";
 import { useLang } from "../i18n.jsx";
 
 // While a pass runs, what is waiting to be built is what that pass has in
@@ -12,37 +14,47 @@ export default function Pipeline({ counts, tree, scan }) {
   const inHand = (scan?.progress || []).length;
   const live = Boolean(scan?.running && inHand);
   const steps = [
-    [t("flow_advisories"), total, t("flow_advisories_hint")],
-    live ? [t("flow_queued"), inHand, t("flow_queued_live")]
-      : [t("flow_queued"), n("queued", "to_build", "new", "error"), t("flow_queued_hint")],
-    [t("flow_observing"), observing, t("flow_observing_hint")],
-    [t("flow_enforcing"), enforcing, t("flow_enforcing_hint")],
+    ["alert", t("flow_advisories"), total, t("flow_advisories_hint")],
+    live ? ["layers", t("flow_queued"), inHand, t("flow_queued_live")]
+      : ["layers", t("flow_queued"), n("queued", "to_build", "new", "error"), t("flow_queued_hint")],
+    ["eye", t("flow_observing"), observing, t("flow_observing_hint")],
+    ["shield", t("flow_enforcing"), enforcing, t("flow_enforcing_hint")],
   ];
   const exits = [
     [t("o_target_not_loaded"), n("target_not_loaded")],
     [t("o_not_reachable"), n("not_reachable")],
     [t("o_upgrade_only"), n("upgrade_only", "no_fix_released")],
     [t("o_target_insufficient"), n("target_insufficient")],
+    [t("o_not_covered"), n("not_covered")],
     [t("o_not_accepted"), n("not_accepted", "build_failed")],
   ];
+  const largestExit = Math.max(1, ...exits.map(([, value]) => value));
+
   return (
-    <section className="panel pipeline">
-      <div className="flow">
-        {steps.map(([label, value, hint], i) => (
-          <div className="flow-step" key={label}>
-            <div className="flow-value">{value}</div>
-            <div className="flow-label">{label}</div>
-            <div className="flow-hint">{hint}</div>
-            {i < steps.length - 1 && <div className="flow-arrow" aria-hidden="true">→</div>}
+    <div className="grid pipeline">
+      <Card className="panel">
+        <CardTitle><Icon name="pipeline" size={19} />{t("pipeline")}</CardTitle>
+        <ol className="flow">
+          {steps.map(([icon, label, value, hint]) => (
+            <li key={icon}>
+              <span className="flow-node"><Icon name={icon} size={23} /></span>
+              <b>{value}</b>
+              <span className="flow-label">{label}</span>
+              <span className="flow-hint">{hint}</span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <Card className="panel exits">
+        <CardTitle><Icon name="list" size={19} />{t("exits_title")}</CardTitle>
+        {exits.map(([label, value]) => (
+          <div key={label} className="exit">
+            <span>{label}</span>
+            <progress value={value} max={largestExit} aria-hidden="true" />
+            <b>{value}</b>
           </div>
         ))}
-      </div>
-      <div className="exits">
-        <span className="exits-title">{t("exits_title")}</span>
-        {exits.map(([label, value]) => (
-          <span key={label} className="exit"><b>{value}</b> {label}</span>
-        ))}
-      </div>
-    </section>
+      </Card>
+    </div>
   );
 }

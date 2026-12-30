@@ -6,9 +6,9 @@ import urllib.request
 
 import pytest
 
-from pyshirudo.infrastructure import report
-from pyshirudo.infrastructure.source import HttpSource
-from pyshirudo_spec import transport
+from depend_shirudo.infrastructure import report
+from depend_shirudo.infrastructure.source import HttpSource
+from depend_shirudo_spec import transport
 
 
 def test_reports_omit_arguments_and_logs_omit_source(monkeypatch):
@@ -38,5 +38,5 @@ def test_only_local_http_and_https_are_allowed():
     for url in ("http://localhost:7000", "http://127.0.0.1", "http://[::1]:80", "https://reports.example/v1"):
         assert transport.endpoint(url + "/") == url
     request = urllib.request.Request("https://reports.example/v1", data=b"{}")
-    assert transport._NoRedirect().redirect_request(
+    assert transport.NoRedirect().redirect_request(
         request, None, 302, "", {}, "https://elsewhere.example") is None

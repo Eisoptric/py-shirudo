@@ -1,0 +1,1 @@
+"""The ``depend-shirudo`` command."""

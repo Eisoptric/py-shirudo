@@ -1,0 +1,33 @@
+STATE
+CALL A
+APPLY 01 observe 4 A
+APPLY 1 enforce 02 A
+APPLY 1 ENFORCE 2 A
+APPLY 1 off 0 Z
+APPLY 1 enforce 2 ---
+APPLY 1 enforce 4097 A
+APPLY 2147483648 enforce 4 A
+APPLY 1  observe 4 A
+STATE
+APPLY 1 observe 4 A
+CALL A
+BEGIN aba A
+BEGIN aba B
+BEGIN ? a
+BEGIN bad id A
+APPLY 2 enforce 4 A
+CALL A
+CALL 你好
+CALL a
+CALL 🍏
+CALL 🍏a
+END aba extra
+END aba
+END aba
+CALL A B
+STATE unexpected
+APPLY 3 off 0 -
+APPLY 2 observe 2 A
+CALL A
+STATE
+QUIT

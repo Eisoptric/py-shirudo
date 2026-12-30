@@ -1,1 +1,0 @@
-"""The ``pyshirudo`` command."""

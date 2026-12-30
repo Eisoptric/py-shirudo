@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 340 68">
+  <title id="title">Dependa Shirudo</title>
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fff"/><stop offset=".58" stop-color="#d7e9ff"/><stop offset="1" stop-color="#9baffb"/>
+    </linearGradient>
+  </defs>
+  <path d="M30 3 56 13V30C56 46 46 57 30 65C14 57 4 46 4 30V13Z" fill="#10192c" stroke="url(#shield)" stroke-width="4.4" stroke-linejoin="round"/>
+  <path fill="#253454" d="M30 8V59C16 52 9 42 9 30V16Z"/>
+  <path fill="white" d="M30 14C33 28 35 30 48 32C35 35 33 37 30 51C27 37 25 35 12 32C25 30 27 28 30 14Z"/>
+  <text x="69" y="45" textLength="268" lengthAdjust="spacingAndGlyphs" fill="#f6f8ff" font-family="Arial,Helvetica,sans-serif" font-size="36" font-weight="700" letter-spacing="-.8">Dependa Shirudo</text>
+</svg>

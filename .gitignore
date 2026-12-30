@@ -1,10 +1,11 @@
 # Published: the code, the demo shop, the red team, and the record of every
 # experiment in experiments/. The operator's and red team's live working
-# directories (.pyshirudo*) stay local; experiments/ holds cleaned copies.
+# directories (.depend-shirudo*) stay local; experiments/ holds cleaned copies.
 # private/ holds recordings, old archives and the course report; never published.
 private/
 recordings/
 release/
+.depend-shirudo*/
 .pyshirudo*/
 
 # Third-party packages the runs installed: other projects' code. Listed in
@@ -51,7 +52,7 @@ node_modules/
 dist/
 build/
 *.whl
-op/src/pyshirudo_op/interface/static/
+op/src/depend_shirudo_op/interface/static/
 
 # The experiments' settings and logs are part of the record (no secrets in them).
 !experiments/**/settings.json

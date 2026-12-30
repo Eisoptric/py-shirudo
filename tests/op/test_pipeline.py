@@ -5,16 +5,17 @@ import shutil
 
 import pytest
 
-from pyshirudo_spec import tree as tree_mod
-from pyshirudo_op.application import builder, promote, publish, scan, triage, watch
-from pyshirudo_op.domain import advisory as advisories
-from pyshirudo_op.domain.case import Case
-from pyshirudo_op.domain.excerpt import excerpt
-from pyshirudo_op.errors import ForgeError
-from pyshirudo_op.infrastructure import installed, json_files, models, osv, sandbox, upstream
-from pyshirudo_op.application.progress import Progress
+from depend_shirudo_spec import tree as tree_mod
+from depend_shirudo_op.application import builder, promote, publish, scan, triage, watch
+from depend_shirudo_op.domain import advisory as advisories
+from depend_shirudo_op.domain import coverage
+from depend_shirudo_op.domain.case import Case
+from depend_shirudo_op.domain.excerpt import excerpt
+from depend_shirudo_op.errors import ForgeError
+from depend_shirudo_op.infrastructure import installed, json_files, models, osv, sandbox, upstream
+from depend_shirudo_op.application.progress import Progress
 from publishing import add_upatch
-from pyshirudo_op.application.options import Options
+from depend_shirudo_op.application.options import Options
 
 
 def scan_options(**given):
@@ -113,6 +114,111 @@ def test_build_validates_the_oracle_against_both_releases(tmp_path):
     assert (case.package, case.version, case.target) == ("vulnlib", "1.4.1",
                                                         "vulnlib.files:read_user_file")
     assert builder.validate(case, sandbox.LocalRunner()) == []
+
+
+REACH = [{"verdict": "reachable", "service": "shop", "entry": "GET /files/{name}",
+          "route": "app.py download(name)\nvulnlib.files.read_user_file",
+          "reason": "the attacker controls the name", "source_sha256": "ab" * 32}]
+ROUTE = "shop: GET /files/{name}"
+OTHER = dict(FINDING, advisory=dict(FINDING["advisory"], id="GHSA-other-0002",
+                                    aliases=["CVE-0000-0002"], summary="another flaw"))
+
+
+def _built(tmp_path, finding, oracles, reach=None):
+    model = Model(GUARD, oracles)
+    record = {"advisory": finding["advisory"]["id"], "package": "vulnlib", "version": "1.4.1",
+              "case": None, "outcome": "to_build", "triage": GUARD, "fixed_version": "1.4.2",
+              "reason": "one function"}
+    if reach:
+        record["reach"] = reach
+    built = builder.build(finding, str(tmp_path / "case"), model, sandbox.LocalRunner(),
+                          example="# example", install=install, assessed=(record, PATCH))
+    return built, model, Case(str(tmp_path / "case"))
+
+
+def test_the_route_source_triage_found_reaches_everyone_who_tests_the_upatch(tmp_path):
+    from depend_shirudo_op.infrastructure.models import base
+
+    oracle = ORACLE + f'\nCOVERS = {{"{ROUTE}": [0]}}\n'
+    built, model, case = _built(tmp_path, FINDING, [oracle], REACH)
+    assert built["outcome"] == "case_ready" and len(model.asked) == 1
+    for text in (model.asked[0], base._red_brief(case), base._blue_brief(case)):
+        assert "GET /files/{name}" in text and "app.py download(name)" in text
+    assert f"Names COVERS has to account for:\n- {ROUTE}" in model.asked[0]
+    assert built["coverage"] == {"covered": ["GHSA-test-0001"], "gaps": []}
+    assert not coverage.is_partial(case.coverage)
+
+    # Nothing to account for: the author is not asked to, and the brief says nothing of routes.
+    plain, model, case = _built(tmp_path / "plain", FINDING, [ORACLE])
+    assert "Names COVERS" not in model.asked[0] and "reaches the target" not in base._red_brief(case)
+    assert plain["coverage"]["gaps"] == []
+
+
+def test_a_route_nobody_tested_is_asked_for_once_and_then_written_down(tmp_path):
+    built, model, case = _built(tmp_path, FINDING, [ORACLE, ORACLE], REACH)
+    assert len(model.asked) == 2 and "COVERS gives no exploit for the route" in model.asked[1]
+    assert built["outcome"] == "case_ready"         # a guard in part is better than none
+    assert [(gap["kind"], gap["name"]) for gap in case.coverage["gaps"]] == [("route", ROUTE)]
+    assert coverage.is_partial(case.coverage) and ROUTE in built["reason"]
+    assert case.fixes == ["GHSA-test-0001", "CVE-0000-0001"]
+
+
+def test_a_correction_that_breaks_the_oracle_does_not_replace_it(tmp_path):
+    broken = ORACLE.replace('EXPLOITS = ["../secret.env"]', 'EXPLOITS = ["hello.txt"]')
+    built, model, case = _built(tmp_path, FINDING, [ORACLE, broken], REACH)
+    assert built["outcome"] == "case_ready" and len(model.asked) == 2
+    assert case.lists()["exploits"] == ["../secret.env"]
+
+
+def test_a_merged_advisory_without_an_exploit_is_not_claimed(tmp_path):
+    merged = advisories.merge([FINDING, OTHER])
+    oracle = ORACLE + '\nCOVERS = {"GHSA-test-0001": [0], "GHSA-other-0002": [7]}\n'
+    built, model, case = _built(tmp_path, merged, [oracle, oracle])
+    assert "COVERS gives no exploit for GHSA-other-0002" in model.asked[1]
+    assert built["coverage"]["covered"] == ["GHSA-test-0001"]
+    assert case.fixes == ["GHSA-test-0001", "CVE-0000-0001"]      # what the tree will say it fixes
+
+    # An oracle that does not say what its exploits are for closes neither on record.
+    built, _, case = _built(tmp_path / "silent", merged, [ORACLE, ORACLE])
+    assert built["outcome"] == "case_ready" and case.fixes == []
+    assert built["coverage"]["covered"] == [] and len(built["coverage"]["gaps"]) == 2
+
+
+def test_each_merged_advisory_is_recorded_with_its_own_standing(tmp_path):
+    """One upatch, two advisories, one of them tested: only that one is
+    published. The other is on record as not covered, with its own route."""
+    a_pass = scan.Pass(scan_options(work=str(tmp_path / "work")), lambda line: None)
+    merged = advisories.merge([FINDING, OTHER])
+    gap = {"kind": "advisory", "name": "GHSA-other-0002", "detail": "not tested"}
+    routes = [dict(REACH[0], advisory="GHSA-test-0001"),
+              dict(REACH[0], advisory="GHSA-other-0002", entry="POST /upload")]
+    a_pass.settle(merged, {"advisory": "GHSA-test-0001", "outcome": "staged_observe",
+                           "reason": "in tree", "case": "cases/vulnlib-ghsa-test-0001",
+                           "reach": routes,
+                           "coverage": {"covered": ["GHSA-test-0001"], "gaps": [gap]}})
+    tested = a_pass.work.results["GHSA-test-0001|vulnlib==1.4.1"]
+    untested = a_pass.work.results["GHSA-other-0002|vulnlib==1.4.1"]
+    assert (tested["outcome"], tested["coverage"]["gaps"]) == ("staged_observe", [])
+    assert (untested["outcome"], untested["coverage"]["gaps"]) == ("not_covered", [gap])
+    assert "counts as not protected" in untested["reason"]
+    assert [v["entry"] for v in untested["reach"]] == ["POST /upload"]
+    state = a_pass.work.state
+    assert state["GHSA-test-0001|vulnlib==1.4.1"] == "staged_observe"
+    assert state["CVE-0000-0002|vulnlib==1.4.1"] == "not_covered"
+
+
+def test_merging_keeps_the_route_of_every_advisory(tmp_path):
+    a_pass = scan.Pass(scan_options(work=str(tmp_path / "work")), lambda line: None)
+    record = {"triage": GUARD, "outcome": "to_build"}
+    second = [dict(REACH[0], entry="POST /upload")]
+    ((_, one),) = a_pass.merged_by_function([(FINDING, dict(record, reach=REACH)),
+                                             (OTHER, dict(record, reach=second))])
+    assert [(v["advisory"], v["entry"]) for v in one["reach"]] == [
+        ("GHSA-test-0001", "GET /files/{name}"), ("GHSA-other-0002", "POST /upload")]
+    told = coverage.in_words(coverage.routes_of(one["reach"]))
+    assert "shop: POST /upload (for GHSA-other-0002)" in told
+    # A sure no, or a verdict with no entry point, is not a route to test.
+    assert coverage.routes_of([dict(REACH[0], verdict="unreachable"), dict(REACH[0], entry="")]) == []
 
 
 def test_build_stops_at_triage_or_without_a_fix(tmp_path):
@@ -226,7 +332,9 @@ def test_scan_pass_triages_and_builds_in_parallel(tmp_path, monkeypatch, capsys)
                 if "GHSA-test-0003" in user:
                     return dict(GUARD, verdict="upgrade_only", reason="data, not a call")
                 return GUARD
-            return {"notes": "", "oracle": ORACLE}
+            # Both advisories describe the one flaw, and the oracle says so.
+            return {"notes": "", "oracle": ORACLE + (
+                '\nCOVERS = {"GHSA-test-0001": [0], "GHSA-test-0002": [0]}\n')}
 
         def scout(self, case):
             return {"exploits": ["docs/../../secret.env"], "benign": ["./hello.txt"]}
@@ -289,6 +397,10 @@ def test_scan_pass_triages_and_builds_in_parallel(tmp_path, monkeypatch, capsys)
     assert "summary  1 staged_observe, 1 upgrade_only" in out
     ops = tree_mod.parse((tree / "tree.json").read_bytes()).desired()
     assert list(ops) == ["vulnlib-ghsa-test-0001"]
+    report = json.loads((work / "cases" / "vulnlib-ghsa-test-0001" / "out" / "report.json").read_text())
+    assert report["flow"] == "last" and report["accepted"]
+    assert report["comparison"]["calls"]["same"] > 0
+    assert report["rounds"][-1]["shape"]["form"] == report["comparison"]["form"]
     assert {"GHSA-test-0001", "GHSA-test-0002", "CVE-0000-0002"} <= set(
         ops["vulnlib-ghsa-test-0001"].fixes)
     state = json.load(open(work / "state.json"))
@@ -361,7 +473,7 @@ def test_a_target_in_a_module_nobody_imported_waits(tmp_path, monkeypatch, capsy
 
 
 def test_a_failed_finding_is_tried_again_next_pass(tmp_path, monkeypatch, capsys):
-    from pyshirudo_op.domain.case import ForgeError
+    from depend_shirudo_op.domain.case import ForgeError
 
     class Refuses:
         usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
@@ -393,12 +505,18 @@ def _report(tmp_path, upatches):
     return str(inv)
 
 
-def _promote(tmp_path, tree, inv, staged_ago, after=600):
+def _promote(tmp_path, tree, inv, observed_ago=None, after=600, staged_ago=99999, calls=300, by="both"):
+    """One check. ``observed_ago``: when a process was first seen to run it,
+    set by hand; without it that is what earlier checks wrote down."""
     import time
     work = tmp_path / "work"
     work.mkdir(exist_ok=True)
     (work / "staged.json").write_text(json.dumps({"fix-1": time.time() - staged_ago}))
-    args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after)
+    if observed_ago is not None:
+        payload = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].payload_sha256
+        (work / "observed.json").write_text(json.dumps(
+            {"fix-1": {"payload_sha256": payload, "since": time.time() - observed_ago, "calls": {"earlier": calls}}}))
+    args = scan_options(inventory=[inv], work=str(work), tree=tree, promote_after=after, promote_by=by)
     lines = []
     promote.promote_soaked(args, lines.append)
     mode = tree_mod.parse(open(os.path.join(tree, "tree.json"), "rb").read()).desired()["fix-1"].mode
@@ -408,12 +526,77 @@ def _promote(tmp_path, tree, inv, staged_ago, after=600):
 def test_a_upatch_enforces_after_its_observation_period(tmp_path):
     tree, op = _observed_tree(tmp_path)
     loaded = {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256, "mode": "observe",
-                          "hits": 2}], "not_loaded": []}
+                          "hits": 0}], "not_loaded": []}
     inv = _report(tmp_path, loaded)
-    mode, lines = _promote(tmp_path, tree, inv, staged_ago=100)
-    assert mode == "observe" and "waits: 1" in lines[0] and "would have refused 2 call(s)" in lines[0]
-    mode, lines = _promote(tmp_path, tree, inv, staged_ago=700)
+    mode, lines = _promote(tmp_path, tree, inv, observed_ago=100)
+    assert mode == "observe" and "waits: 1" in lines[0] and "none refused" in lines[0]
+    mode, lines = _promote(tmp_path, tree, inv, observed_ago=700)
     assert mode == "enforce" and "now enforces" in lines[0]
+
+
+def _runs(tmp_path, op, hits, started=1.0, mode="observe", payload=None, calls=0, faults=0):
+    inv = _report(tmp_path, {"loaded": [{"id": "fix-1", "payload_sha256": payload or op.payload_sha256,
+                                         "mode": mode, "hits": hits,
+                                         "calls": calls, "faults": faults}], "not_loaded": []})
+    path = os.path.join(inv, "svc-1.json")
+    doc = json.loads(open(path).read())
+    with open(path, "w") as file:
+        json.dump(dict(doc, started=started), file)
+    return inv
+
+
+def _resume(tmp_path, tree, inv, op):
+    args = scan_options(inventory=[inv], work=str(tmp_path / "work"), tree=tree, promote_after=600)
+    return promote.resume(args, op)
+
+
+def test_one_call_it_would_have_refused_holds_a_upatch(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 1), observed_ago=700)
+    assert mode == "observe" and "is now held" in lines[0] and "refused 1 call(s)" in lines[0]
+    # The process restarts and its count with it; the hold stays, and is not news.
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, started=2.0), observed_ago=700)
+    assert mode == "observe" and "stays held" in lines[0]
+    # Also when nobody runs it for a while.
+    assert _promote(tmp_path, tree, _report(tmp_path, {"loaded": [], "not_loaded": []}))[0] == "observe"
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, started=3.0), observed_ago=700)[0] == "observe"
+
+
+def test_a_held_upatch_is_observed_again_from_the_start_and_held_again(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 3)
+    _promote(tmp_path, tree, inv, observed_ago=700)
+    assert _resume(tmp_path, tree, inv, op) and not _resume(tmp_path, tree, inv, op)
+    # The same three calls do not hold it, and the period starts over.
+    mode, lines = _promote(tmp_path, tree, inv)
+    assert mode == "observe" and "waits: 0s" in lines[0]
+    # A fourth does, and so does the first of a restarted process.
+    assert "is now held" in _promote(tmp_path, tree, _runs(tmp_path, op, 4), observed_ago=700)[1][0]
+    assert _resume(tmp_path, tree, inv := _runs(tmp_path, op, 4), op)
+    assert "is now held" in _promote(tmp_path, tree, _runs(tmp_path, op, 1, started=2.0),
+                                     observed_ago=700)[1][0]
+    assert _resume(tmp_path, tree, inv := _runs(tmp_path, op, 1, started=2.0), op)
+    assert _promote(tmp_path, tree, inv, observed_ago=700)[0] == "enforce"
+    _promote(tmp_path, tree, inv)
+    assert json.loads((tmp_path / "work" / "held.json").read_text()) == {}
+
+
+def test_calls_of_another_payload_or_of_enforcing_do_not_hold_it(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 5, payload="0" * 64), observed_ago=700)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 5, mode="enforce"), observed_ago=700)
+    assert not (tmp_path / "work" / "held.json").exists()
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=700)[0] == "enforce"
+
+
+def test_a_new_hold_is_logged_once_by_the_running_service(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    args = scan_options(inventory=[_runs(tmp_path, op, 1)], work=str(tmp_path / "work"),
+                        tree=tree, promote_after=600)
+    lines = []
+    for _ in range(3):
+        promote.promote_soaked(args, lines.append, quiet=True)
+    assert len(lines) == 1 and "is now held" in lines[0]
 
 
 def test_a_upatch_no_process_runs_or_one_that_failed_is_not_promoted(tmp_path):
@@ -427,22 +610,109 @@ def test_a_upatch_no_process_runs_or_one_that_failed_is_not_promoted(tmp_path):
     assert mode == "observe" and "breaker_tripped" in lines[0]
 
 
-def test_a_upatch_held_for_a_module_not_imported_yet_is_promoted(tmp_path):
+def test_the_observation_period_starts_when_a_process_runs_it_not_when_it_was_staged(tmp_path):
+    """A service that comes up an hour after the upatch was published."""
     tree, op = _observed_tree(tmp_path)
+    nobody = {"loaded": [], "not_loaded": []}
+    runs = {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256, "mode": "observe"}],
+            "not_loaded": []}
+    observed = tmp_path / "work" / "observed.json"
+    assert _promote(tmp_path, tree, _report(tmp_path, nobody), staged_ago=3600)[0] == "observe"
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, runs), staged_ago=3600)
+    assert mode == "observe" and "waits: 0s of 600s" in lines[0]
+    since = json.loads(observed.read_text())["fix-1"]["since"]
+    # Later checks do not start it again.
+    assert _promote(tmp_path, tree, _report(tmp_path, runs))[0] == "observe"
+    assert json.loads(observed.read_text())["fix-1"]["since"] == since
+    # When every process that ran it is gone, the next one is observed from the start.
+    assert _promote(tmp_path, tree, _report(tmp_path, nobody), observed_ago=700)[0] == "observe"
+    assert "fix-1" not in json.loads(observed.read_text())
+    assert _promote(tmp_path, tree, _report(tmp_path, runs))[0] == "observe"
+
+
+def test_another_payload_under_the_same_id_is_observed_from_the_start(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _report(tmp_path, {"loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256,
+                                         "mode": "observe"}], "not_loaded": []})
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "observed.json").write_text(json.dumps(
+        {"fix-1": {"payload_sha256": "0" * 64, "since": 1.0}}))
+    assert _promote(tmp_path, tree, inv)[0] == "observe"
+
+
+def test_a_upatch_nobody_called_keeps_observing(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=99999, calls=0)
+    assert mode == "observe" and "0 of 300 real calls" in lines[0]
+    # The same while its module is not imported: there is nothing to go by.
     held = {"loaded": [], "not_loaded": [{"id": "fix-1", "payload_sha256": op.payload_sha256,
                                           "category": "pending"}]}
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), staged_ago=100)
-    assert mode == "observe" and "waits" in lines[0]
-    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), staged_ago=700)
-    assert mode == "enforce"
+    mode, lines = _promote(tmp_path, tree, _report(tmp_path, held), observed_ago=99999)
+    assert mode == "observe" and "module is not imported" in lines[0]
+
+
+def test_enough_calls_do_not_shorten_the_time(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=10**6), observed_ago=100)[0] == "observe"
+
+
+@pytest.mark.parametrize("by, ago, calls, mode", [
+    ("time", 700, 0, "enforce"), ("time", 100, 10**6, "observe"),
+    ("calls", 0, 300, "enforce"), ("calls", 99999, 299, "observe"),
+    ("both", 700, 300, "enforce"), ("both", 700, 299, "observe"), ("both", 100, 300, "observe")])
+def test_what_decides_can_be_chosen(tmp_path, by, ago, calls, mode):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=ago, calls=calls, by=by)[0] == mode
+    told = [notice["kind"] for notice in json_files.load(str(tmp_path / "work" / "notices.json"), [])]
+    assert told == (["untested"] if mode == "enforce" and not calls else [])
+
+
+@pytest.mark.parametrize("by", ["time", "calls", "both"])
+def test_whatever_decides_one_refusal_holds_it(tmp_path, by):
+    tree, op = _observed_tree(tmp_path)
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 1), observed_ago=99999, calls=10**6, by=by)[0] == "observe"
+
+
+def test_calls_add_up_over_processes_and_restarts(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=150), observed_ago=700, calls=0)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=149, started=2.0))
+    assert mode == "observe" and "299 of 300" in lines[0]
+    # A report that is read twice, or that comes late with less, adds nothing.
+    assert "299 of 300" in _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=100, started=2.0))[1][0]
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 0, calls=150, started=2.0))[0] == "enforce"
+
+
+def test_calls_from_before_a_hold_do_not_count_after_it(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 1, calls=500)
+    _promote(tmp_path, tree, inv, observed_ago=700)
+    assert _resume(tmp_path, tree, inv, op)
+    assert "0 of 300" in _promote(tmp_path, tree, inv, after=0)[1][0]
+    assert _promote(tmp_path, tree, _runs(tmp_path, op, 1, calls=800), after=0)[0] == "enforce"
+
+
+def test_a_upatch_that_failed_by_itself_is_held(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0, faults=2), observed_ago=700)
+    assert mode == "observe" and "is now held" in lines[0] and "failed by itself on 2" in lines[0]
+
+
+def test_a_hold_written_by_an_earlier_build_still_holds(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "held.json").write_text(json.dumps({"fix-1": {
+        "payload_sha256": op.payload_sha256, "held": {"since": 1.0, "calls": 3}, "set_aside": {"a": 1}}}))
+    mode, lines = _promote(tmp_path, tree, _runs(tmp_path, op, 0), observed_ago=700)
+    assert mode == "observe" and "stays held" in lines[0] and "refused 3" in lines[0]
 
 
 def test_model_stops_at_a_usage_limit_and_at_its_budget(monkeypatch, tmp_path):
     import subprocess
     import types
 
-    from pyshirudo_op.domain.case import ForgeError
-    from pyshirudo_op.infrastructure.models.claude_code import ClaudeCodeModel
+    from depend_shirudo_op.domain.case import ForgeError
+    from depend_shirudo_op.infrastructure.models.claude_code import ClaudeCodeModel
 
     runs = []
 
@@ -468,7 +738,7 @@ def test_model_stops_at_a_usage_limit_and_at_its_budget(monkeypatch, tmp_path):
 
 
 def test_scan_records_a_broken_case_but_retries_a_spent_allowance(tmp_path, monkeypatch, capsys):
-    from pyshirudo_op.domain.case import ForgeError
+    from depend_shirudo_op.domain.case import ForgeError
 
     class Model_:
         usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
@@ -606,7 +876,7 @@ def test_without_source_the_ordinary_triage_decides(tmp_path, monkeypatch):
 
 
 def test_source_triage_asks_about_a_packages_advisories_together():
-    from pyshirudo_op.application import reach
+    from depend_shirudo_op.application import reach
 
     source = {"sha256": "ab" * 32, "files": {"app.py": "import lib\n"}}
     applications = [{"service": "shop", "modules": {"lib", "lib.core"}, "source": source}]
@@ -682,3 +952,22 @@ def test_manual_promotion_does_not_expire(tmp_path):
                                          "mode": "observe", "hits": 0}], "not_loaded": []})
     mode, _ = _promote(tmp_path, tree, inv, staged_ago=90 * 86400, after=None)
     assert mode == "observe"
+
+
+def test_offline_copy_cannot_finish_observation(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 0, calls=300)
+    os.utime(os.path.join(inv, "svc-1.json"), (1, 1))
+    assert _promote(tmp_path, tree, inv, observed_ago=1000, calls=0)[0] == "observe"
+    assert "fix-1" not in json.loads((tmp_path / "work/observed.json").read_text())
+
+
+def test_old_inventory_cannot_supply_missing_calls_to_a_new_replica(tmp_path):
+    tree, op = _observed_tree(tmp_path)
+    inv = _runs(tmp_path, op, 0, calls=299)
+    old = tmp_path / "inv/old.json"
+    os.rename(os.path.join(inv, "svc-1.json"), old)
+    os.utime(old, (1, 1))
+    _runs(tmp_path, op, 0, calls=1, started=2.0)
+    mode, lines = _promote(tmp_path, tree, inv, observed_ago=1000, calls=0)
+    assert mode == "observe" and "1 of 300 real calls" in lines[0]

@@ -1,0 +1,118 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@source "./components/ui";
+@source "./components/shell";
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+:root {
+  color-scheme: dark;
+  --radius: 10px;
+  --background: #090a0d;
+  --foreground: #f5f5f7;
+  --card: #15161b;
+  --card-foreground: var(--foreground);
+  --popover: #191b21;
+  --popover-foreground: var(--foreground);
+  --primary: #f6f7fa;
+  --primary-foreground: #141518;
+  --secondary: #27292f;
+  --secondary-foreground: #eeeff3;
+  --muted: #1f2128;
+  --muted-foreground: #a6aab6;
+  --accent: #2c2e37;
+  --accent-foreground: #fafafa;
+  --destructive: #eb524f;
+  --border: #ffffff1c;
+  --input: #ffffff28;
+  --ring: #a6c4fa;
+  --sidebar: #0e0f13;
+  --sidebar-foreground: #c4c6ce;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #24262d;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --good: #8edab5;
+  --wait: #e4c997;
+  --warn: #f2bc91;
+  --bad: #ff9b9b;
+  --idle: #b5b8c4;
+  --good-bg: #19312a;
+  --wait-bg: #332d20;
+  --warn-bg: #382a21;
+  --bad-bg: #392329;
+  --idle-bg: var(--secondary);
+  --link: #bedaff;
+  --code: #0b0c10;
+  --line: #ffffff13;
+  --accent-soft: #ffffff13;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --gutter: clamp(20px, 4vw, 72px);
+  --gap: 18px;
+}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select {
+    cursor: pointer;
+  }
+  [data-slot="button"] {
+    line-height: 1.4;
+  }
+  [data-slot="button"][data-variant="link"] {
+    white-space: normal;
+  }
+  [data-slot="checkbox"] {
+    flex-shrink: 0;
+  }
+  [data-slot="native-select-wrapper"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot],
+  [data-slot] * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

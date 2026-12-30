@@ -1,6 +1,6 @@
 """Publish a upatch into a tree directory, the way a test wants to say it."""
 
-from pyshirudo_op.application import publish
+from depend_shirudo_op.application import publish
 
 
 def add_upatch(tree_dir, upatch_id, target, source, *, mode="enforce", fixes=(), python=None,

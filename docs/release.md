@@ -13,7 +13,7 @@ cd release/v0.1.0
 shasum -a 256 -c SHA256SUMS
 ```
 
-Use a fresh output directory for every attempt. Only accept a build that exits successfully and produces the complete checksum file. The script validates the sorted [file list](../scripts/public-files.txt), relative links and licenses. It rejects links to other files and private paths. It copies the approved files into `pyshirudo-0.1.0/`, scans the copy with Gitleaks, builds the dashboard in a separate temporary directory and checks the wheel contents. The archive includes frontend sources and a lockfile. The operator wheel includes compiled assets and notices. No step publishes artifacts.
+Use a fresh output directory for every attempt. Only accept a build that exits successfully and produces the complete checksum file. The script validates the sorted [file list](../scripts/public-files.txt), relative links and licenses. It rejects links to other files and private paths. It copies the approved files into `depend-shirudo-0.1.0/`, scans the copy with Gitleaks, builds the dashboard in a separate temporary directory and checks the wheel contents. The archive includes frontend sources and a lockfile. The operator wheel includes compiled assets and notices. No step publishes artifacts.
 
 Before the first push, review the extracted files, including fixture contents, names, contacts, license attribution and third-party rights. Stage only reviewed files. Run `python scripts/release.py --check-tracked` to verify that Git holds every listed file and nothing else but the research record. Enable private security reporting and confirm the contact mailbox. Review CI results before tagging. Keep CI read-only. No publishing credentials are needed.
 
@@ -25,8 +25,8 @@ From the directory containing SHA256SUMS, use a new virtual environment and a ne
 python -m pip install --no-index wheels/*.whl
 python -m pip check
 mkdir check
-tar -xzf pyshirudo-0.1.0.tar.gz -C check
-cd check/pyshirudo-0.1.0
+tar -xzf depend-shirudo-0.1.0.tar.gz -C check
+cd check/depend-shirudo-0.1.0
 python demo/preview/hello.py
 python -m pip install pytest anthropic
 python -m pytest -q -rs tests

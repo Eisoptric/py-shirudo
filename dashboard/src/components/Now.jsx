@@ -1,4 +1,7 @@
+import { Card, CardTitle } from "@/components/ui/card";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useLang } from "../i18n.jsx";
+import Icon from "./Icon.jsx";
 import Badge from "./Badge.jsx";
 
 // The pipeline's steps in the order an advisory goes through them.
@@ -46,15 +49,15 @@ export default function Now({ scan, now }) {
   const waiting = items.filter((item) => WAITING.has(item.stage));
 
   return (
-    <section className="panel now">
-      <h2>
-        {t("now")}
+    <Card className="panel now">
+      <CardTitle>
+        <Icon name="activity" size={19} />{t("now")}
         {scan.running && <span className="pulse" aria-hidden="true" />}
         <span className="now-state">
           {scan.running ? t("now_running", { t: span(now - scan.pass_started), n: scan.calls_now ?? 0 })
             : scan.next_at ? t("now_idle", { t: span(Math.max(0, scan.next_at - now)) }) : t("now_idle_unscheduled")}
         </span>
-      </h2>
+      </CardTitle>
 
       <ol className="track">
         {STAGES.map((stage) => (
@@ -66,27 +69,27 @@ export default function Now({ scan, now }) {
       </ol>
 
       {active.length > 0 && (
-        <table className="table now-table">
-          <thead>
-            <tr><th>{t("col_advisory")}</th><th>{t("col_target")}</th><th>{t("now_stage")}</th>
-              <th>{t("now_doing")}</th><th className="num">{t("now_for")}</th></tr>
-          </thead>
-          <tbody>
+        <div className="table-wrap"><Table className="table now-table records">
+          <TableHeader>
+            <TableRow><TableHead>{t("col_advisory")}</TableHead><TableHead>{t("col_target")}</TableHead><TableHead>{t("now_stage")}</TableHead>
+              <TableHead>{t("now_doing")}</TableHead><TableHead className="num">{t("now_for")}</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
             {active.map((item) => (
-              <tr key={item.id}>
-                <td>
+              <TableRow key={item.id}>
+                <TableCell>
                   <b>{item.id}</b>
                   {item.also?.length > 0 && <span className="sub"> +{item.also.length}</span>}
                   <div className="sub">{item.package} {item.version}</div>
-                </td>
-                <td>{item.target ? <code>{item.target}</code> : "—"}</td>
-                <td><Badge tone={TONE[item.stage] || "idle"}>{t(`stage_${item.stage}`)}</Badge></td>
-                <td className="now-doing">{said(item.doing, lang) || t(`doing_${item.stage}`)}</td>
-                <td className="num">{span(Math.max(0, now - item.since))}</td>
-              </tr>
+                </TableCell>
+                <TableCell data-label={t("col_target")}>{item.target ? <code>{item.target}</code> : "—"}</TableCell>
+                <TableCell data-label={t("now_stage")}><Badge tone={TONE[item.stage] || "idle"}>{t(`stage_${item.stage}`)}</Badge></TableCell>
+                <TableCell className="now-doing" data-label={t("now_doing")}>{said(item.doing, lang) || t(`doing_${item.stage}`)}</TableCell>
+                <TableCell className="num" data-label={t("now_for")}>{span(Math.max(0, now - item.since))}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table></div>
       )}
 
       {waiting.length > 0 && (
@@ -97,6 +100,6 @@ export default function Now({ scan, now }) {
         </p>
       )}
       {scan.running && items.length === 0 && <p className="empty">{t("now_looking")}</p>}
-    </section>
+    </Card>
   );
 }

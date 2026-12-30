@@ -10,20 +10,22 @@ Install both packages in the service environment from a clean checkout.
 python -m pip install ./spec ./target
 ```
 
-A normal wheel installs `pyshirudo.pth` to load the boot module. Editable installs do not install that hook. You can instead use `pyshirudo bundle --out ./runtime` in a new directory and mount that directory read-only on `PYTHONPATH`. It includes the runtime, the spec, startup integration and the license.
+A normal wheel installs `depend_shirudo.pth` to load the boot module. Editable installs do not install that hook. You can instead use `depend-shirudo bundle --out ./runtime` in a new directory and mount that directory read-only on `PYTHONPATH`. It includes the runtime, the spec, startup integration and the license.
 
 The operator writes a private `target.env` for local clients and enrolled Docker Desktop containers. Inject the values through the lab's secret manager. Verify the public key independently. Do not copy the operator directory or its private signing key. The management token stays on the operator host.
 
 | Variable | Scope |
 | --- | --- |
-| `PYSHIRUDO_KEYS` or `PYSHIRUDO_KEYS_DIR` | Base64 raw public keys or a trusted directory containing *.pub files. Without keys, no tree is accepted. |
-| `PYSHIRUDO_OP_URL` | Direct reports and default tree location. Use the generated loopback address only on the same host. |
-| `PYSHIRUDO_DOCKER_OP_URL` and `PYSHIRUDO_DOCKER_CERT` | Generated together for the HTTPS listener on Docker Desktop. The second value contains the public TLS leaf in base64 DER. |
-| `PYSHIRUDO_TREE_DIR` or `PYSHIRUDO_TREE_URL` | Select a local directory or a separate signed-tree service. Use one source. |
-| `PYSHIRUDO_REPORT_TOKEN` | Target bearer credential for direct reports. Never use the admin token here. |
-| `PYSHIRUDO_REPORT` | `off`, `log` or `http`. Defaults to direct reporting if an operator URL is set, otherwise off. |
-| `PYSHIRUDO_ONLY` | Restrict startup to matching service commands. |
-| `PYSHIRUDO_SEND_SOURCE` | Disabled by default. Enables sharing application code over direct reports. Check consent and retention first. |
+| `DEPEND_SHIRUDO_KEYS` or `DEPEND_SHIRUDO_KEYS_DIR` | Base64 raw public keys or a trusted directory containing *.pub files. Without keys, no tree is accepted. |
+| `DEPEND_SHIRUDO_OP_URL` | Direct reports and default tree location. Use the generated loopback address only on the same host. |
+| `DEPEND_SHIRUDO_DOCKER_OP_URL` and `DEPEND_SHIRUDO_DOCKER_CERT` | Generated together for the HTTPS listener on Docker Desktop. The second value contains the public TLS leaf in base64 DER. |
+| `DEPEND_SHIRUDO_TREE_DIR` or `DEPEND_SHIRUDO_TREE_URL` | Select a local directory or a separate signed-tree service. Use one source. |
+| `DEPEND_SHIRUDO_KEYS_EPOCH` | From `target.env`. A new process accepts no key list older than this, so no key that was replaced before. |
+| `DEPEND_SHIRUDO_STATE_DIR` | A writable directory that outlives the process, private to the service. Remembers the epoch over restarts. |
+| `DEPEND_SHIRUDO_REPORT_TOKEN` | Target bearer credential for direct reports. Never use the admin token here. |
+| `DEPEND_SHIRUDO_REPORT` | `off`, `log` or `http`. Defaults to direct reporting if an operator URL is set, otherwise off. |
+| `DEPEND_SHIRUDO_ONLY` | Restrict startup to matching service commands. |
+| `DEPEND_SHIRUDO_SEND_SOURCE` | Disabled by default. Enables sharing application code over direct reports. Check consent and retention first. |
 
 ## Docker Desktop on macOS
 
@@ -31,8 +33,8 @@ The same generated `target.env` works on the Mac and inside a local Linux contai
 
 1. Start the new operator on the Mac. Check that it prints the Docker endpoint. The two sockets bind only to IPv4 loopback. The second socket serves the signed tree and accepts authenticated reports and filtered log events. It has no dashboard or management API.
 2. Rebuild the service with **both** new target and spec packages, or remount a new bundle. Recreate the container with the newly generated `--env-file /path/to/target.env`. For Compose, use the file as the service's `env_file`. A restart alone keeps the old environment. Never bake the file into an image.
-3. Leave `PYSHIRUDO_TREE_URL`, `PYSHIRUDO_REGISTRY` and `PYSHIRUDO_TREE_DIR` unset when using the operator's tree. Explicit sources take precedence. Keep the HTTPS name and certificate paired. Do not substitute a plain HTTP URL or disable TLS verification.
-4. Check that the same process accepted a signed generation. When direct reporting is enabled, confirm its replica, payload and mode in the dashboard. With `PYSHIRUDO_REPORT=off` verify locally. No remote event is expected.
+3. Leave `DEPEND_SHIRUDO_TREE_URL`, `DEPEND_SHIRUDO_REGISTRY` and `DEPEND_SHIRUDO_TREE_DIR` unset when using the operator's tree. Explicit sources take precedence. Keep the HTTPS name and certificate paired. Do not substitute a plain HTTP URL or disable TLS verification.
+4. Check that the same process accepted a signed generation. When direct reporting is enabled, confirm its replica, payload and mode in the dashboard. With `DEPEND_SHIRUDO_REPORT=off` verify locally. No remote event is expected.
 
 The private TLS file `keys/docker-tls.pem` is separate from the ML-DSA tree signer. It lasts 365 days. Keep it on the operator host. Before expiry, stop the operator, move only that file into private offline storage, restart and recreate the enrolled containers with the replacement profile. The old TLS certificate will no longer authenticate the new listener. Do not move or replace the tree signing key during routine TLS rotation.
 
@@ -41,10 +43,10 @@ The private TLS file `keys/docker-tls.pem` is separate from the ML-DSA tree sign
 A healthy HTTP service or a started engine can still be waiting for a patch. In the **serving Python process**, after importing the protected function, use the ID and SHA-256 from the approved release. For example, put the following in a test readiness check.
 
 ```python
-import pyshirudo
+import depend_shirudo
 
 def check_protection(expected_id, expected_sha256):
-    if not pyshirudo.wait_for_enforcement(expected_id, expected_sha256, timeout=20):
+    if not depend_shirudo.wait_for_enforcement(expected_id, expected_sha256, timeout=20):
         raise RuntimeError("Expected signed guard is not enforcing. Exclude this trial.")
 ```
 
@@ -60,8 +62,8 @@ Keep bearer headers and request bodies out of proxy logs. Limit request size
 and rate, validate TLS, protect the local proxy hop and rotate shared tokens.
 Redirects are not supported for credential-bearing requests.
 
-Prefer direct reports. For a log collector, use a dedicated pyshirudo stream
-and the filtering helper `pyshirudo_op.interface.service.ingest.forward`.
+Prefer direct reports. For a log collector, use a dedicated depend-shirudo stream
+and the filtering helper `depend_shirudo_op.interface.service.ingest.forward`.
 It accepts an iterable of lines, the HTTPS base URL and a report token obtained
 from secret storage. It strips collector prefixes and drops unrelated events.
 Do not forward raw container logs. Source code is omitted from log reports.

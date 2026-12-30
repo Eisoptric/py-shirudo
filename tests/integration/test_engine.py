@@ -5,14 +5,14 @@ import sys
 import pytest
 
 import targets
-from pyshirudo.application.engine import Engine
-from pyshirudo_spec import tree as tree_mod, versions
-from pyshirudo.errors import GateError, TreeError, TrustError, UpatchBlocked
-from pyshirudo.infrastructure.source import LocalDirSource
-from pyshirudo_spec.trust import RejectAll, UnsignedVerifier
+from depend_shirudo.application.engine import Engine
+from depend_shirudo_spec import tree as tree_mod, versions
+from depend_shirudo.errors import GateError, TreeError, TrustError, UpatchBlocked
+from depend_shirudo.infrastructure.source import LocalDirSource
+from depend_shirudo_spec.trust import RejectAll, UnsignedVerifier
 from publishing import add_upatch
-from pyshirudo_op.application import publish
-from pyshirudo_op.errors import ForgeError
+from depend_shirudo_op.application import publish
+from depend_shirudo_op.errors import ForgeError
 
 GUARD = """
 def plain(x):
@@ -335,3 +335,100 @@ def test_observe_mode_is_refused_for_generators(env):
             mode="observe")
     env.engine.reconcile()
     assert env.named("upatch_refused")[0]["category"] == "observe_unsupported"
+
+# -- a upatch that does not work ----------------------------------------------
+
+BROKEN = ["x.nope", "int('zz')", "{}['k']", "[][1]", "1 / 0", "import json; json.loads('{')",
+          "original()", "assert False"]
+
+
+@pytest.mark.parametrize("line", BROKEN)
+def test_in_observe_mode_a_broken_upatch_fails_no_call(env, line):
+    env.add("bad", "targets:plain", f"def plain(x):\n    {line}\n    return original(x)\n", mode="observe")
+    env.engine.reconcile()
+    assert [targets.plain(n) for n in range(5)] == [0, 2, 4, 6, 8]
+    assert env.named("upatch_fault") and env.named("upatch_would_block") == []
+    assert env.engine.reconcile()["not_loaded"][0]["category"] == "breaker_tripped"
+
+
+@pytest.mark.parametrize("line", BROKEN)
+def test_a_broken_upatch_that_enforces_is_taken_out_whatever_it_raises(env, line):
+    env.add("bad", "targets:plain", f"def plain(x):\n    {line}\n    return original(x)\n")
+    env.engine.reconcile()
+    for _ in range(2):   # threshold is 2 in this fixture
+        with pytest.raises(Exception):
+            targets.plain(1)
+    assert targets.plain(1) == 2
+
+
+def test_observe_mode_hands_the_original_what_the_caller_passed(env):
+    env.add("bad", "targets:plain", "def plain(x):\n    x = str(x)\n    del x\n    return y\n", mode="observe")
+    env.add("args", "targets:with_defaults", "def with_defaults(a, b=None, *args, c=None, **kwargs):\n"
+            "    args = kwargs = None\n    raise Blocked('no')\n", mode="observe")
+    env.engine.reconcile()
+    assert targets.plain(4) == 8
+    assert targets.with_defaults(1, 2, 9, c=4, z=5) == (1, 2, (9,), 4, {"z": 5})
+
+
+def test_what_the_original_raises_is_raised_once_and_is_no_fault(env):
+    env.add("v", "targets:raises_value_error", "def raises_value_error(x):\n    return original(x)\n",
+            mode="observe")
+    env.add("p", "targets:plain", "def plain(x):\n    try:\n        return original(x)\n"
+            "    except TypeError:\n        return x.nope\n", mode="observe")
+    env.engine.reconcile()
+    for _ in range(4):
+        with pytest.raises(ValueError):
+            targets.raises_value_error(1)
+    assert env.named("upatch_fault") == []
+    with pytest.raises(TypeError):          # the original's answer, not the upatch's AttributeError
+        targets.plain(None)
+    assert len(env.named("upatch_fault")) == 1
+
+
+def test_an_exception_the_upatch_raises_on_purpose_is_no_fault(env):
+    """A upatch may repeat the fixed function, with the errors it raises."""
+    env.add("own", "targets:plain", "def plain(x):\n    if x < 0:\n        raise TypeError('negative')\n"
+            "    if x > 9:\n        raise ValueError\n    return original(x)\n")
+    env.engine.reconcile()
+    for _ in range(4):
+        with pytest.raises(TypeError, match="negative"):
+            targets.plain(-1)
+        with pytest.raises(ValueError):
+            targets.plain(10)
+    assert env.engine.reconcile()["loaded"] and env.named("upatch_fault") == []
+
+
+def test_a_broken_coroutine_upatch_fails_no_call_in_observe_mode(env):
+    import asyncio
+
+    env.add("a", "targets:fetch", "async def fetch(x):\n    result = await original(x)\n"
+            "    return result.nope\n", mode="observe")
+    env.engine.reconcile()
+    assert asyncio.run(targets.fetch(1)) == 101
+    assert len(env.named("upatch_fault")) == 1
+
+
+def test_a_few_odd_calls_do_not_switch_off_a_upatch_others_use(env):
+    env.add("odd", "targets:plain", "def plain(x):\n    if x < 0:\n        raise Blocked('no')\n"
+            "    return original(x)\n")
+    env.engine.reconcile()
+    for n in range(100):
+        targets.plain(n)
+    for _ in range(9):
+        with pytest.raises(TypeError):
+            targets.plain(None)                      # None < 0: the upatch itself fails
+    (loaded,) = env.engine.reconcile()["loaded"]
+    assert loaded["faults"] == 9 and loaded["calls"] == 109
+    with pytest.raises(UpatchBlocked):
+        targets.plain(-1)
+
+
+def test_a_tripped_upatch_says_how_often_it_failed(env):
+    env.add("bad", "targets:plain", "def plain(x):\n    return x.nope\n")
+    env.engine.reconcile()
+    for _ in range(2):
+        with pytest.raises(AttributeError):
+            targets.plain(1)
+    (gone,) = env.engine.reconcile()["not_loaded"]
+    assert gone["category"] == "breaker_tripped"
+    assert (gone["mode"], gone["calls"], gone["faults"]) == ("enforce", 2, 2)

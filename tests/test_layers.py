@@ -15,8 +15,8 @@ import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAMS = {
-    "pyshirudo": os.path.join(REPO, "target", "src", "pyshirudo"),
-    "pyshirudo_op": os.path.join(REPO, "op", "src", "pyshirudo_op"),
+    "depend_shirudo": os.path.join(REPO, "target", "src", "depend_shirudo"),
+    "depend_shirudo_op": os.path.join(REPO, "op", "src", "depend_shirudo_op"),
 }
 FORBIDDEN = {
     "domain": ("application", "infrastructure", "interface"),
@@ -73,26 +73,26 @@ def test_every_program_has_the_four_layers(package):
 
 
 def test_the_target_side_imports_nothing_from_the_operator():
-    for path in python_files(PROGRAMS["pyshirudo"]):
-        for module in imported_modules(path, "pyshirudo"):
-            assert module.split(".")[0] != "pyshirudo_op", path
+    for path in python_files(PROGRAMS["depend_shirudo"]):
+        for module in imported_modules(path, "depend_shirudo"):
+            assert module.split(".")[0] != "depend_shirudo_op", path
 
 
 def test_the_operator_imports_nothing_from_the_target():
     """Only the harness may: it is the one file that runs inside the sandbox,
     where the target's engine is the thing a candidate is loaded with."""
     problems = []
-    for path in python_files(PROGRAMS["pyshirudo_op"]):
+    for path in python_files(PROGRAMS["depend_shirudo_op"]):
         if path.endswith(os.path.join("infrastructure", "harness.py")):
             continue
-        for module in imported_modules(path, "pyshirudo_op"):
-            if module.split(".")[0] == "pyshirudo":
+        for module in imported_modules(path, "depend_shirudo_op"):
+            if module.split(".")[0] == "depend_shirudo":
                 problems.append(f"{os.path.relpath(path, REPO)} imports {module}")
     assert not problems, "\n".join(problems)
 
 
 def test_the_shared_formats_import_neither_side():
-    spec = os.path.join(REPO, "spec", "src", "pyshirudo_spec")
+    spec = os.path.join(REPO, "spec", "src", "depend_shirudo_spec")
     for path in python_files(spec):
         with open(path, encoding="utf-8") as file:
             tree = ast.parse(file.read())
@@ -100,4 +100,4 @@ def test_the_shared_formats_import_neither_side():
             names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else \
                 [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             for name in names:
-                assert name.split(".")[0] not in ("pyshirudo", "pyshirudo_op"), path
+                assert name.split(".")[0] not in ("depend_shirudo", "depend_shirudo_op"), path

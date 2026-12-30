@@ -3,12 +3,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pyshirudo.application.engine import Engine
-from pyshirudo.errors import UpatchBlocked
-from pyshirudo.infrastructure.source import LocalDirSource
-from pyshirudo_op.application import publish
-from pyshirudo_op.infrastructure import signing
-from pyshirudo_spec.trust import MLDSAVerifier
+from depend_shirudo.application.engine import Engine
+from depend_shirudo.errors import UpatchBlocked
+from depend_shirudo.infrastructure.source import LocalDirSource
+from depend_shirudo_op.application import publish
+from depend_shirudo_op.infrastructure import signing
+from depend_shirudo_spec.trust import MLDSAVerifier
 
 
 def price(quantity):
@@ -24,7 +24,7 @@ GUARD = b"""def price(quantity):
 
 def main():
     original = price
-    with TemporaryDirectory(prefix="pyshirudo-preview-") as root:
+    with TemporaryDirectory(prefix="depend-shirudo-preview-") as root:
         tree = str(Path(root) / "tree")
         key, public, _ = signing.genkey(str(Path(root) / "keys"))
         verifier = MLDSAVerifier([Path(public).read_bytes()])

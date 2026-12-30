@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 import threading
 import urllib.error
 import urllib.request
@@ -10,22 +11,24 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 import targets
-from pyshirudo.application.engine import Engine
-from pyshirudo.errors import UpatchBlocked
-from pyshirudo.infrastructure.report import Reporter
-from pyshirudo.infrastructure.source import HttpSource
-from pyshirudo_spec.trust import UnsignedVerifier
-from pyshirudo_op.infrastructure import json_files, models, reports
+from depend_shirudo.application.engine import Engine
+from depend_shirudo.errors import UpatchBlocked
+from depend_shirudo.infrastructure.report import Reporter
+from depend_shirudo.infrastructure.source import HttpSource
+from depend_shirudo_spec.trust import UnsignedVerifier
+from depend_shirudo_op.application import promote
+from depend_shirudo_op.infrastructure import json_files, models, reports
 from publishing import add_upatch
-from pyshirudo_op.application.options import Options
-from pyshirudo_op.interface import service as server
+from depend_shirudo_op.application.options import Options
+from depend_shirudo_op.interface import service as server
 
 GUARD = "def plain(x):\n    if x < 0:\n        raise Blocked('negative')\n    return original(x)\n"
 
 
 @pytest.fixture
 def op(tmp_path):
-    args = Options(data=str(tmp_path / "op"), no_scan=True, unsigned=True, promote_after=600)
+    args = Options(data=str(tmp_path / "op"), no_scan=True, unsigned=True, promote_after=600,
+                   promote_calls=1)
     server.configure(args)
     operator = server.Operator(args.data, args)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler(operator))
@@ -91,10 +94,28 @@ def test_a_target_pulls_the_tree_over_http_and_reports_back(op, engine):
     assert len(call(op, "GET", "/api/state")[1]["events"]) == len(state["events"])
 
 
+def test_the_dashboard_counts_down_only_once_a_target_has_the_upatch(op, engine):
+    def shown():
+        (row,) = call(op, "GET", "/api/state")[1]["tree"]["upatches"]
+        return row["enforce_at"], row["enforces_by_itself"]
+
+    publish(op)
+    promote.promote_soaked(op.args, op.log)
+    assert shown() == (None, True)
+    engine.reconcile()
+    engine.reporter.write()
+    began = time.time()
+    promote.promote_soaked(op.args, op.log)
+    at, _ = shown()
+    assert began + 600 <= at <= time.time() + 600
+    op.args.promote_after = None
+    assert shown() == (None, False)
+
+
 def test_dashboard_promotes_and_withdraws(op, engine):
     publish(op)
     engine.reconcile()
-    dashboard = {"X-Pyshirudo": "dashboard"}
+    dashboard = {"X-Depend-Shirudo": "dashboard"}
     assert call(op, "POST", "/api/upatches/neg/promote")[0] == 403          # not from the dashboard
     assert call(op, "POST", "/api/upatches/neg/promote", headers=dashboard)[0] == 200
     assert engine.reconcile()["loaded"][0]["mode"] == "enforce"
@@ -104,6 +125,42 @@ def test_dashboard_promotes_and_withdraws(op, engine):
     assert call(op, "POST", "/api/upatches/neg/withdraw", headers=dashboard)[0] == 200
     assert engine.reconcile()["loaded"] == [] and targets.plain(-1) == -2
     assert call(op, "POST", "/api/upatches/nope/withdraw", headers=dashboard)[0] == 404
+
+
+def test_the_dashboard_shows_a_hold_and_observes_again(op, engine):
+    def row():
+        return call(op, "GET", "/api/state")[1]["tree"]["upatches"][0]
+
+    def check():
+        engine.reconcile()
+        engine.reporter.write()
+        promote.promote_soaked(op.args, op.log, quiet=True)
+
+    dashboard = {"X-Depend-Shirudo": "dashboard"}
+    publish(op)
+    op.args.promote_after = 0
+    engine.reconcile()
+    targets.plain(-1)                                                       # would be refused
+    check()
+    assert row()["mode"] == "observe" and row()["held"]["hits"] == 1 and row()["enforce_at"] is None
+    assert call(op, "POST", "/api/upatches/neg/resume")[0] == 403           # not from the dashboard
+    assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 200
+    assert row()["held"] is None
+    assert call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)[0] == 409
+    targets.plain(-1)
+    check()
+    assert row()["held"]["hits"] == 1                                      # one more: held again
+    call(op, "POST", "/api/upatches/neg/resume", headers=dashboard)
+    check()
+    assert row()["mode"] == "observe" and row()["calls"] == 0                # nothing called since
+    targets.plain(1)
+    check()
+    assert row()["mode"] == "enforce" and row()["held"] is None
+    # A held upatch can also be enforced by a person at once.
+    publish(op, "neg2")
+    json_files.save(os.path.join(op.work, "held.json"), {"neg2": {
+        "payload_sha256": row()["payload_sha256"], "held": {"since": 1.0, "hits": 2, "faults": 0}}})
+    assert call(op, "POST", "/api/upatches/neg2/promote", headers=dashboard)[0] == 200
 
 
 def test_reports_need_the_token_and_the_right_shape(op):
@@ -141,7 +198,7 @@ def test_an_unreachable_operator_does_not_disturb_the_engine():
 
 # -- model settings and the OpenAI-compatible backend ------------------------
 
-DASH = {"X-Pyshirudo": "dashboard"}
+DASH = {"X-Depend-Shirudo": "dashboard"}
 
 
 def test_settings_keep_the_key_and_never_return_it(op):
@@ -209,7 +266,7 @@ SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required
 
 
 def test_openai_backend_falls_back_to_what_the_server_accepts():
-    from pyshirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
+    from depend_shirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
 
     fake = FakeOpenAI(accepts={"json_object"}, answer='Sure:\n```json\n{"ok": true}\n```')
     model = OpenAICompatModel(fake.url, "sk-secret", "m")
@@ -225,8 +282,8 @@ def test_openai_backend_falls_back_to_what_the_server_accepts():
 
 
 def test_openai_backend_reports_a_bad_key_and_a_spent_quota_and_stops():
-    from pyshirudo_op.domain.case import ForgeError
-    from pyshirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
+    from depend_shirudo_op.domain.case import ForgeError
+    from depend_shirudo_op.infrastructure.models.openai_compat import OpenAICompatModel
 
     for status, error, category in (
             (401, {"message": "Incorrect API key"}, "model_auth"),
@@ -280,7 +337,7 @@ fi
 
 
 def test_claude_code_status_shows_no_account_details(op, monkeypatch):
-    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    monkeypatch.setenv("DEPEND_SHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
     status = call(op, "GET", "/api/state")[1]["settings"]["claude_code"]
     assert status["available"] and status["logged_in"] and status["enabled"]
     assert status["method"] == "claude.ai" and status["expires"].startswith("2027")
@@ -291,7 +348,7 @@ def test_claude_code_status_shows_no_account_details(op, monkeypatch):
 def test_claude_code_sign_in_is_started_by_the_cli(op, monkeypatch):
     import time
 
-    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    monkeypatch.setenv("DEPEND_SHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
     assert call(op, "POST", "/api/claude/login")[0] == 403
     status, answer = call(op, "POST", "/api/claude/login", {}, DASH)
     assert status == 200 and answer["ok"]
@@ -300,16 +357,16 @@ def test_claude_code_sign_in_is_started_by_the_cli(op, monkeypatch):
         time.sleep(0.05)
     assert (op.tmp / "login-ran").exists()
 
-    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", str(op.tmp / "missing"))
+    monkeypatch.setenv("DEPEND_SHIRUDO_CLAUDE_BIN", str(op.tmp / "missing"))
     op._login = None
     answer = call(op, "POST", "/api/claude/login", {}, DASH)[1]
     assert not answer["ok"] and "not found" in answer["message"]
 
 
 def test_disabling_claude_code_stops_model_calls_now_and_later(op, monkeypatch):
-    from pyshirudo_op.infrastructure.models.claude_code import ClaudeCodeModel
+    from depend_shirudo_op.infrastructure.models.claude_code import ClaudeCodeModel
 
-    monkeypatch.setenv("PYSHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
+    monkeypatch.setenv("DEPEND_SHIRUDO_CLAUDE_BIN", fake_claude(op.tmp))
     running = ClaudeCodeModel(cli="/bin/true")
     op.args.current_model = running                 # a pass is in the middle of its work
     answer = call(op, "POST", "/api/claude/disable", {}, DASH)[1]
@@ -334,10 +391,10 @@ def test_disabling_claude_code_stops_model_calls_now_and_later(op, monkeypatch):
 
 
 def test_engine_status_counts_refusals_and_goes_into_the_inventory(tmp_path):
-    from pyshirudo.application.engine import Engine
-    from pyshirudo.infrastructure import inventory
-    from pyshirudo.infrastructure.source import LocalDirSource
-    from pyshirudo_spec.trust import UnsignedVerifier
+    from depend_shirudo.application.engine import Engine
+    from depend_shirudo.infrastructure import inventory
+    from depend_shirudo.infrastructure.source import LocalDirSource
+    from depend_shirudo_spec.trust import UnsignedVerifier
     import targets
 
     tree = str(tmp_path / "tree")
@@ -358,7 +415,7 @@ def test_engine_status_counts_refusals_and_goes_into_the_inventory(tmp_path):
 
 
 def test_the_service_starts_as_the_command_starts_it(tmp_path):
-    """The path `pyshirudo-op` takes: key, lock, operator, socket."""
+    """The path `depend-shirudo-op` takes: key, lock, operator, socket."""
     data = str(tmp_path / "op")
 
     def options():
@@ -384,11 +441,11 @@ def test_the_service_starts_as_the_command_starts_it(tmp_path):
 
 def test_reports_arrive_through_a_log(op, monkeypatch):
     """A target that only writes to its log; a collector forwards the lines."""
-    from pyshirudo.infrastructure import identity, report
-    from pyshirudo_op.interface.service import ingest
+    from depend_shirudo.infrastructure import identity, report
+    from depend_shirudo_op.interface.service import ingest
 
-    monkeypatch.setenv("PYSHIRUDO_SERVICE", "checkout")
-    monkeypatch.setenv("PYSHIRUDO_SERVICE_VERSION", "v7")
+    monkeypatch.setenv("DEPEND_SHIRUDO_SERVICE", "checkout")
+    monkeypatch.setenv("DEPEND_SHIRUDO_SERVICE_VERSION", "v7")
     publish(op)
     lines = []
 
@@ -443,7 +500,7 @@ def test_a_tree_copied_to_any_web_server_is_enough(op, tmp_path):
     publish(op, mode="enforce")
     served = tmp_path / "bucket" / "tree"
     hook_log = []
-    hook = __import__("pyshirudo_op.application.publish", fromlist=["x"]).command_hook(
+    hook = __import__("depend_shirudo_op.application.publish", fromlist=["x"]).command_hook(
         f"cp -R {{dir}}/. {served}", hook_log.append)
     served.mkdir(parents=True)
     hook(op.tree_dir)
@@ -464,7 +521,7 @@ def test_a_tree_copied_to_any_web_server_is_enough(op, tmp_path):
             inst.revert()
         httpd.shutdown()
         httpd.server_close()
-    bad = __import__("pyshirudo_op.application.publish", fromlist=["x"]).command_hook("false {dir}", hook_log.append)
+    bad = __import__("depend_shirudo_op.application.publish", fromlist=["x"]).command_hook("false {dir}", hook_log.append)
     bad(op.tree_dir)
     assert "exited 1" in hook_log[-1]
     shutil.rmtree(served)
@@ -504,12 +561,43 @@ def test_one_replica_shows_its_dependency_chain_and_each_advisory(op, engine):
     assert first["upatch"] == {"id": "lib-ghsa-aaaa", "mode": "observe", "target": "targets:plain",
                                "loaded": True, "hits": 1, "why_not": None}
     assert (second["id"], second["outcome"], second["upatch"]) == ("GHSA-bbbb", "upgrade_only", None)
+    # A upatch that only observes lets every call through: that is not protection.
+    assert (first["standing"], second["standing"]) == ("observed", "exposed")
     assert call(op, "GET", "/api/replica/nope-1")[0] == 404
     assert call(op, "GET", "/api/replica/..%2Fsettings")[0] == 404
 
 
+def test_only_an_enforcing_upatch_with_nothing_left_untested_counts_as_protection():
+    from depend_shirudo_op.interface.service.views import standing
+
+    whole = {"covered": ["GHSA-aaaa"], "gaps": []}
+    gap = {"kind": "route", "name": "shop: POST /upload", "detail": "not tested"}
+    enforcing = {"loaded": True, "mode": "enforce"}
+    assert standing(enforcing, whole) == "protected"
+    assert standing(enforcing, dict(whole, gaps=[gap])) == "partial"
+    assert standing(enforcing, None) == "partial"       # nobody wrote down what was tested
+    assert standing(dict(enforcing, mode="observe"), whole) == "observed"
+    assert standing(dict(enforcing, loaded=False), whole) == standing(None, whole) == "exposed"
+
+
+def test_the_dashboard_is_told_what_a_published_upatch_was_not_tested_against(op):
+    publish(op, upatch_id="lib-ghsa-aaaa", mode="observe")
+    out = os.path.join(op.work, "cases", "lib-ghsa-aaaa", "out")
+    os.makedirs(out)
+    tested = {"covered": ["GHSA-aaaa"], "gaps": [
+        {"kind": "advisory", "name": "GHSA-bbbb", "detail": "no exploit"}]}
+    json_files.save(os.path.join(out, "report.json"), {"accepted": True, "coverage": tested})
+    json_files.save(os.path.join(op.work, "cases", "lib-ghsa-aaaa", "case.json"), {"target": "t"})
+    json_files.save(os.path.join(op.work, "results.json"), {
+        "GHSA-aaaa|lib==2.0": {"outcome": "staged_observe", "case_id": "lib-ghsa-aaaa"}})
+    (upatch,) = call(op, "GET", "/api/state")[1]["tree"]["upatches"]
+    assert upatch["partial"] and upatch["coverage"] == tested
+    shown = call(op, "GET", "/api/case/lib-ghsa-aaaa")[1]
+    assert shown["partial"] and shown["coverage"] == tested
+
+
 def test_how_much_runs_at_once_is_a_setting_and_defaults_to_everything(op):
-    from pyshirudo_op.application import scan
+    from depend_shirudo_op.application import scan
 
     public = call(op, "GET", "/api/state")[1]["settings"]
     assert (public["jobs"], public["budget_calls"]) == (0, 0)          # no limit unless set
@@ -527,7 +615,7 @@ def test_how_much_runs_at_once_is_a_setting_and_defaults_to_everything(op):
     assert (op.args.jobs, op.args.budget_calls) == (0, 0)
 
 
-DASHBOARD = {"X-Pyshirudo": "dashboard"}
+DASHBOARD = {"X-Depend-Shirudo": "dashboard"}
 
 
 def test_a_upatch_written_by_hand_is_published_from_the_dashboard(op):
@@ -586,7 +674,7 @@ def test_authorized_operator_cannot_generate_an_unsigned_env_file(op):
 
 def test_switching_endpoint_discards_key_and_never_reuses_environment(op, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "environment-one")
-    monkeypatch.setenv("PYSHIRUDO_API_KEY", "environment-two")
+    monkeypatch.setenv("DEPEND_SHIRUDO_API_KEY", "environment-two")
     op.save_settings({"backend": "openai", "endpoint": "https://one.example/v1", "api_key": "example"})
     assert models.make(op.args).api_key == "example"
     op.save_settings({"endpoint": "https://one.example/v1/"})
@@ -601,7 +689,7 @@ def test_switching_endpoint_discards_key_and_never_reuses_environment(op, monkey
 
 def test_a_new_operator_enforces_after_fifteen_minutes_and_keeps_a_saved_choice(tmp_path):
     args = Options(data=str(tmp_path))
-    assert args.promote_after == 900
+    assert args.promote_after == 900 and args.promote_calls == 300
     operator = server.Operator(tmp_path, args)
     assert args.promote_after == 900 and operator.public_settings()["promote_after"] == 900
     operator.save_settings({"jobs": 1})                    # saving something else keeps the period
@@ -630,7 +718,7 @@ def test_old_settings_need_explicit_key_and_promotion_confirmation(tmp_path):
 
 
 def test_ingest_removes_other_logs_and_unrelated_fields():
-    from pyshirudo_op.interface.service.ingest import forward
+    from depend_shirudo_op.interface.service.ingest import forward
 
     lines = ['{"event":"other","instance":"svc","data":"private"}',
              'private prefix {"event":"heartbeat","instance":"svc","argv":"private"}']
@@ -652,9 +740,9 @@ def test_management_listener_is_local(tmp_path, address):
 
 
 def test_startup_requires_the_original_signer_and_valid_tree(tmp_path):
-    from pyshirudo_op.infrastructure import signing
-    from pyshirudo_spec.errors import TrustError
-    from pyshirudo_spec.trust import MLDSAVerifier
+    from depend_shirudo_op.infrastructure import signing
+    from depend_shirudo_spec.errors import TrustError
+    from depend_shirudo_spec.trust import MLDSAVerifier
 
     private, pub, _ = signing.genkey(str(tmp_path / "keys"))
     args = Options(data=str(tmp_path), listen="127.0.0.1:0", no_scan=True)
@@ -672,8 +760,8 @@ def test_startup_requires_the_original_signer_and_valid_tree(tmp_path):
     (trusted / "trusted.pub").write_bytes(signing.public_key(private))
     op = server.Operator(tmp_path, args)
     env = dict(line.split("=", 1) for line in op.target_settings("127.0.0.1:8780").splitlines())
-    assert "PYSHIRUDO_ALLOW_UNSIGNED" not in env and op.admin_token not in env.values()
-    assert signing.public_key(private) in MLDSAVerifier.from_text(env["PYSHIRUDO_KEYS"]).keys.values()
+    assert "DEPEND_SHIRUDO_ALLOW_UNSIGNED" not in env and op.admin_token not in env.values()
+    assert signing.public_key(private) in MLDSAVerifier.from_text(env["DEPEND_SHIRUDO_KEYS"]).keys.values()
     (tmp_path / "tree" / "tree.json").write_bytes(b"{}")
     with pytest.raises(TrustError):
         server.start(args)
@@ -681,7 +769,7 @@ def test_startup_requires_the_original_signer_and_valid_tree(tmp_path):
 
 
 def test_old_report_chunks_and_non_inventory_logs_are_rejected(op):
-    from pyshirudo_op.interface.service.ingest import forward
+    from depend_shirudo_op.interface.service.ingest import forward
 
     sensitive = {"host": "test", "pid": 4, "packages": [], "argv": "private"}
     chunk = {"event": "report", "instance": "test-4", "report": 3, "started": 1.0,
@@ -705,3 +793,294 @@ def test_saved_credentials_and_tokens_are_private(op):
     for name in ("settings.json", "report_token", "admin_token"):
         assert S_IMODE((data / name).stat().st_mode) == 0o600
     assert not list(data.glob(".settings-*"))
+
+
+def test_snapshot_distinguishes_observations_from_real_refusals_and_stale_modes(op, engine):
+    publish(op)
+    engine.reconcile()
+    targets.plain(-1)
+    engine.reporter.write()
+    before = op.state()
+    assert before["deployment"] == {"enforcing": 0, "observing": 1, "blocked": 0}
+    assert before["tree"]["upatches"][0]["hits"] == 1
+    generation = before["tree"]["generation"]
+    assert call(op, "POST", "/api/upatches/neg/promote", {"generation": generation}, DASH)[0] == 200
+    stale = op.state()
+    row = stale["tree"]["upatches"][0]
+    assert row["review"] == ["unconfirmed"] and row["outdated_on"] == 1
+    assert not row["loaded_on"] and not stale["deployment"]["enforcing"]
+    status, data = call(op, "POST", "/api/upatches/neg/withdraw", {"generation": generation}, DASH)
+    assert status == 409 and data["reason"] == "stale_tree"
+    assert call(op, "POST", "/api/upatches/neg/withdraw", {"generation": True}, DASH)[0] == 400
+    assert engine.reconcile()["loaded"][0]["hits"] == 0
+    with pytest.raises(UpatchBlocked):
+        targets.plain(-1)
+    engine.reporter.write()
+    assert op.state()["deployment"] == {"enforcing": 1, "observing": 0, "blocked": 1}
+    target = next(iter(op.targets.values()))
+    target["upatches"][0].pop("hits_by_mode")
+    assert op.state()["deployment"]["blocked"] is None
+    target["last_seen"] = 0
+    assert not op.state()["deployment"]["enforcing"]
+
+
+def test_replica_in_state_uses_one_snapshot_and_checks_payload(op, engine, monkeypatch):
+    publish(op)
+    engine.reconcile()
+    engine.reporter.write()
+    instance = next(iter(op.targets))
+    package = {"name": "lib", "version": "2.0", "loaded": True, "requires": []}
+    inventory = os.path.join(op.inventory_dir, instance + ".json")
+    doc = json_files.load(inventory)
+    doc["packages"] = [package, dict(package, version="3.0")]
+    json_files.save(inventory, doc)
+    path = os.path.join(op.tree_dir, "tree.json")
+    tree = json_files.load(path)
+    tree["operations"][0].update(fixes=["GHSA-one"], selector={"dist": "lib", "specifier": "==2.0"})
+    json_files.save(path, tree)
+    json_files.save(os.path.join(op.work, "advisories.json"), {
+        f"GHSA-one|lib=={v}": {"id": "GHSA-one", "package": "lib", "version": v} for v in ["2.0", "3.0"]})
+    reads = []
+    original = op._advisories
+    def counted(results):
+        reads.append(1)
+        return original(results)
+    monkeypatch.setattr(op, "_advisories", counted)
+    status, state = call(op, "GET", "/api/state?replica=")
+    assert status == 200 and len(reads) == 1 and state["replica"]["instance"] == instance
+    assert [p["observing"] for p in state["packages"]] == [1, 0]
+    first, second = state["replica"]["packages"]
+    assert first["advisories"][0]["standing"] == "observed"
+    assert second["advisories"][0]["upatch"] is None
+    doc["upatches"]["loaded"][0]["payload_sha256"] = "0" * 64
+    json_files.save(inventory, doc)
+    item = op.state(replica=instance)["replica"]["packages"][0]["advisories"][0]
+    assert item["standing"] == "exposed" and item["upatch"]["why_not"] == "outdated"
+    op.targets[instance]["last_seen"] = 0
+    item = op.replica(instance)["packages"][0]["advisories"][0]
+    assert item["standing"] == "exposed" and item["upatch"]["why_not"] == "offline"
+
+
+def test_scan_requests_do_not_queue_duplicates_or_claim_disabled_work(op):
+    def request():
+        return call(op, "POST", "/api/scan/run", {}, DASH)
+    assert not op.state()["scan"]["enabled"]
+    assert request() == (409, {"ok": False, "reason": "scan_disabled"})
+    assert not op.wake.is_set()
+    op.args.no_scan = False
+    assert request()[0] == 202 and op.state()["scan"]["pending"]
+    assert request() == (409, {"ok": False, "reason": "scan_busy"})
+    op.wake.clear()
+    op.scan["running"] = True
+    assert request()[0] == 409 and not op.wake.is_set()
+
+
+def test_operator_upgrade_reuses_existing_private_directory(tmp_path, monkeypatch):
+    from depend_shirudo_op.interface.cli import options_from_environment
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DEPEND_SHIRUDO_OP_DATA", raising=False)
+    assert options_from_environment().data == ".depend-shirudo"
+    (tmp_path / ".pyshirudo").mkdir()
+    (tmp_path / ".pyshirudo/admin_token").touch()
+    assert options_from_environment().data == ".pyshirudo"
+    (tmp_path / ".depend-shirudo").mkdir()
+    assert options_from_environment().data == ".depend-shirudo"
+    monkeypatch.setenv("DEPEND_SHIRUDO_OP_DATA", "custom")
+    assert options_from_environment().data == "custom"
+
+
+def test_how_many_calls_are_needed_is_a_setting_of_at_least_one(op):
+    dashboard = {"X-Depend-Shirudo": "dashboard"}
+    assert call(op, "POST", "/api/settings", {"promote_calls": 3000}, dashboard)[0] == 200
+    assert op.args.promote_calls == 3000
+    assert op.args.promote_by == "both"
+    assert call(op, "POST", "/api/settings", {"promote_by": "time"}, dashboard)[0] == 200
+    assert op.args.promote_by == "time" and op.args.promote_calls == 3000
+    assert call(op, "POST", "/api/settings", {"promote_by": "never"}, dashboard)[0] == 400
+    for wrong in (0, -1, "300", True):
+        assert call(op, "POST", "/api/settings", {"promote_calls": wrong}, dashboard)[0] == 400
+
+
+def test_a_call_count_alone_does_not_make_a_report_each_time(op, engine):
+    from depend_shirudo.infrastructure.report import Reporter as Quiet
+
+    publish(op)
+    engine.reconcile()
+    quiet = Quiet(op.url, token=op.token, status=engine.status, heartbeat=3600)
+    sent = []
+    quiet._post = sent.append
+    for _ in range(300):
+        targets.plain(1)
+        quiet.write()
+    assert len(sent) == 9                       # the 1st, 2nd, 4th ... 256th
+
+
+def test_the_webhook_url_goes_in_and_only_its_host_comes_out(op):
+    dashboard = {"X-Depend-Shirudo": "dashboard"}
+    assert call(op, "POST", "/api/notices/test", headers=dashboard)[1] == {
+        "ok": False, "message": "no webhook is set"}
+    url = "http://127.0.0.1:9/hush-hush?key=hush"
+    assert call(op, "POST", "/api/settings", {"notify_url": url}, dashboard)[0] == 200
+    assert op.args.notify_url == url and op.settings()["notify_url"] == url
+    state = json.dumps(call(op, "GET", "/api/state")[1])
+    assert '"notify_host": "127.0.0.1"' in state and "hush" not in state
+    worked = call(op, "POST", "/api/notices/test", headers=dashboard)[1]
+    assert not worked["ok"] and "hush" not in worked["message"]
+    call(op, "POST", "/api/settings", {"model": "m"}, dashboard)              # saving the rest keeps it
+    assert op.args.notify_url == url
+    assert call(op, "POST", "/api/settings", {"notify_url": "http://example.invalid"}, dashboard)[0] == 400
+    call(op, "POST", "/api/settings", {"clear_notify": True}, dashboard)
+    assert op.args.notify_url is None
+
+
+def test_the_signing_key_is_replaced_from_the_dashboard(tmp_path):
+    from depend_shirudo_spec.trust import MLDSAVerifier
+
+    args = Options(data=str(tmp_path / "op"), listen="127.0.0.1:0", no_scan=True, docker_port=-1)
+    op, httpd = server.start(args)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    op.url = f"http://127.0.0.1:{httpd.server_port}"
+    engine = None
+    try:
+        def settings():
+            with open(os.path.join(op.data, "target.env")) as file:
+                return dict(line.rstrip("\n").split("=", 1) for line in file)
+
+        first = settings()
+        assert first["DEPEND_SHIRUDO_KEYS_EPOCH"] == "1"
+        add_upatch(op.tree_dir, "neg", "targets:plain", GUARD, key=args.key)
+        engine = Engine(HttpSource(op.url + "/tree"), MLDSAVerifier.from_text(first["DEPEND_SHIRUDO_KEYS"]),
+                        emit=lambda *a, **k: None)
+        engine.reconcile()
+        signer = op.signer_id
+        assert call(op, "POST", "/api/keys/replace")[0] == 403              # not from the dashboard
+        status, answer = call(op, "POST", "/api/keys/replace", headers={"X-Depend-Shirudo": "dashboard"})
+        assert status == 200 and op.signer_id != signer and op.signer_id in answer["message"]
+        engine.reconcile()
+        with pytest.raises(UpatchBlocked):
+            targets.plain(-1)
+        assert engine.verifier.epoch == 2
+        second = settings()
+        assert second["DEPEND_SHIRUDO_KEYS_EPOCH"] == "2" and second["DEPEND_SHIRUDO_KEYS"] == first["DEPEND_SHIRUDO_KEYS"]
+        os.rename(op.keyring.root, tmp_path / "offline.pem")
+        assert call(op, "POST", "/api/keys/replace", headers={"X-Depend-Shirudo": "dashboard"})[0] == 409
+        keys = call(op, "GET", "/api/state")[1]["operator"]["keys"]
+        assert keys == {"epoch": 2, "root_here": False, "separate": True, "can_replace": False}
+    finally:
+        for installed in list(engine.applied.values()) if engine else ():
+            installed.revert()
+        httpd.shutdown()
+        httpd.server_close()
+        op.lock_file.close()
+
+
+def test_combined_gate_and_confirmed_counts_survive_the_handoff(op, engine):
+    """Real function calls and HTTP reports, with the elapsed time supplied by the test."""
+    from depend_shirudo_op.application import anomalies
+
+    op.save_settings({"promote_after": 900, "promote_by": "both", "promote_calls": 300})
+    publish(op)
+    engine.reconcile()
+    for number in range(299):
+        assert targets.plain(number) == 2 * number
+    engine.reporter.write()
+    promote.promote_soaked(op.args, op.log)
+    row = op.state()["tree"]["upatches"][0]
+    assert row["calls"] == 299 and row["mode"] == "observe"
+    path = os.path.join(op.work, promote.OBSERVED)
+    observed = json_files.load(path)
+    observed["neg"]["since"] -= 901
+    json_files.save(path, observed)
+    promote.promote_soaked(op.args, op.log)
+    assert op.state()["deployment"]["observing"] == 1
+    assert targets.plain(5) == 10
+    engine.reporter.write()
+    promote.promote_soaked(op.args, op.log)
+    pending = op.state()
+    assert pending["tree"]["upatches"][0]["mode"] == "enforce"
+    assert pending["tree"]["upatches"][0]["review"] == ["unconfirmed"]
+    assert pending["deployment"]["enforcing"] == 0
+    engine.reconcile()
+    with pytest.raises(UpatchBlocked):
+        targets.plain(-1)
+    engine.reporter.write()
+    anomalies.check(op.args, op.log)
+    after = call(op, "GET", "/api/state?replica=")[1]
+    assert after["deployment"] == {"enforcing": 1, "observing": 0, "blocked": 1}
+    assert after["notices"][0]["kind"] == "refusing"
+    assert after["notices"][0]["facts"]["calls"] == 1
+    assert not after["notices"][0]["exhausted"]
+
+
+def test_observation_fault_trip_is_visible_and_stays_held_without_a_replica(op, engine):
+    guard = "def plain(x):\n    return x.missing_attribute\n"
+    add_upatch(op.tree_dir, "bad", "targets:plain", guard, mode="observe")
+    engine.reconcile()
+    for i in range(3):
+        assert targets.plain(i) == i * 2
+    engine.reporter.write()
+    promote.promote_soaked(op.args, op.log)
+    state = call(op, "GET", "/api/state")[1]
+    row = state["tree"]["upatches"][0]
+    assert row["held"]["faults"] == 3 and row["held"]["hits"] == 0
+    assert set(row["review"]) == {"held", "unconfirmed"}
+    assert [n["kind"] for n in state["notices"]] == ["broken"]
+    op.prune(older_than=-1)
+    promote.promote_soaked(op.args, op.log)
+    assert op.state()["tree"]["upatches"][0]["held"]["faults"] == 3
+
+
+def test_closing_the_server_stops_its_workers_and_releases_the_data_directory(tmp_path):
+    """A new operator must be the only writer, even between runs in one process."""
+    def options():
+        return Options(data=str(tmp_path), no_scan=True, listen="127.0.0.1:0", docker_port=-1)
+    previous = set(threading.enumerate())
+    operator, httpd = server.start(options())
+    workers = [thread for thread in threading.enumerate()
+               if thread not in previous and thread.name in ("promote", "notices")]
+    assert len(workers) == 2
+    httpd.server_close()
+    assert not [thread.name for thread in workers if thread.is_alive()]
+    assert operator.lock_file.closed
+    _, restarted = server.start(options())
+    restarted.server_close()
+
+
+def test_server_close_does_not_schedule_one_last_pass(tmp_path, monkeypatch):
+    from depend_shirudo_op.application import publish as publisher, scan
+
+    first = threading.Event()
+    passes = []
+
+    def run(*args):
+        passes.append(1)
+        first.set()
+
+    monkeypatch.setattr(scan, "run_pass", run)
+    options = Options(data=str(tmp_path), listen="127.0.0.1:0", docker_port=-1, publish_cmd="true")
+    hooks = list(publisher.AFTER_PUBLISH)
+    operator, httpd = server.start(options)
+    try:
+        assert first.wait(3)
+    finally:
+        httpd.server_close()
+    assert passes == [1]
+    assert not operator.request_scan()[0]
+    assert publisher.AFTER_PUBLISH == hooks
+    assert operator.lock_file.closed
+
+
+def test_dashboard_rejects_invalid_refusal_before_publication(op):
+    """Validation belongs on the write path and must leave the current tree alone."""
+    publish(op)
+    before = op.state()["tree"]
+    request = {"id": "review", "target": "sample:amount",
+               "source": "def amount(n):\n    if n < 0:\n        raise Blocked('negative', instance=ValueError())\n    return original(n)"}
+    status, answer = call(op, "POST", "/api/upatches", request, DASH)
+    assert status == 400 and not answer["ok"] and "instance" in answer["message"]
+    assert op.state()["tree"] == before
+    request["source"] = request["source"].replace("instance=", "instead=")
+    assert call(op, "POST", "/api/upatches", request, DASH)[0] == 200
+    after = op.state()["tree"]
+    assert after["generation"] == before["generation"] + 1
+    assert {p["id"]: p["mode"] for p in after["upatches"]} == {"neg": "observe", "review": "observe"}

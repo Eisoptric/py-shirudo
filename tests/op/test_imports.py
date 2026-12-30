@@ -1,6 +1,6 @@
 """Whether a module nobody imported yet can still be imported later."""
 
-from pyshirudo_op.domain import imports
+from depend_shirudo_op.domain import imports
 
 PACKAGE = {
     "pkg": ("PLUGINS = ['gif', 'tiff']\n", True),

@@ -76,19 +76,30 @@ back, or that claims a generation it has already seen with other content.
 
 ### Where it is published
 
-Three files and a directory, the same wherever they are kept:
+Files and a directory, the same wherever they are kept:
 
 ```
 tree.json            the document
 tree.json.sig        its signature: raw ML-DSA-87 (FIPS 204), 4627 bytes,
                      context string "pyshirudo-tree-v1"
+keys.json            the key list, if there is one: which keys sign the tree
+keys.json.sig        its signature by a trusted key, context string
+                     "pyshirudo-keys-v1"
 blobs/<sha256>.py    the payloads
 ```
 
 A target reads them from a directory, from `<operator>/tree`, from any web
 server or object store, or from an OCI registry (as an artifact of type
 `application/vnd.pyshirudo.tree.v1+json`). Trusted keys are raw 2592-byte
-public keys: `*.pub` files, or base64 text in `PYSHIRUDO_KEYS`.
+public keys: `*.pub` files, or base64 text in `DEPEND_SHIRUDO_KEYS`. Without a key
+list they sign the tree. With one only the keys it names do:
+
+```json
+{"schema": 1, "epoch": 2, "signers": ["<base64 raw public key>"]}
+```
+
+A process takes a list only if a trusted key signed it and its `epoch` is
+higher than that of the list it has. See [Keys](security.md#keys).
 
 ## A report
 
@@ -109,7 +120,7 @@ token) or written to the process's log.
 ```
 
 Only direct HTTP reports can include application source. The target must
-also explicitly enable `PYSHIRUDO_SEND_SOURCE=1`. An example follows.
+also explicitly enable `DEPEND_SHIRUDO_SEND_SOURCE=1`. An example follows.
 
 ```json
 "source": {"sha256": "…", "truncated": false,
@@ -126,14 +137,17 @@ left out.
 `modules` is what makes reachability decidable: a vulnerable function in a
 module no process imported is not worked on. `requires` gives the edges of
 the dependency chain, so that an advisory in a package nobody chose
-directly can be traced to the one that pulled it in. `hits` counts refusals, or
-would-be refusals in observe mode.
+directly can be traced to the one that pulled it in. `calls` counts calls of
+the guarded function, `hits` refusals, or would-be refusals in observe mode,
+and `faults` the calls on which the upatch itself failed (also in `not_loaded`, for
+one whose breaker tripped), all since it was
+loaded in that mode. A new report goes out each time the calls have doubled.
 
 ### As log lines
 
 Every line the engine writes is one JSON object on stderr with `ts`, `pid`,
 `event` and, once started, `service`, `version`, `host`, `instance`. With
-`PYSHIRUDO_REPORT=log` the report itself is written as lines too:
+`DEPEND_SHIRUDO_REPORT=log` the report itself is written as lines too:
 
 ```
 {"event": "report", "format": "inventory-v1", "report": 3, "part": 1, "parts": 2, "data": "{\"schema\":1,…", …}
@@ -155,10 +169,12 @@ a producer or inspect arbitrary fragments from an untrusted application.
 | --- | --- |
 | `engine_started` | the engine began, with its source, verifier and report mode |
 | `tree_accepted`, `tree_refused` | a new tree was verified, or was not (`category` says why) |
+| `keys_accepted`, `keys_refused` | a new key list was accepted, or was not |
 | `upatch_loaded`, `upatch_unloaded` | a function's code was swapped, or put back |
 | `upatch_pending` | its module is not imported yet, or its function is taken |
 | `upatch_refused` | it will not be loaded: not selected, source mismatch, gate, signature |
 | `upatch_would_block`, `upatch_blocked` | it refused a call (observe, enforce) |
+| `upatch_fault` | the upatch failed by itself; once per kind of exception (`category`). In observe mode the call got the original's answer |
 | `report_failed`, `engine_error` | something on the engine's side failed; the application was not disturbed |
 
 ## A case
@@ -168,7 +184,9 @@ also be written by hand.
 
 ```
 <case>/case.json     id, target, fixes, advisory, package, version, where the
-                     vulnerable and the fixed release are installed
+                     vulnerable and the fixed release are installed; from the
+                     pipeline also the merged `advisories`, `reached_by` (the
+                     routes source triage found) and `coverage`
 <case>/oracle.py     how to tell an exploit from ordinary use
 <case>/fix.diff      the upstream fix
 <case>/site/         the vulnerable release;  <case>/site-fixed/  the fixed one
@@ -186,24 +204,57 @@ also be written by hand.
 | `exploited(ctx, payload, result)` | did the result show the bug? |
 | `side_effect(ctx, payload)` | optional: did the call leave the mark of an exploit? |
 | `hostile(ctx, payload)` | optional: is this an attack attempt whether or not it succeeds? |
+| `COVERS` | optional: which `EXPLOITS`, by position, test which merged advisory or route |
+
+An exploit that hangs or crashes the vulnerable release needs no help from
+`exploited`: it counts if the fixed release finishes it.
+
+`coverage`, in `case.json`, in the forge's report and in `results.json`:
+
+```json
+{"covered": ["GHSA-..."],
+ "gaps": [{"kind": "route", "name": "shop: POST /upload", "detail": "..."}]}
+```
+
+`kind` is `advisory`, `route` or `attempt`. See
+[Protection in part](pipeline.md#protection-in-part).
 
 ## The operator's HTTP interface
 
 | Request | For | |
 | --- | --- | --- |
+| `GET /tree/keys.json`, `/tree/keys.json.sig` | targets | the key list |
 | `GET /tree/tree.json`, `/tree/tree.json.sig`, `/tree/blobs/<sha>.py` | targets | the published tree |
 | `POST /v1/reports` | targets | one report; bearer token |
 | `POST /v1/logs` | log collectors | log lines; bearer token |
-| `GET /api/state` | the dashboard | everything it shows, as one document |
+| `GET /api/state` | the dashboard | overview including confirmed deployments and per-upatch review groups |
+| `GET /api/state?replica=<instance>` | the dashboard | the same snapshot plus the selected dependency chain. An empty or missing instance name in this parameter selects the first online replica if available |
 | `GET /api/case/<id>` | the dashboard | one case: candidate, rounds, oracle, fix |
 | `GET /api/replica/<instance>` | the dashboard | one process: its dependency chain, each advisory, and whether that process runs the upatch |
-| `POST /api/upatches/<id>/promote`, `/withdraw` | the dashboard | |
-| `POST /api/scan/run` | the dashboard | start a pass now |
+| `POST /api/upatches/<id>/promote`, `/withdraw`, `/resume` | the dashboard | `resume` observes a held upatch again; 409 if it is not held |
+| `POST /api/keys/replace` | the dashboard | a new signing key takes over; 409 without the root key |
+| `POST /api/notices/test` | the dashboard | send one test notice to the webhook |
+| `POST /api/scan/run` | the dashboard | 202 if queued, 409 with `scan_disabled` or `scan_busy` otherwise |
 | `POST /api/settings`, `/api/settings/test` | the dashboard | model settings; the key is never returned |
 | `POST /api/claude/login`, `/enable`, `/disable` | the dashboard | Claude Code |
 
-The management interface is loopback-only. All `/api/` requests need the
-local admin bearer token. Writes also require `X-Pyshirudo: dashboard`.
+The dashboard includes the displayed tree's integer `generation` in each promote,
+withdraw and resume request. The operator checks it under the publication lock
+and returns 409 with `stale_tree` on mismatch. Clients omitting the field retain
+the previous behavior.
+
+The management interface is loopback-only. The browser uses the `/api/dashboard/`
+prefix for sign-in, status, logout and other operations. It sends the dashboard
+marker on every request. A successful login sets a host-only HttpOnly cookie
+scoped to that prefix. `GET /api/dashboard/session` reports whether the session
+is still valid. An eight-hour absolute lifetime applies even across reloads.
+The browser receives no bearer credential in the response body.
+
+For existing API clients, `POST /api/login` exchanges username
+and password for an in-memory bearer session. `POST /api/logout` revokes that
+session. Guests may read the filtered state and replica views only. Other
+management endpoints require an administrator session or the existing local
+admin bearer credential. Writes and sign-in require `X-Depend-Shirudo: dashboard`.
 The report token authorizes only `/v1/reports` and `/v1/logs`. The signed
 tree is readable without a token. Limit any TLS proxy to the specific
 data-plane paths its clients need. Never forward the management interface.
